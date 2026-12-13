@@ -22,6 +22,7 @@ export function RaciocinioMIGQuiz({
   onFinish,
   onHub,
   isAdminPreview = false,
+  fullscreen = false,
 }: {
   mode: "treino" | "prova";
   questions: MIGQuestion[];
@@ -29,6 +30,9 @@ export function RaciocinioMIGQuiz({
   onFinish: () => void;
   onHub: () => void;
   isAdminPreview?: boolean;
+  /** Janela grande (modal do admin): imagem ocupa todo o espaço livre e
+   *  as alternativas A–D ficam enfileiradas numa linha só. */
+  fullscreen?: boolean;
 }) {
   const STORAGE_KEY = `mig_session_${mode}`;
 
@@ -148,20 +152,36 @@ export function RaciocinioMIGQuiz({
     setTimeLeft(timeLimit);
   };
 
+  // Teclas A–D respondem na janela grande (sem atrapalhar o campo de página)
+  useEffect(() => {
+    if (!fullscreen || finished) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      const letter = e.key.toUpperCase();
+      if ((OPTIONS as string[]).includes(letter)) setAnswer(letter as Answer);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullscreen, finished, answered, q.id]);
+
   if (finished) {
     return (
-      <ResultView
-        mode={mode}
-        questions={questions}
-        answers={answers}
-        onRestart={restart}
-        onHub={onHub}
-      />
+      <div className={fullscreen ? "h-full overflow-y-auto pr-1" : undefined}>
+        <ResultView
+          mode={mode}
+          questions={questions}
+          answers={answers}
+          onRestart={restart}
+          onHub={onHub}
+        />
+      </div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className={fullscreen ? "flex h-full min-h-0 flex-col gap-3" : "space-y-4"}>
       {/* Progress + timer */}
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="font-semibold text-foreground">{q.title}</span>
@@ -202,15 +222,17 @@ export function RaciocinioMIGQuiz({
           animate={{ opacity: 1, x: 0, rotateY: 0 }}
           exit={{ opacity: 0, x: -48, rotateY: -12 }}
           transition={{ duration: 0.35, ease: "easeInOut" }}
-          className="glass rounded-3xl p-4 shadow-card [transform-style:preserve-3d]"
+          className={`glass rounded-3xl shadow-card [transform-style:preserve-3d] ${
+            fullscreen ? "flex min-h-0 flex-1 p-2" : "p-4"
+          }`}
           style={{ perspective: 1000 }}
         >
-          <MIGImage url={q.imageUrl} title={q.title} />
+          <MIGImage url={q.imageUrl} title={q.title} fill={fullscreen} />
         </motion.div>
       </AnimatePresence>
 
-      {/* Options */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Options — na janela grande, A–D enfileiradas numa linha só */}
+      <div className={fullscreen ? "grid grid-cols-4 gap-2 sm:gap-3" : "grid grid-cols-2 gap-3"}>
         {OPTIONS.map((opt) => {
           const isSelected = selected === opt;
           let cls =
@@ -233,14 +255,18 @@ export function RaciocinioMIGQuiz({
               key={opt}
               onClick={() => setAnswer(opt)}
               disabled={answered}
-              className={`flex items-center gap-3 px-4 py-4 rounded-2xl border transition-all active:scale-95 ${cls}`}
+              className={`flex items-center gap-2 sm:gap-3 rounded-2xl border transition-all active:scale-95 ${
+                fullscreen ? "justify-center px-2 py-3 sm:px-4" : "px-4 py-4"
+              } ${cls}`}
             >
               <span
-                className="w-8 h-8 rounded-lg flex items-center justify-center font-display font-bold bg-black/30"
+                className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center font-display font-bold bg-black/30"
               >
                 {opt}
               </span>
-              <span className="text-sm font-semibold">Alternativa {opt}</span>
+              <span className={`text-sm font-semibold ${fullscreen ? "hidden md:inline" : ""}`}>
+                Alternativa {opt}
+              </span>
               {answered && isAdminPreview && q.correctAnswer === opt && (
                 <Check className="h-4 w-4 text-success-glow ml-auto" />
               )}
@@ -330,21 +356,35 @@ export function RaciocinioMIGQuiz({
         )}
       </div>
 
-      <p className="text-center text-[10px] text-muted-foreground">
-        {isAdminPreview
-          ? "Clique na resposta para ver o gabarito. Avança automaticamente em 0.5s. Use o campo de página para pular direto."
-          : "Selecione uma alternativa e avance com o botão Próxima. O gabarito completo só é revelado ao final do teste."}
-      </p>
+      {!fullscreen && (
+        <p className="text-center text-[10px] text-muted-foreground">
+          {isAdminPreview
+            ? "Clique na resposta para ver o gabarito. Avança automaticamente em 0.5s. Use o campo de página para pular direto."
+            : "Selecione uma alternativa e avance com o botão Próxima. O gabarito completo só é revelado ao final do teste."}
+        </p>
+      )}
     </div>
   );
 }
 
 // ===================== IMAGE =====================
-function MIGImage({ url, title }: { url: string; title: string }) {
+function MIGImage({
+  url,
+  title,
+  fill = false,
+}: {
+  url: string;
+  title: string;
+  fill?: boolean;
+}) {
   const [errored, setErrored] = useState(false);
   if (errored) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground">
+      <div
+        className={`flex flex-col items-center justify-center gap-2 text-muted-foreground ${
+          fill ? "h-full w-full" : "py-16"
+        }`}
+      >
         <ImageOff className="h-10 w-10" />
         <p className="text-xs">Não foi possível carregar a imagem de “{title}”.</p>
       </div>
@@ -356,7 +396,11 @@ function MIGImage({ url, title }: { url: string; title: string }) {
       alt={title}
       loading="lazy"
       onError={() => setErrored(true)}
-      className="w-full max-h-[60vh] object-contain rounded-2xl bg-black/30"
+      className={
+        fill
+          ? "h-full w-full min-h-0 object-contain rounded-2xl bg-black/30"
+          : "w-full max-h-[60vh] object-contain rounded-2xl bg-black/30"
+      }
     />
   );
 }
