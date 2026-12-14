@@ -15,7 +15,7 @@ import {
 // Mostra a barra de progresso + selo de status.
 // Só conta simulado GERAL; a contagem zera todo dia e forma
 // blocos de 5. Regra (avaliada no 5º do bloco): gabaritar OU
-// 88%+ em 3 dos 5 simulados do bloco.
+// 83%+ em 3 dos 5 simulados do bloco.
 // ------------------------------------------------------------
 
 type Tom = {

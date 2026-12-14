@@ -34,6 +34,8 @@ import {
 import { SimuladoEspelho } from "@/components/SimuladoEspelho";
 import { AdminDetranStats } from "@/components/AdminDetranStats";
 import { AdminMigPreview } from "@/components/AdminMigPreview";
+import { AdminMaisErradas } from "@/components/AdminMaisErradas";
+import { AdminPreTesteConvites } from "@/components/AdminPreTesteConvites";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +48,7 @@ import catalogoPlacas from "@/data/placas-catalog-named.json";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Loader2, Upload, Trash2, Pencil, Ban, LogOut, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Search, Download, Users, KeyRound, UserX, X, XCircle, Star, Heart, Volume2, CheckCircle2, Check, AlertTriangle, Settings, ExternalLink, ShoppingBag, MessageCircle, LockOpen, Video, BadgeDollarSign, Gift, CheckCheck, CalendarClock, Lock, ChevronUp, ChevronDown, ChevronsUpDown, GripVertical, BarChart3, Brain, Play, Eye, EyeOff, ListChecks, ClipboardList, Copy } from "lucide-react";
+import { Loader2, Upload, Trash2, Pencil, Ban, LogOut, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Search, Download, Users, KeyRound, UserX, X, XCircle, Star, Heart, Volume2, CheckCircle2, Check, AlertTriangle, Settings, ExternalLink, ShoppingBag, MessageCircle, LockOpen, Video, BadgeDollarSign, Gift, CheckCheck, CalendarClock, Lock, ChevronUp, ChevronDown, ChevronsUpDown, GripVertical, BarChart3, Brain, Play, Eye, EyeOff, ListChecks, ClipboardList, Copy, TrendingDown } from "lucide-react";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
 import * as XLSX from "xlsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -253,6 +255,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "preteste", label: "Pré-teste", icon: ClipboardList },
     { id: "detran", label: "DETRAN", icon: BarChart3 },
     { id: "mig", label: "Teste MIG (Preview Admin)", icon: Brain },
+    { id: "maiserradas", label: "Mais erradas", icon: TrendingDown },
     { id: "espelho", label: "Simulado p/ divulgação", icon: Video },
   ];
 
@@ -312,6 +315,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
           {tab === "detran" && <AdminDetranStats />}
           {tab === "mig" && <AdminMigPreview />}
           {tab === "preteste" && isSuper && <PreTestePanel />}
+          {tab === "maiserradas" && isSuper && <AdminMaisErradas />}
           {tab === "library" && (
             <div className="space-y-6">
               <ItemForm
@@ -536,6 +540,7 @@ export function PreTestePanel() {
           </Button>
         )}
       </div>
+      <AdminPreTesteConvites />
     </div>
   );
 }
@@ -972,15 +977,18 @@ type ProfileRow = {
 
 function StatusSelect({ user, isPaid, onRefresh }: { user: ProfileRow; isPaid: boolean; onRefresh: () => void }) {
   const [saving, setSaving] = useState(false);
+  const [localValue, setLocalValue] = useState<string | null>(null);
   const qc = useQueryClient();
 
-  const currentValue = user.status === "ativo" && isPaid
+  const serverValue = user.status === "ativo" && isPaid
     ? "pago"
     : user.status === "ativo" && !isPaid
       ? "liberado"
       : user.status === "pendente_pagamento"
         ? "pendente_pagamento"
         : user.status ?? "pendente_pagamento";
+  // Valor recém-escolhido aparece na hora, sem esperar recarregar a lista.
+  const currentValue = localValue ?? serverValue;
 
   async function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const newValue = e.target.value;
@@ -1007,9 +1015,23 @@ function StatusSelect({ user, isPaid, onRefresh }: { user: ProfileRow; isPaid: b
       } else if (newValue === "pendente_pagamento") {
         await ops.deactivateUser({ data: { userId: user.id } });
       }
+      setLocalValue(newValue);
+      // Atualiza a linha no cache na hora (contadores e filtros acompanham).
+      qc.setQueryData<ProfileRow[]>(["admin", "profiles"], (old) =>
+        (old ?? []).map((u) =>
+          u.id === user.id
+            ? {
+                ...u,
+                status: newValue === "pendente_pagamento" ? "pendente_pagamento" : "ativo",
+                access_reason: newValue === "pendente_pagamento" ? u.access_reason : newValue,
+              }
+            : u,
+        ),
+      );
       toast.success("Status atualizado");
       onRefresh();
     } catch (err) {
+      setLocalValue(null);
       toast.error(err instanceof Error ? err.message : "Erro ao atualizar");
     } finally {
       setSaving(false);
@@ -5539,7 +5561,7 @@ export function SettingsPanel() {
   const [vInstance, setVInstance] = useState("");
   const [vWelcomeEnabled, setVWelcomeEnabled] = useState(true);
   const [vWelcomeMessage, setVWelcomeMessage] = useState(
-    "Olá {nome}! Seja muito bem-vindo(a) ao Nexia Drive. Seu acesso já está liberado! 🚀"
+    "Olá {nome}! Seja muito bem-vindo(a) à CNH Fora da Caixinha. Seu acesso já está liberado! 🚀"
   );
   const [vWelcomeMedia, setVWelcomeMedia] = useState("");
   // Mensagem final da boas-vindas com os dados de acesso (usuário) do aluno
@@ -5577,7 +5599,7 @@ export function SettingsPanel() {
     setWa(k, { message: JSON.stringify(normalized) });
   };
   const WELCOME_DEFAULT =
-    "Olá {nome}! Seja muito bem-vindo(a) ao Nexia Drive. Seu acesso já está liberado! 🚀";
+    "Olá {nome}! Seja muito bem-vindo(a) à CNH Fora da Caixinha. Seu acesso já está liberado! 🚀";
   const updateWelcomeParts = (parts: string[]) => {
     const normalized = parts.length ? parts : [""];
     setEditParts(normalized);
@@ -5939,7 +5961,7 @@ export function SettingsPanel() {
       setVWelcomeEnabled(vmap.viperconnect_welcome_enabled !== "false");
       setVWelcomeMessage(
         vmap.viperconnect_welcome_message ??
-          "Olá {nome}! Seja muito bem-vindo(a) ao Nexia Drive. Seu acesso já está liberado! 🚀"
+          "Olá {nome}! Seja muito bem-vindo(a) à CNH Fora da Caixinha. Seu acesso já está liberado! 🚀"
       );
       setVWelcomeMedia(vmap.viperconnect_welcome_media_url ?? "");
       // Nascem ligados (o serviço também usa default "true" se a chave não existir)

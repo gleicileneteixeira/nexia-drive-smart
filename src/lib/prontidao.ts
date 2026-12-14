@@ -1,5 +1,5 @@
 // ============================================================
-// SCORE DE PRONTIDÃO — Simulado Nexia Drive
+// SCORE DE PRONTIDÃO — Simulada CNH Fora da Caixinha
 // ------------------------------------------------------------
 // REGRA DE NEGÓCIO (exata):
 //   • Conta APENAS simulado GERAL ("completo", "prova-real" ou
@@ -12,7 +12,7 @@
 //       → 2º ao 4º: o score sobe gradualmente (qualidade × avanço);
 //       → 5º: RESULTADO DO BLOCO — aluno está PRONTO se:
 //           a) GABARITAR (100%) em qualquer um desses 5, OU
-//           b) acertar no mínimo 88% em pelo menos 3 dos 5.
+//           b) acertar no mínimo 83% em pelo menos 3 dos 5.
 //       → 6º: zera de novo e inicia o próximo bloco (1/5) —
 //         o mesmo se repete no 10º, 15º … (fechamento de bloco).
 //
@@ -25,13 +25,13 @@
 //   • melhorNota / noPadrao: apurados sobre o bloco em curso
 //   • faltamSimulados: quanto falta para fechar o bloco de 5
 //   • blocoCompleto: true ao 5º simulado do bloco (momento da avaliação)
-//   • faltam: quanto falta da regra "3 de 5 a 88%+"
+//   • faltam: quanto falta da regra "3 de 5 a 83%+"
 //   • mensagem: linha de apoio explicando o próximo passo
 // ============================================================
 
 export const JANELA_SIMULADOS = 5; // tamanho do bloco diário de simulados gerais
-export const LIMIAR_NOTA = 88; // mínimo de aproveitamento por simulado
-export const ACERTOS_NECESSARIOS = 3; // de 5 precisam chegar a 88%
+export const LIMIAR_NOTA = 83; // mínimo por simulado = 25 acertos de 30 (83,3%)
+export const ACERTOS_NECESSARIOS = 3; // de 5 precisam chegar a 83%
 
 export type StatusProntidao = "em-preparacao" | "quase-la" | "pronto";
 
@@ -55,13 +55,13 @@ export interface ResultadoProntidao {
   bloco: number[];
   /** Melhor nota do bloco em curso (0 quando não há histórico hoje). */
   melhorNota: number;
-  /** Quantos simulados do bloco em curso chegaram a >= 88%. */
+  /** Quantos simulados do bloco em curso chegaram a >= 83%. */
   noPadrao: number;
   /** Quantos simulados ainda faltam para fechar o bloco de 5. */
   faltamSimulados: number;
   /** true quando o 5º do bloco foi concluído (avaliação da regra). */
   blocoCompleto: boolean;
-  /** Quanto falta da regra "3 de 5 a 88%+" (0 quando cumprida). */
+  /** Quanto falta da regra "3 de 5 a 83%+" (0 quando cumprida). */
   faltam: number;
   /** Linha de apoio explicando o próximo passo. */
   mensagem: string;
@@ -100,7 +100,7 @@ function ehHoje(iso?: string): boolean {
  *
  * @example
  *   calcularProntidao([72, 85, 90, 100, 96]);  // 5º do bloco + gabaritou → isReady: true
- *   calcularProntidao([88, 92, 88, 60, 70]);   // 5º do bloco + 3 de 5 >= 88% → isReady: true
+ *   calcularProntidao([83, 92, 83, 60, 70]);   // 5º do bloco + 3 de 5 >= 83% → isReady: true
  *   calcularProntidao([95, 97, 96]);           // bloco incompleto (3 de 5) → isReady: false
  *   calcularProntidao([100]);                  // 1º do bloco → readiness: 0 (nova contagem)
  */
@@ -139,7 +139,7 @@ export function calcularProntidao(
 
   // Progresso em direção à regra (cada caminho vale até 100%):
   //   A) melhor nota do bloco — chega a 100 só se GABARITAR (100%)
-  //   B) quantidade de simulados >= 88% — chega a 100 com 3 de 5
+  //   B) quantidade de simulados >= 83% — chega a 100 com 3 de 5
   // Enquanto o bloco não fecha, o avanço é proporcional à posição
   // (0 no 1º, 25% no 2º … 75% no 4º); no 5º vale o resultado real.
   const progressoGabarito = melhorNota >= 100 ? 1 : (melhorNota / 100) * 0.85;

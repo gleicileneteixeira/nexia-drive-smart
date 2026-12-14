@@ -1,8 +1,12 @@
+// Acesso VITALÍCIO para quem paga o plano completo (decisão 2026-12-14):
+// 100 anos na prática = nunca vence para o aluno.
+export const VITALICIO_DAYS = 36500;
+
 const PLAN_DAYS: Record<string, number> = {
   "1_month": 30,
   "3_months": 90,
-  "6_months": 365,
-  "1_year": 365,
+  "6_months": VITALICIO_DAYS,
+  "1_year": VITALICIO_DAYS,
 };
 
 export function getPlanDays(planType: string, amount?: number): number {
@@ -11,7 +15,7 @@ export function getPlanDays(planType: string, amount?: number): number {
     days = 60;
   }
   if (amount === 29.9 || amount === 29.90) {
-    days = 365;
+    days = VITALICIO_DAYS;
   }
   return days;
 }

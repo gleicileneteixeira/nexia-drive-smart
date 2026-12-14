@@ -8,6 +8,7 @@ import {
   X,
   ImageOff,
   Timer,
+  Lightbulb,
 } from "lucide-react";
 import { type MIGQuestion } from "@/data/raciocinioLogicoMIG";
 
@@ -66,8 +67,11 @@ export function RaciocinioMIGQuiz({
     savedSession ? savedSession.timeLeft : timeLimit,
   );
   const [pageInput, setPageInput] = useState("");
-  const [autoAdvancing, setAutoAdvancing] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  const [showDica, setShowDica] = useState(false);
+  // Treino e preview do admin mostram verde/vermelho + explicação na hora;
+  // a prova oficial continua sem revelar nada até o resultado.
+  const showFeedback = isAdminPreview || mode === "treino";
 
   // Persiste o progresso para retomada após troca de aba/navegação
   useEffect(() => {
@@ -108,25 +112,10 @@ export function RaciocinioMIGQuiz({
   const setAnswer = (a: Answer) => {
     if (answered) return;
     setAnswers((prev) => ({ ...prev, [q.id]: a }));
-    if (isAdminPreview) {
-      setAutoAdvancing(true);
-    }
+    // No preview do admin (live) NÃO avança sozinho: o gabarito fica na
+    // tela até ela clicar em Próxima (ou apertar Enter/seta), para dar
+    // tempo de todo mundo ver a resposta.
   };
-
-  // Auto-advance after 0.5s when in admin preview
-  useEffect(() => {
-    if (!isAdminPreview || !autoAdvancing || !answered) return;
-    const timer = setTimeout(() => {
-      if (isLast) {
-        setFinished(true);
-        onFinishRef.current();
-      } else {
-        setIndex((i) => Math.min(total - 1, i + 1));
-      }
-      setAutoAdvancing(false);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [isAdminPreview, autoAdvancing, answered, isLast, total]);
 
   const next = () => {
     if (isLast) {
@@ -143,7 +132,6 @@ export function RaciocinioMIGQuiz({
     const n = Math.max(1, Math.min(total, num));
     setIndex(n - 1);
     setPageInput("");
-    setAutoAdvancing(false);
   };
 
   const restart = () => {
@@ -155,6 +143,7 @@ export function RaciocinioMIGQuiz({
 
   useEffect(() => {
     setZoomed(false);
+    setShowDica(false);
   }, [index]);
 
   // Teclas A–D respondem na janela grande (sem atrapalhar o campo de página)
@@ -163,6 +152,11 @@ export function RaciocinioMIGQuiz({
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if ((e.key === "Enter" || e.key === "ArrowRight") && answered) {
+        e.preventDefault();
+        next();
+        return;
+      }
       const letter = e.key.toUpperCase();
       if ((OPTIONS as string[]).includes(letter)) setAnswer(letter as Answer);
     };
@@ -190,8 +184,26 @@ export function RaciocinioMIGQuiz({
       {/* Progress + timer */}
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="font-semibold text-foreground">{q.title}</span>
-        <span>
-          {index + 1} / {total}
+        <span className="flex items-center gap-2">
+          {showFeedback && q.dica && (
+            <button
+              type="button"
+              onClick={() => setShowDica((s) => !s)}
+              aria-label={showDica ? "Esconder a dica" : "Ver a dica de como achar a resposta"}
+              title="Dica: como entender e achar a resposta"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all active:scale-95 ${
+                showDica
+                  ? "border-amber-400 bg-amber-400/25 text-amber-500 shadow-[0_0_16px_rgba(251,191,36,0.55)]"
+                  : "border-amber-400/50 bg-amber-400/10 text-amber-500 hover:bg-amber-400/20"
+              }`}
+            >
+              <Lightbulb className="h-4 w-4" />
+              Dica
+            </button>
+          )}
+          <span>
+            {index + 1} / {total}
+          </span>
         </span>
       </div>
       <div className={`${fullscreen ? "h-1.5" : "h-2"} w-full rounded-full bg-secondary overflow-hidden`}>
@@ -246,7 +258,7 @@ export function RaciocinioMIGQuiz({
             ? "border-2 border-border bg-secondary hover:border-primary/60"
             : "border-border/30 bg-white/5 hover:bg-white/10 hover:border-primary/40";
           if (answered) {
-            if (isAdminPreview) {
+            if (showFeedback) {
               const isCorrect = q.correctAnswer === opt;
               if (isCorrect)
                 cls = "border-success bg-success/20 shadow-success-glow";
@@ -277,10 +289,10 @@ export function RaciocinioMIGQuiz({
               <span className={`font-semibold ${fullscreen ? "hidden text-base md:inline" : "text-sm"}`}>
                 Alternativa {opt}
               </span>
-              {answered && isAdminPreview && q.correctAnswer === opt && (
+              {answered && showFeedback && q.correctAnswer === opt && (
                 <Check className="h-4 w-4 text-success-glow ml-auto" />
               )}
-              {answered && isAdminPreview && isSelected && q.correctAnswer !== opt && (
+              {answered && showFeedback && isSelected && q.correctAnswer !== opt && (
                 <X className="h-4 w-4 text-destructive-glow ml-auto" />
               )}
             </button>
@@ -288,8 +300,24 @@ export function RaciocinioMIGQuiz({
         })}
       </div>
 
-      {/* Feedback (modo admin) — revela gabarito e justificativa na hora */}
-      {answered && isAdminPreview && (
+      {/* Dica da lampadazinha — ensina como achar, sem entregar a letra */}
+      {showDica && q.dica && (
+        <div
+          className={`rounded-2xl border border-amber-400/50 bg-amber-400/10 p-3 text-left text-sm ${
+            fullscreen
+              ? "absolute inset-x-3 bottom-28 z-10 mx-auto max-w-xl bg-background/95 shadow-2xl backdrop-blur"
+              : ""
+          }`}
+        >
+          <p className="flex items-center gap-1.5 text-xs font-bold text-amber-500">
+            <Lightbulb className="h-4 w-4" /> Dica de como achar
+          </p>
+          <p className="mt-1 text-foreground">{q.dica}</p>
+        </div>
+      )}
+
+      {/* Feedback — verde/vermelho + explicação (treino e admin/live) */}
+      {answered && showFeedback && (
         <div
           className={`rounded-2xl p-3 text-center text-xs font-semibold border ${
             fullscreen
@@ -311,13 +339,13 @@ export function RaciocinioMIGQuiz({
         </div>
       )}
 
-      {/* Navegação: admin tem input de página, não tem botão Próxima */}
+      {/* Navegação: admin tem input de página e botão Próxima (ritmo da live) */}
       <div className="flex items-center justify-between gap-3 pt-1">
         {isAdminPreview ? (
           <>
             <button
               onClick={prev}
-              disabled={index === 0 || autoAdvancing}
+              disabled={index === 0}
               className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl glass text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ArrowLeft className="h-4 w-4" /> Anterior
@@ -339,7 +367,7 @@ export function RaciocinioMIGQuiz({
               />
               <span className="text-xs text-muted-foreground">/ {total}</span>
             </div>
-            {isLast && answered && !autoAdvancing && (
+            {isLast && answered && (
               <button
                 onClick={() => { setFinished(true); onFinishRef.current(); }}
                 className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl gradient-primary text-primary-foreground text-xs font-semibold shadow-glow active:scale-95 transition-transform"
@@ -347,7 +375,15 @@ export function RaciocinioMIGQuiz({
                 Ver Resultado
               </button>
             )}
-            {!isLast && <div className="w-[120px]" />}
+            {!isLast && (
+              <button
+                onClick={next}
+                disabled={!answered}
+                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl gradient-primary text-primary-foreground text-xs font-semibold shadow-glow active:scale-95 transition-transform disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Próxima <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -373,8 +409,10 @@ export function RaciocinioMIGQuiz({
       {!fullscreen && (
         <p className="text-center text-[10px] text-muted-foreground">
           {isAdminPreview
-            ? "Clique na resposta para ver o gabarito. Avança automaticamente em 0.5s. Use o campo de página para pular direto."
-            : "Selecione uma alternativa e avance com o botão Próxima. O gabarito completo só é revelado ao final do teste."}
+            ? "Clique na resposta para ver o gabarito. Ele fica na tela até você clicar em Próxima. A lampadazinha mostra a dica de como achar."
+            : mode === "treino"
+              ? "Não achou? Toca na lampadazinha que a dica te ensina como achar. Ao responder, você vê na hora se acertou e o porquê."
+              : "Selecione uma alternativa e avance com o botão Próxima. O gabarito completo só é revelado ao final do teste."}
         </p>
       )}
     </div>
@@ -510,6 +548,11 @@ function ResultView({
                       ? `Sua: ${userAnswer} · Gabarito: ${q.correctAnswer}`
                       : "Não respondida"}
                   </p>
+                  {q.justification && (
+                    <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                      💡 {q.justification}
+                    </p>
+                  )}
                 </div>
                 <span className={`text-xs font-bold shrink-0 ${!wasAnswered ? "text-muted-foreground" : isCorrect ? "text-success" : "text-destructive"}`}>
                   {!wasAnswered ? "—" : isCorrect ? "✓" : "✗"}

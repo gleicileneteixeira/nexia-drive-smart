@@ -63,9 +63,9 @@ export function GlassTopbar({
           to={logoHref}
           onClick={onLogoClick}
           className="gradient-primary w-9 h-9 shrink-0 flex items-center justify-center text-primary-foreground font-black shadow-glow rounded-xl"
-          aria-label="Nexia Drive — início"
+          aria-label="CNH Fora da Caixinha — início"
         >
-          N
+          <span aria-hidden="true">🚗</span>
         </Link>
 
         {/* Contexto da página */}

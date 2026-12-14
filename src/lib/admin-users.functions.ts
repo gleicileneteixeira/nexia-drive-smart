@@ -94,14 +94,21 @@ export const getSalesReport = createServerFn({ method: "POST" })
     }
 
     const ids = Array.from(new Set(sales.map((s) => s.user_id)));
-    const { data: profs } = await supabaseAdmin
-      .from("profiles")
-      .select("id, display_name, email, phone")
-      .in("id", ids);
+    // Em lotes de 100: com centenas de compradores, um único .in() gera uma
+    // URL gigante que o Supabase rejeita — e nome/telefone viravam "—".
+    const profs: SalesReportProfile[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data: lote, error: profErr } = await supabaseAdmin
+        .from("profiles")
+        .select("id, display_name, email, phone")
+        .in("id", ids.slice(i, i + 100));
+      if (profErr) throw new Error(profErr.message);
+      profs.push(...((lote ?? []) as SalesReportProfile[]));
+    }
 
     return {
       sales,
-      profiles: (profs ?? []) as SalesReportProfile[],
+      profiles: profs,
       registrations,
     };
   });

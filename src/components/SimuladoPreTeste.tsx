@@ -265,7 +265,7 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
           <div className="w-16 h-16 mx-auto rounded-full bg-primary/15 flex items-center justify-center mb-4">
             <ClipboardCheck className="h-8 w-8 text-primary-glow" />
           </div>
-          <p className="text-xs uppercase tracking-widest text-primary-glow font-semibold">Nexia Drive</p>
+          <p className="text-xs uppercase tracking-widest text-primary-glow font-semibold">CNH Fora da Caixinha</p>
           <h1 className="text-2xl md:text-3xl font-display font-bold mt-1">Pré-teste</h1>
           <p className="text-sm text-muted-foreground mt-2">
             {PRE_TESTE_TOTAL} questões sorteadas do banco do pré-teste, como na prova oficial.

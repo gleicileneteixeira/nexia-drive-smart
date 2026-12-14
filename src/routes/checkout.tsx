@@ -12,7 +12,7 @@ import { GroupPopups } from "@/components/WhatsAppGroupPopup";
 
 export const Route = createFileRoute("/checkout")({
   component: CheckoutPage,
-  head: () => ({ meta: [{ title: "Checkout Pix — NEXIA DRIVE Simulado Detran" }] }),
+  head: () => ({ meta: [{ title: "Checkout Pix — CNH Fora da Caixinha Detran" }] }),
 });
 
 function playWinChime() {
@@ -312,7 +312,7 @@ function CheckoutPage() {
       discount: "50% OFF",
       badge: giftOfferActive ? "50% OFF — 1 ANO" : "PLANO ANUAL",
       bulletPoints: [
-        "Acesso total por 12 meses",
+        "Acesso total vitalício",
         "Simulados inteligentes ilimitados",
         "Banco de questões atualizado do DETRAN",
         "Módulo Psicotécnico Completo (atenção, memória e palitinhos)",
@@ -324,8 +324,8 @@ function CheckoutPage() {
         ? "Liberar com 50% OFF — R$ 29,90"
         : "Liberar 1 ano por R$ 59,90",
       priceLegend: giftOfferActive
-        ? "De R$ 59,90 por R$ 29,90 — pagamento único no Pix (12 meses)"
-        : "Pagamento único no Pix (12 meses de acesso)",
+        ? "De R$ 59,90 por R$ 29,90 — pagamento único no Pix, acesso vitalício"
+        : "Pagamento único no Pix, acesso vitalício",
     },
   ];
 

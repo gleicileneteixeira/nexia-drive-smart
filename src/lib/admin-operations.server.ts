@@ -1312,7 +1312,7 @@ async function sendTempPasswordEmail(
   const loginEmail = cleanEmail(profile.email);
   const htmlContent = `
       <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
-        <h2 style="color: #2563eb; margin-top: 0;">Recuperação de Senha — Nexia Drive</h2>
+        <h2 style="color: #2563eb; margin-top: 0;">Recuperação de Senha — CNH Fora da Caixinha</h2>
         <p>Olá, <strong>${profile.display_name || "Estudante"}</strong>! Tudo bem?</p>
         <p>Recebemos uma solicitação de redefinição de senha para sua conta.</p>
         <p>Segue seus dados de acesso temporário:</p>
@@ -1328,7 +1328,7 @@ async function sendTempPasswordEmail(
 
     await sendEmail({
       to: loginEmail,
-      subject: "Sua senha temporária — Nexia Drive",
+      subject: "Sua senha temporária — CNH Fora da Caixinha",
       html: htmlContent,
     });
 }
@@ -1956,7 +1956,7 @@ export const gerarTextoRankingWhatsApp = createServerFn({ method: "POST" })
     });
 
     texto += "---\n";
-    texto += "📊 Dados gerados automaticamente pelo Nexia Drive";
+    texto += "📊 Dados gerados automaticamente pela CNH Fora da Caixinha";
     texto += "\n#Detran #Estudos #Cronograma";
 
     return { texto, copia: true };
@@ -2061,8 +2061,155 @@ export const sendViperConnectWelcome = createServerFn({ method: "POST" })
 /** Gera um link do pré-teste válido por 24h (aba Pré-teste do admin). */
 export const mintPreTesteLink = createServerFn({ method: "POST" }).handler(async () => {
   const { mintPreTesteCodigo } = await import("@/lib/pre-teste.server");
-  return mintPreTesteCodigo();
+  const minted = mintPreTesteCodigo();
+  // Registra o convite para acompanhar quem fez (se a tabela existir).
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("pre_teste_convites").insert({
+      origem: "link-admin",
+      codigo: minted.codigo,
+      status: "convidado",
+    });
+  } catch {
+    /* tabela ainda não criada — link funciona sem acompanhamento */
+  }
+  return minted;
 });
+
+/**
+ * Pop-up do pré-teste (aluno fez 25+ no simulado): registra o convite e
+ * controla para não viciar — quem já concluiu não é convidado de novo e
+ * quem recusou só é chamado outra vez depois de 7 dias.
+ * acao: "convidado" (pop-up abriu) | "aceitou" (gera o link) | "recusou".
+ */
+export const registrarConvitePreTeste = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { notaSimulado: number; acao: "convidado" | "aceitou" | "recusou" }) => d)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("display_name, phone")
+      .eq("id", context.userId)
+      .maybeSingle();
+    let rows: any[] = [];
+    try {
+      const { data: found, error } = await supabaseAdmin
+        .from("pre_teste_convites")
+        .select("id, status, codigo, updated_at")
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) throw error;
+      rows = found ?? [];
+    } catch {
+      // Tabela ainda não criada: sem acompanhamento, mas o convite funciona.
+      if (data.acao === "aceitou") {
+        const { mintPreTesteCodigo } = await import("@/lib/pre-teste.server");
+        return { mostrar: true, codigo: mintPreTesteCodigo().codigo };
+      }
+      return { mostrar: true, codigo: null as string | null };
+    }
+    if (rows.some((r) => r.status === "concluiu")) {
+      return { mostrar: false, motivo: "ja-fez", codigo: null as string | null };
+    }
+    const ultimo = rows[0];
+    const recusouRecente =
+      ultimo?.status === "recusou" &&
+      Date.now() - new Date(ultimo.updated_at).getTime() < 7 * 24 * 60 * 60 * 1000;
+    if (recusouRecente && data.acao === "convidado") {
+      return { mostrar: false, motivo: "recusou-recente", codigo: null as string | null };
+    }
+    const base = {
+      user_id: context.userId,
+      nome: profile?.display_name ?? null,
+      whatsapp: profile?.phone ?? null,
+      origem: "popup-simulado",
+      nota_simulado: data.notaSimulado,
+      updated_at: new Date().toISOString(),
+    };
+    if (data.acao === "aceitou") {
+      const { mintPreTesteCodigo } = await import("@/lib/pre-teste.server");
+      const { codigo } = mintPreTesteCodigo();
+      if (ultimo && ultimo.status !== "concluiu") {
+        await supabaseAdmin
+          .from("pre_teste_convites")
+          .update({ ...base, status: "aceitou", codigo })
+          .eq("id", ultimo.id);
+      } else {
+        await supabaseAdmin.from("pre_teste_convites").insert({ ...base, status: "aceitou", codigo });
+      }
+      return { mostrar: true, codigo };
+    }
+    const status = data.acao === "recusou" ? "recusou" : "convidado";
+    if (ultimo && ultimo.status !== "concluiu") {
+      await supabaseAdmin.from("pre_teste_convites").update({ ...base, status }).eq("id", ultimo.id);
+    } else {
+      await supabaseAdmin.from("pre_teste_convites").insert({ ...base, status });
+    }
+    return { mostrar: true, codigo: null as string | null };
+  });
+
+/** Lista de acompanhamento do pré-teste para o admin. */
+export const listarConvitesPreTeste = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdminUserId(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("pre_teste_convites")
+      .select("id, nome, whatsapp, origem, status, nota_simulado, score, total, created_at, concluido_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) {
+      return { tabelaAusente: true, convites: [] as any[] };
+    }
+    return { tabelaAusente: false, convites: data ?? [] };
+  });
+
+/**
+ * Questões mais erradas (todos os alunos): soma acertos/erros por questão
+ * da tabela question_review. O cliente junta com o banco de questões para
+ * mostrar enunciado/gabarito e exportar.
+ */
+export const getMaisErradas = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { minRespostas?: number }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdminUserId(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const min = Math.max(1, Math.min(1000, data.minRespostas ?? 10));
+    const agg = new Map<string, { ok: number; err: number; alunos: number }>();
+    const PAGE = 1000;
+    for (let from = 0; ; from += PAGE) {
+      const { data: rows, error } = await supabaseAdmin
+        .from("question_review")
+        .select("question_id, ok_count, err_count")
+        .range(from, from + PAGE - 1);
+      if (error) return { tabelaAusente: true, questoes: [] as any[] };
+      for (const r of rows ?? []) {
+        const cur = agg.get(r.question_id) ?? { ok: 0, err: 0, alunos: 0 };
+        cur.ok += r.ok_count ?? 0;
+        cur.err += r.err_count ?? 0;
+        cur.alunos += 1;
+        agg.set(r.question_id, cur);
+      }
+      if (!rows || rows.length < PAGE) break;
+    }
+    const questoes = [...agg.entries()]
+      .map(([question_id, v]) => ({
+        question_id,
+        acertos: v.ok,
+        erros: v.err,
+        respostas: v.ok + v.err,
+        alunos: v.alunos,
+        pctErro: v.ok + v.err > 0 ? Math.round((v.err / (v.ok + v.err)) * 1000) / 10 : 0,
+      }))
+      .filter((q) => q.respostas >= min)
+      .sort((a, b) => b.pctErro - a.pctErro || b.erros - a.erros)
+      .slice(0, 300);
+    return { tabelaAusente: false, questoes };
+  });
 
 /** Confere se o código do link do pré-teste ainda vale (abertura da página). */
 export const validatePreTesteCodigo = createServerFn({ method: "POST" })
@@ -2107,9 +2254,45 @@ export const sendPreTesteResult = createServerFn({ method: "POST" })
     const dest = normalizePhone(data.to);
     if (dest.length < 12 || dest.length > 13) throw new Error("Número de WhatsApp inválido.");
     const displayName = (data.name || "aluno(a)").trim() || "aluno(a)";
+    // Acompanhamento: cada link vale uma vez só (se a tabela existir).
+    let conviteId: string | null = null;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: convite } = await supabaseAdmin
+        .from("pre_teste_convites")
+        .select("id, status")
+        .eq("codigo", data.token)
+        .maybeSingle();
+      if (convite?.status === "concluiu") {
+        throw new Error("Este link já foi usado. Peça um link novo para fazer o pré-teste de novo.");
+      }
+      conviteId = convite?.id ?? null;
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("já foi usado")) throw err;
+      /* tabela ausente — segue sem acompanhamento */
+    }
     const parts = buildPreTesteResultParts({ name: displayName, score: data.score, total: data.total, wrong: data.wrong });
     const res = await sendWhatsAppSequence({ to: dest, body: parts[0], name: displayName, delaySec: 1, parts });
     if (!res.ok) throw new Error(res.error || "Falha ao enviar mensagem.");
+    if (conviteId) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin
+          .from("pre_teste_convites")
+          .update({
+            status: "concluiu",
+            score: data.score,
+            total: data.total,
+            nome: displayName,
+            whatsapp: dest,
+            concluido_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", conviteId);
+      } catch {
+        /* acompanhamento é acessório — resultado já foi enviado */
+      }
+    }
     return { success: true, parts: res.parts };
   });
 

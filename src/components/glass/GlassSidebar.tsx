@@ -81,13 +81,13 @@ export function GlassSidebar({
         <Link
           to={logoHref}
           className="gradient-primary w-10 h-10 shrink-0 flex items-center justify-center text-primary-foreground font-black shadow-glow rounded-2xl"
-          aria-label="Nexia Drive — início"
+          aria-label="CNH Fora da Caixinha — início"
         >
-          N
+          <span aria-hidden="true">🚗</span>
         </Link>
         {!collapsed && (
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold leading-tight truncate">Nexia Drive</p>
+            <p className="text-sm font-bold leading-tight truncate">CNH <span className="gradient-text">Fora da Caixinha</span></p>
             <p className="text-[10px] text-muted-foreground leading-tight truncate">Simulado DETRAN</p>
           </div>
         )}

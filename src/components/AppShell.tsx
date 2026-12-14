@@ -17,6 +17,7 @@ import {
   Settings,
   Brain,
   ClipboardList,
+  TrendingDown,
   Moon,
   Sun,
   UserRound,
@@ -98,6 +99,7 @@ const SUPER_ADMIN_ITEMS: NavItemLegacy[] = [
   { to: "/admin", label: "Pré-teste", icon: ClipboardList, adminSection: "preteste" },
   { to: "/admin", label: "DETRAN", icon: BarChart3, adminSection: "detran" },
   { to: "/admin", label: "Teste MIG (Preview Admin)", icon: Brain, adminSection: "mig" },
+  { to: "/admin", label: "Mais erradas", icon: TrendingDown, adminSection: "maiserradas" },
   { to: "/admin", label: "Simulado Divulgacao", icon: Video, adminSection: "espelho" },
 ];
 
@@ -641,7 +643,7 @@ export function AppShell() {
                         ? "Resumos narrados"
                         : pathname === "/psicotecnico"
                           ? "Psicotécnico"
-                          : "Nexia Drive";
+                          : "CNH Fora da Caixinha";
 
   const pageEyebrow =
     pathname === "/app"
@@ -660,7 +662,7 @@ export function AppShell() {
                 pathname === "/turbo" ||
                 pathname === "/mais-caem"
               ? "Simulados"
-              : "Nexia Drive";
+              : "CNH Fora da Caixinha";
 
   const isHub = activeModule === "hub";
   const showChrome = !isPublicPage && !!user;
@@ -898,7 +900,7 @@ export function AppShell() {
           <DialogHeader>
             <DialogTitle>Minha assinatura</DialogTitle>
             <DialogDescription>
-              Consulte o status e a validade do seu acesso ao Nexia Drive.
+              Consulte o status e a validade do seu acesso à CNH Fora da Caixinha.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -921,10 +923,13 @@ export function AppShell() {
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm text-muted-foreground">Validade</span>
               <span className="text-right text-sm font-medium">
-                {profile?.expires_at
-                  ? new Date(profile.expires_at).toLocaleDateString("pt-BR")
-                  : profile?.status === "ativo"
-                    ? "Sem data limite"
+                {profile?.expires_at &&
+                new Date(profile.expires_at).getTime() - Date.now() > 20 * 365 * 24 * 60 * 60 * 1000
+                  ? "Vitalício ♾️"
+                  : profile?.expires_at
+                    ? new Date(profile.expires_at).toLocaleDateString("pt-BR")
+                    : profile?.status === "ativo"
+                      ? "Vitalício ♾️"
                     : "Não definida"}
               </span>
             </div>

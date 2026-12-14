@@ -214,13 +214,13 @@ export const FOLLOWUP_MESSAGES: Record<
   string
 > = {
   attempt1_code:
-    "Olá {nome}! 👋 Você gerou o Pix do Nexia Drive, mas o pagamento ainda não chegou aqui. Copia o código abaixo e paga — ele expira 1 hora depois de gerado:\n\n{codigo}\n\nPix de R$ {valor}. Qualquer dúvida, chama aqui!",
+    "Olá {nome}! 👋 Você gerou o Pix da CNH Fora da Caixinha, mas o pagamento ainda não chegou aqui. Copia o código abaixo e paga — ele expira 1 hora depois de gerado:\n\n{codigo}\n\nPix de R$ {valor}. Qualquer dúvida, chama aqui!",
   attempt1_link:
-    "Olá {nome}! 👋 Você gerou o Pix do Nexia Drive, mas o pagamento ainda não chegou aqui. O código anterior expirou — gera um novo aqui e conclui em 1 minuto:\n\n{link}\n\nPix de R$ {valor}. Qualquer dúvida, chama aqui!",
+    "Olá {nome}! 👋 Você gerou o Pix da CNH Fora da Caixinha, mas o pagamento ainda não chegou aqui. O código anterior expirou — gera um novo aqui e conclui em 1 minuto:\n\n{link}\n\nPix de R$ {valor}. Qualquer dúvida, chama aqui!",
   attempt2:
-    "Olá {nome}! Seu acesso ao Nexia Drive continua pendente. O código Pix anterior expirou, mas é só gerar um novo aqui e concluir em 1 minuto:\n\n{link}\n\nPix de R$ {valor}. Precisa de ajuda? Chama aqui!",
+    "Olá {nome}! Seu acesso à CNH Fora da Caixinha continua pendente. O código Pix anterior expirou, mas é só gerar um novo aqui e concluir em 1 minuto:\n\n{link}\n\nPix de R$ {valor}. Precisa de ajuda? Chama aqui!",
   attempt3:
-    "Olá {nome}! Último lembrete 🙂 Seu acesso ao Nexia Drive ainda está pendente. Garante sua vaga aqui:\n\n{link}\n\nPix de R$ {valor}. Se não quiser mais, é só ignorar esta mensagem — não vamos mais te incomodar por isso.",
+    "Olá {nome}! Último lembrete 🙂 Seu acesso à CNH Fora da Caixinha ainda está pendente. Garante sua vaga aqui:\n\n{link}\n\nPix de R$ {valor}. Se não quiser mais, é só ignorar esta mensagem — não vamos mais te incomodar por isso.",
 };
 
 export function pickFollowupMessage(attempt: FollowupAttemptNumber, includeCode: boolean): string {
