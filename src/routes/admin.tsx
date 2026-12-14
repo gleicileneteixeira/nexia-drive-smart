@@ -34,6 +34,8 @@ import {
 import { SimuladoEspelho } from "@/components/SimuladoEspelho";
 import { AdminDetranStats } from "@/components/AdminDetranStats";
 import { AdminMigPreview } from "@/components/AdminMigPreview";
+import { AdminMaisErradas } from "@/components/AdminMaisErradas";
+import { AdminPreTesteConvites } from "@/components/AdminPreTesteConvites";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +48,7 @@ import catalogoPlacas from "@/data/placas-catalog-named.json";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Loader2, Upload, Trash2, Pencil, Ban, LogOut, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Search, Download, Users, KeyRound, UserX, X, XCircle, Star, Heart, Volume2, CheckCircle2, Check, AlertTriangle, Settings, ExternalLink, ShoppingBag, MessageCircle, LockOpen, Video, BadgeDollarSign, Gift, CheckCheck, CalendarClock, Lock, ChevronUp, ChevronDown, ChevronsUpDown, GripVertical, BarChart3, Brain, Play, Eye, EyeOff, ListChecks, ClipboardList, Copy } from "lucide-react";
+import { Loader2, Upload, Trash2, Pencil, Ban, LogOut, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Search, Download, Users, KeyRound, UserX, X, XCircle, Star, Heart, Volume2, CheckCircle2, Check, AlertTriangle, Settings, ExternalLink, ShoppingBag, MessageCircle, LockOpen, Video, BadgeDollarSign, Gift, CheckCheck, CalendarClock, Lock, ChevronUp, ChevronDown, ChevronsUpDown, GripVertical, BarChart3, Brain, Play, Eye, EyeOff, ListChecks, ClipboardList, Copy, TrendingDown } from "lucide-react";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
 import * as XLSX from "xlsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -253,6 +255,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "preteste", label: "Pré-teste", icon: ClipboardList },
     { id: "detran", label: "DETRAN", icon: BarChart3 },
     { id: "mig", label: "Teste MIG (Preview Admin)", icon: Brain },
+    { id: "maiserradas", label: "Mais erradas", icon: TrendingDown },
     { id: "espelho", label: "Simulado p/ divulgação", icon: Video },
   ];
 
@@ -312,6 +315,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
           {tab === "detran" && <AdminDetranStats />}
           {tab === "mig" && <AdminMigPreview />}
           {tab === "preteste" && isSuper && <PreTestePanel />}
+          {tab === "maiserradas" && isSuper && <AdminMaisErradas />}
           {tab === "library" && (
             <div className="space-y-6">
               <ItemForm
@@ -536,6 +540,7 @@ export function PreTestePanel() {
           </Button>
         )}
       </div>
+      <AdminPreTesteConvites />
     </div>
   );
 }

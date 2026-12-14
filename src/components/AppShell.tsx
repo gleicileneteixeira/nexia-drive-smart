@@ -17,6 +17,7 @@ import {
   Settings,
   Brain,
   ClipboardList,
+  TrendingDown,
   Moon,
   Sun,
   UserRound,
@@ -98,6 +99,7 @@ const SUPER_ADMIN_ITEMS: NavItemLegacy[] = [
   { to: "/admin", label: "Pré-teste", icon: ClipboardList, adminSection: "preteste" },
   { to: "/admin", label: "DETRAN", icon: BarChart3, adminSection: "detran" },
   { to: "/admin", label: "Teste MIG (Preview Admin)", icon: Brain, adminSection: "mig" },
+  { to: "/admin", label: "Mais erradas", icon: TrendingDown, adminSection: "maiserradas" },
   { to: "/admin", label: "Simulado Divulgacao", icon: Video, adminSection: "espelho" },
 ];
 

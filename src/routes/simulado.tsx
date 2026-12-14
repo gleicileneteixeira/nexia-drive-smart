@@ -45,6 +45,7 @@ import { toast } from "sonner";
 import { registrarSimuladoConcluido, registrarSimuladoIniciado } from "@/lib/simulados-concluidos";
 import { registrarNotaSimulado, prontidaoDoAluno } from "@/lib/prontidao";
 import { ScoreProntidaoCard } from "@/components/ScoreProntidao";
+import { PreTesteConvitePopup } from "@/components/PreTesteConvitePopup";
 import {
   Dialog,
   DialogContent,
@@ -989,6 +990,13 @@ function SimuladoPage() {
           />
         </AnimatePresence>
       )}
+      {/* Convite ao pré-teste: simulado geral de 30 com 25+ acertos */}
+      {showResult &&
+        questions.length === 30 &&
+        score >= 25 &&
+        (!mode || mode === "completo" || mode === "prova-real") && (
+          <PreTesteConvitePopup score={score} total={questions.length} />
+        )}
       <SwitchSimuladoDialog
         open={switchOpen}
         pendingLabel={simModeLabel(pendingMode)}
