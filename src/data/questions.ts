@@ -27855,6 +27855,49 @@ const QUESTIONS_B: Question[] = [
         trap: true,
         difficulty: 2
     },
+    {
+        id: "infra_equipamento_sonoro_01",
+        category: "infracoes",
+        statement: "Nos veículos é proibida a utilização de equipamento sonoro não obrigatório que produza:",
+        options: [
+            "Som acima de 80 decibéis, medido fora do veículo.",
+            "Som acima de 120 decibéis, medido fora do veículo.",
+            "Qualquer volume de som audível pelo lado externo.",
+            "Som acima de 60 decibéis, medido fora do veículo."
+        ],
+        correctIndex: 2,
+        explanation: "Correta letra C: a proibição não depende de número de decibéis — se o som do equipamento não obrigatório é audível pelo lado externo do veículo, já é infração, em qualquer volume. É infração grave, com multa e retenção do veículo para regularização.",
+        detailedExplanation: "A Resolução CONTRAN nº 624/2016 regulamenta o art. 228 do CTB: considera-se infração o uso de equipamento sonoro não obrigatório que produza som audível pelo lado externo, independentemente do volume. Os números de decibéis das outras alternativas são a pegadinha.",
+        legalBase: "Art. 228 do CTB; Resolução CONTRAN nº 624/2016",
+        commonMistake: "Muita gente procura um limite de decibéis, mas a regra é audível do lado de fora, em qualquer volume.",
+        tip: "Ouviu do lado de fora, já é infração — sem número de decibéis.",
+        memoryHook: "Som pra fora, multa na hora.",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2
+    },
+    {
+        id: "ambiente_chuva_acida_gases_01",
+        category: "meio-ambiente",
+        statement: "São gases que se combinam com o vapor d'água e formam a chuva ácida:",
+        options: [
+            "Óxido de nitrogênio e dióxido de enxofre.",
+            "Aldeído e hidrocarboneto, gases da queima incompleta.",
+            "Monóxido e dióxido de carbono, gases do escapamento.",
+            "Ozônio e gás carbônico, gases do efeito estufa."
+        ],
+        correctIndex: 0,
+        explanation: "Correta letra A: o óxido de nitrogênio e o dióxido de enxofre, lançados pela queima de combustíveis, combinam-se com o vapor d'água da atmosfera e formam a chuva ácida, que corrói metais, pinturas e concreto.",
+        detailedExplanation: "Aldeído e hidrocarboneto irritam olhos e vias respiratórias; monóxido de carbono é tóxico e o dióxido de carbono agrava o efeito estufa — nenhum deles forma a chuva ácida.",
+        legalBase: "Manual de Formação de Condutores — meio ambiente",
+        commonMistake: "Confundir os gases da chuva ácida com os do efeito estufa e da queima incompleta.",
+        tip: "Chuva ácida: nitrogênio + enxofre.",
+        memoryHook: "Ácida tem enxofre e nitrogênio.",
+        group: "chuva-acida",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2
+    },
 ];
 
 export const QUESTIONS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B];
