@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Brain, Maximize2, X } from "lucide-react";
 import { RaciocinioMIGQuiz } from "@/components/RaciocinioMIGQuiz";
 import { MIG_QUESTIONS } from "@/data/raciocinioLogicoMIG";
@@ -58,11 +59,14 @@ export function AdminMigPreview() {
         </button>
       </div>
 
-      {mounted && (
-        <div
-          className={`fixed inset-0 z-50 bg-black/70 backdrop-blur-sm ${
-            open ? "" : "hidden"
-          }`}
+      {/* Portal no body: o cartão "glass" tem backdrop-filter, que prenderia
+          a janela fixa dentro dele e espremeria tudo no topo. */}
+      {mounted &&
+        createPortal(
+          <div
+            className={`fixed inset-0 z-50 bg-black/70 backdrop-blur-sm ${
+              open ? "" : "hidden"
+            }`}
           role="dialog"
           aria-modal="true"
           aria-label="Teste MIG (Preview Admin)"
@@ -98,8 +102,9 @@ export function AdminMigPreview() {
               />
             </div>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
