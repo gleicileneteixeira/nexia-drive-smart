@@ -347,7 +347,7 @@ function LandingPage() {
               É a remarcação. É o processo parado por semanas. É o desânimo de recomeçar. É o tempo que você não devolve.
             </p>
             <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-              O investimento no CNH Fora da Caixinha é <strong className="text-foreground">simbólico</strong> quando comparado a
+              O investimento na CNH Fora da Caixinha é <strong className="text-foreground">simbólico</strong> quando comparado a
               isso — uma fração do que custa uma única reprovação em dinheiro, espera e estresse. Pagar barato para não
               passar caro é a conta mais simples do mundo.
             </p>

@@ -1956,7 +1956,7 @@ export const gerarTextoRankingWhatsApp = createServerFn({ method: "POST" })
     });
 
     texto += "---\n";
-    texto += "📊 Dados gerados automaticamente pelo CNH Fora da Caixinha";
+    texto += "📊 Dados gerados automaticamente pela CNH Fora da Caixinha";
     texto += "\n#Detran #Estudos #Cronograma";
 
     return { texto, copia: true };

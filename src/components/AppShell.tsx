@@ -900,7 +900,7 @@ export function AppShell() {
           <DialogHeader>
             <DialogTitle>Minha assinatura</DialogTitle>
             <DialogDescription>
-              Consulte o status e a validade do seu acesso ao CNH Fora da Caixinha.
+              Consulte o status e a validade do seu acesso à CNH Fora da Caixinha.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">

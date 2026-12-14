@@ -5561,7 +5561,7 @@ export function SettingsPanel() {
   const [vInstance, setVInstance] = useState("");
   const [vWelcomeEnabled, setVWelcomeEnabled] = useState(true);
   const [vWelcomeMessage, setVWelcomeMessage] = useState(
-    "Olá {nome}! Seja muito bem-vindo(a) ao CNH Fora da Caixinha. Seu acesso já está liberado! 🚀"
+    "Olá {nome}! Seja muito bem-vindo(a) à CNH Fora da Caixinha. Seu acesso já está liberado! 🚀"
   );
   const [vWelcomeMedia, setVWelcomeMedia] = useState("");
   // Mensagem final da boas-vindas com os dados de acesso (usuário) do aluno
@@ -5599,7 +5599,7 @@ export function SettingsPanel() {
     setWa(k, { message: JSON.stringify(normalized) });
   };
   const WELCOME_DEFAULT =
-    "Olá {nome}! Seja muito bem-vindo(a) ao CNH Fora da Caixinha. Seu acesso já está liberado! 🚀";
+    "Olá {nome}! Seja muito bem-vindo(a) à CNH Fora da Caixinha. Seu acesso já está liberado! 🚀";
   const updateWelcomeParts = (parts: string[]) => {
     const normalized = parts.length ? parts : [""];
     setEditParts(normalized);
@@ -5961,7 +5961,7 @@ export function SettingsPanel() {
       setVWelcomeEnabled(vmap.viperconnect_welcome_enabled !== "false");
       setVWelcomeMessage(
         vmap.viperconnect_welcome_message ??
-          "Olá {nome}! Seja muito bem-vindo(a) ao CNH Fora da Caixinha. Seu acesso já está liberado! 🚀"
+          "Olá {nome}! Seja muito bem-vindo(a) à CNH Fora da Caixinha. Seu acesso já está liberado! 🚀"
       );
       setVWelcomeMedia(vmap.viperconnect_welcome_media_url ?? "");
       // Nascem ligados (o serviço também usa default "true" se a chave não existir)

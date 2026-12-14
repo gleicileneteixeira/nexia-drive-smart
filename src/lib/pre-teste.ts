@@ -27,8 +27,8 @@ export function buildPreTesteResultParts(args: {
   const { name, score, total, wrong } = args;
   const passed = score >= PRE_TESTE_PASS_SCORE;
   const first = passed
-    ? `Segue o resultado do seu pré-teste no CNH Fora da Caixinha! 🚗\n\nOlá, ${name}!\n\n✅ Você acertou ${score} de ${total} questões.\n🎉 Você PASSOU! (mínimo ${PRE_TESTE_PASS_SCORE} acertos para passar.)`
-    : `Segue o resultado do seu pré-teste no CNH Fora da Caixinha! 🚗\n\nOlá, ${name}!\n\n✅ Você acertou ${score} de ${total} questões.\n❌ Você não passou desta vez — faltaram ${PRE_TESTE_PASS_SCORE - score} acertos. Continue treinando!`;
+    ? `Segue o resultado do seu pré-teste na CNH Fora da Caixinha! 🚗\n\nOlá, ${name}!\n\n✅ Você acertou ${score} de ${total} questões.\n🎉 Você PASSOU! (mínimo ${PRE_TESTE_PASS_SCORE} acertos para passar.)`
+    : `Segue o resultado do seu pré-teste na CNH Fora da Caixinha! 🚗\n\nOlá, ${name}!\n\n✅ Você acertou ${score} de ${total} questões.\n❌ Você não passou desta vez — faltaram ${PRE_TESTE_PASS_SCORE - score} acertos. Continue treinando!`;
   const parts = [first];
   if (wrong.length === 0) {
     parts.push("🎉 Perfeito! Você não errou nenhuma questão.");

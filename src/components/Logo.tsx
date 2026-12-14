@@ -12,13 +12,13 @@ export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
         transition={{ type: "spring", stiffness: 200, damping: 12 }}
         className={`${dims} aspect-square rounded-xl gradient-primary flex items-center justify-center shadow-glow`}
       >
-        <span className="font-display font-bold text-primary-foreground text-lg">
-          N
+        <span className="text-lg leading-none" aria-hidden="true">
+          🚗
         </span>
       </motion.div>
       <div className="hidden sm:flex flex-col leading-tight">
         <span className={`font-display font-bold whitespace-nowrap ${text}`}>
-          CNH <span className="gradient-text">Fora da Caixinha</span>
+          CNH <span className="gradient-text uppercase tracking-wide">Fora da Caixinha</span>
         </span>
         <span className="hidden xl:block text-[10px] uppercase tracking-widest text-muted-foreground whitespace-nowrap">
           DETRAN · As que realmente caem

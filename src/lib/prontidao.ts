@@ -1,5 +1,5 @@
 // ============================================================
-// SCORE DE PRONTIDÃO — Simulado CNH Fora da Caixinha
+// SCORE DE PRONTIDÃO — Simulada CNH Fora da Caixinha
 // ------------------------------------------------------------
 // REGRA DE NEGÓCIO (exata):
 //   • Conta APENAS simulado GERAL ("completo", "prova-real" ou
