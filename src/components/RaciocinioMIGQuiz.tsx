@@ -67,6 +67,7 @@ export function RaciocinioMIGQuiz({
   );
   const [pageInput, setPageInput] = useState("");
   const [autoAdvancing, setAutoAdvancing] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
 
   // Persiste o progresso para retomada após troca de aba/navegação
   useEffect(() => {
@@ -152,6 +153,10 @@ export function RaciocinioMIGQuiz({
     setTimeLeft(timeLimit);
   };
 
+  useEffect(() => {
+    setZoomed(false);
+  }, [index]);
+
   // Teclas A–D respondem na janela grande (sem atrapalhar o campo de página)
   useEffect(() => {
     if (!fullscreen || finished) return;
@@ -181,7 +186,7 @@ export function RaciocinioMIGQuiz({
   }
 
   return (
-    <div className={fullscreen ? "flex h-full min-h-0 flex-col gap-3" : "space-y-4"}>
+    <div className={fullscreen ? "relative flex h-full min-h-0 flex-col gap-2" : "space-y-4"}>
       {/* Progress + timer */}
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="font-semibold text-foreground">{q.title}</span>
@@ -189,7 +194,7 @@ export function RaciocinioMIGQuiz({
           {index + 1} / {total}
         </span>
       </div>
-      <div className="h-2 w-full rounded-full bg-secondary overflow-hidden">
+      <div className={`${fullscreen ? "h-1.5" : "h-2"} w-full rounded-full bg-secondary overflow-hidden`}>
         <motion.div
           className="h-full gradient-primary"
           initial={false}
@@ -223,11 +228,13 @@ export function RaciocinioMIGQuiz({
           exit={{ opacity: 0, x: -48, rotateY: -12 }}
           transition={{ duration: 0.35, ease: "easeInOut" }}
           className={`glass rounded-3xl shadow-card [transform-style:preserve-3d] ${
-            fullscreen ? "flex min-h-0 flex-1 p-2" : "p-4"
+            fullscreen ? "flex min-h-0 flex-1 overflow-hidden p-1" : "p-4"
           }`}
           style={{ perspective: 1000 }}
+          onClick={fullscreen ? () => setZoomed((z) => !z) : undefined}
+          title={fullscreen ? (zoomed ? "Clique para voltar ao tamanho normal" : "Clique para ampliar a imagem") : undefined}
         >
-          <MIGImage url={q.imageUrl} title={q.title} fill={fullscreen} />
+          <MIGImage url={q.imageUrl} title={q.title} fill={fullscreen} zoomed={zoomed} />
         </motion.div>
       </AnimatePresence>
 
@@ -235,8 +242,9 @@ export function RaciocinioMIGQuiz({
       <div className={fullscreen ? "grid grid-cols-4 gap-2 sm:gap-3" : "grid grid-cols-2 gap-3"}>
         {OPTIONS.map((opt) => {
           const isSelected = selected === opt;
-          let cls =
-            "border-border/30 bg-white/5 hover:bg-white/10 hover:border-primary/40";
+          let cls = fullscreen
+            ? "border-2 border-border bg-secondary hover:border-primary/60"
+            : "border-border/30 bg-white/5 hover:bg-white/10 hover:border-primary/40";
           if (answered) {
             if (isAdminPreview) {
               const isCorrect = q.correctAnswer === opt;
@@ -256,15 +264,17 @@ export function RaciocinioMIGQuiz({
               onClick={() => setAnswer(opt)}
               disabled={answered}
               className={`flex items-center gap-2 sm:gap-3 rounded-2xl border transition-all active:scale-95 ${
-                fullscreen ? "justify-center px-2 py-3 sm:px-4" : "px-4 py-4"
+                fullscreen ? "justify-center px-2 py-4 sm:px-4" : "px-4 py-4"
               } ${cls}`}
             >
               <span
-                className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center font-display font-bold bg-black/30"
+                className={`shrink-0 rounded-lg flex items-center justify-center font-display font-bold bg-black/30 ${
+                  fullscreen ? "w-11 h-11 text-xl" : "w-8 h-8"
+                }`}
               >
                 {opt}
               </span>
-              <span className={`text-sm font-semibold ${fullscreen ? "hidden md:inline" : ""}`}>
+              <span className={`font-semibold ${fullscreen ? "hidden text-base md:inline" : "text-sm"}`}>
                 Alternativa {opt}
               </span>
               {answered && isAdminPreview && q.correctAnswer === opt && (
@@ -282,6 +292,10 @@ export function RaciocinioMIGQuiz({
       {answered && isAdminPreview && (
         <div
           className={`rounded-2xl p-3 text-center text-xs font-semibold border ${
+            fullscreen
+              ? "pointer-events-none absolute inset-x-3 bottom-28 z-10 mx-auto max-w-xl bg-background/95 shadow-2xl backdrop-blur"
+              : ""
+          } ${
             selected === q.correctAnswer
               ? "border-success/40 bg-success/10 text-success-glow"
               : "border-destructive/40 bg-destructive/10 text-destructive-glow"
@@ -372,10 +386,12 @@ function MIGImage({
   url,
   title,
   fill = false,
+  zoomed = false,
 }: {
   url: string;
   title: string;
   fill?: boolean;
+  zoomed?: boolean;
 }) {
   const [errored, setErrored] = useState(false);
   if (errored) {
@@ -398,7 +414,9 @@ function MIGImage({
       onError={() => setErrored(true)}
       className={
         fill
-          ? "h-full w-full min-h-0 object-contain rounded-2xl bg-black/30"
+          ? `h-full w-full min-h-0 object-contain rounded-2xl bg-black/30 transition-transform duration-300 ${
+              zoomed ? "scale-[1.7] cursor-zoom-out" : "cursor-zoom-in"
+            }`
           : "w-full max-h-[60vh] object-contain rounded-2xl bg-black/30"
       }
     />
