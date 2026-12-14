@@ -31,7 +31,7 @@ export const Route = createFileRoute("/")({
   component: LandingPage,
   head: () => ({
     meta: [
-      { title: "Simulado CNH com Questões Reais e Score de Prontidão | Nexia Drive" },
+      { title: "Simulado CNH com Questões Reais e Score de Prontidão | CNH Fora da Caixinha" },
       {
         name: "description",
         content:
@@ -148,7 +148,7 @@ function LandingPage() {
               estudo, mas por falta de <strong className="text-foreground">treino medido</strong>.
             </p>
             <p className="text-foreground font-medium">
-              Não é leitura. É preparação. E o Nexia Drive é a ferramenta de treino definitiva para você passar de primeira.
+              Não é leitura. É preparação. E o CNH Fora da Caixinha é a ferramenta de treino definitiva para você passar de primeira.
             </p>
           </div>
 
@@ -347,7 +347,7 @@ function LandingPage() {
               É a remarcação. É o processo parado por semanas. É o desânimo de recomeçar. É o tempo que você não devolve.
             </p>
             <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-              O investimento no Nexia Drive é <strong className="text-foreground">simbólico</strong> quando comparado a
+              O investimento no CNH Fora da Caixinha é <strong className="text-foreground">simbólico</strong> quando comparado a
               isso — uma fração do que custa uma única reprovação em dinheiro, espera e estresse. Pagar barato para não
               passar caro é a conta mais simples do mundo.
             </p>

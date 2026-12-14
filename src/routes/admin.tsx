@@ -977,15 +977,18 @@ type ProfileRow = {
 
 function StatusSelect({ user, isPaid, onRefresh }: { user: ProfileRow; isPaid: boolean; onRefresh: () => void }) {
   const [saving, setSaving] = useState(false);
+  const [localValue, setLocalValue] = useState<string | null>(null);
   const qc = useQueryClient();
 
-  const currentValue = user.status === "ativo" && isPaid
+  const serverValue = user.status === "ativo" && isPaid
     ? "pago"
     : user.status === "ativo" && !isPaid
       ? "liberado"
       : user.status === "pendente_pagamento"
         ? "pendente_pagamento"
         : user.status ?? "pendente_pagamento";
+  // Valor recém-escolhido aparece na hora, sem esperar recarregar a lista.
+  const currentValue = localValue ?? serverValue;
 
   async function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const newValue = e.target.value;
@@ -1012,9 +1015,23 @@ function StatusSelect({ user, isPaid, onRefresh }: { user: ProfileRow; isPaid: b
       } else if (newValue === "pendente_pagamento") {
         await ops.deactivateUser({ data: { userId: user.id } });
       }
+      setLocalValue(newValue);
+      // Atualiza a linha no cache na hora (contadores e filtros acompanham).
+      qc.setQueryData<ProfileRow[]>(["admin", "profiles"], (old) =>
+        (old ?? []).map((u) =>
+          u.id === user.id
+            ? {
+                ...u,
+                status: newValue === "pendente_pagamento" ? "pendente_pagamento" : "ativo",
+                access_reason: newValue === "pendente_pagamento" ? u.access_reason : newValue,
+              }
+            : u,
+        ),
+      );
       toast.success("Status atualizado");
       onRefresh();
     } catch (err) {
+      setLocalValue(null);
       toast.error(err instanceof Error ? err.message : "Erro ao atualizar");
     } finally {
       setSaving(false);
@@ -5544,7 +5561,7 @@ export function SettingsPanel() {
   const [vInstance, setVInstance] = useState("");
   const [vWelcomeEnabled, setVWelcomeEnabled] = useState(true);
   const [vWelcomeMessage, setVWelcomeMessage] = useState(
-    "Olá {nome}! Seja muito bem-vindo(a) ao Nexia Drive. Seu acesso já está liberado! 🚀"
+    "Olá {nome}! Seja muito bem-vindo(a) ao CNH Fora da Caixinha. Seu acesso já está liberado! 🚀"
   );
   const [vWelcomeMedia, setVWelcomeMedia] = useState("");
   // Mensagem final da boas-vindas com os dados de acesso (usuário) do aluno
@@ -5582,7 +5599,7 @@ export function SettingsPanel() {
     setWa(k, { message: JSON.stringify(normalized) });
   };
   const WELCOME_DEFAULT =
-    "Olá {nome}! Seja muito bem-vindo(a) ao Nexia Drive. Seu acesso já está liberado! 🚀";
+    "Olá {nome}! Seja muito bem-vindo(a) ao CNH Fora da Caixinha. Seu acesso já está liberado! 🚀";
   const updateWelcomeParts = (parts: string[]) => {
     const normalized = parts.length ? parts : [""];
     setEditParts(normalized);
@@ -5944,7 +5961,7 @@ export function SettingsPanel() {
       setVWelcomeEnabled(vmap.viperconnect_welcome_enabled !== "false");
       setVWelcomeMessage(
         vmap.viperconnect_welcome_message ??
-          "Olá {nome}! Seja muito bem-vindo(a) ao Nexia Drive. Seu acesso já está liberado! 🚀"
+          "Olá {nome}! Seja muito bem-vindo(a) ao CNH Fora da Caixinha. Seu acesso já está liberado! 🚀"
       );
       setVWelcomeMedia(vmap.viperconnect_welcome_media_url ?? "");
       // Nascem ligados (o serviço também usa default "true" se a chave não existir)

@@ -73,7 +73,7 @@ const GROUP_CONFIG: Record<GroupKey, GroupConfig> = {
     showKey: "show_tiktok_popup",
     title: "Participe do nosso Grupo de Conversa!",
     description:
-      "Converse com outros alunos, troque experiências e fique por dentro das novidades e dicas do Nexia Drive.",
+      "Converse com outros alunos, troque experiências e fique por dentro das novidades e dicas do CNH Fora da Caixinha.",
     badge: "Grupo de Conversa",
   },
 };

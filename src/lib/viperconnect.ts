@@ -53,7 +53,7 @@ export async function getViperConnectSettings(): Promise<ViperConnectSettings> {
     welcome_enabled: map.viperconnect_welcome_enabled ?? "false",
     welcome_message:
       map.viperconnect_welcome_message ??
-      "Olá {nome}! Seja muito bem-vindo(a) ao Nexia Drive. Seu acesso já está liberado! 🚀",
+      "Olá {nome}! Seja muito bem-vindo(a) ao CNH Fora da Caixinha. Seu acesso já está liberado! 🚀",
     welcome_media_url: map.viperconnect_welcome_media_url ?? "",
     // Nascem LIGADOS por padrão: a mensagem de acesso vai sempre que há e-mail.
     access_enabled: map.viperconnect_welcome_access_enabled ?? "true",
@@ -195,10 +195,10 @@ export const WA_TEMPLATE_META: Record<WaTemplateKey, { title: string; descriptio
 };
 
 export const WA_DEFAULT_MESSAGES: Record<WaTemplateKey, string> = {
-  reset: "Olá {nome}! Tudo bem? 🔑\n\nSegue sua senha temporária do Nexia Drive:\n\n👤 Usuário / Acesso: {email}\n🔒 Senha: *{senha}*\n\nEntre com ela + seu e-mail de login e crie uma nova senha em seguida.",
-  reminder: "Olá {nome}! 📚 Sua meta de leitura de hoje no Nexia Drive está te esperando. Bora manter o ritmo? 💪",
-  billing: "Olá {nome}! ⚠️ Seu acesso ao Nexia Drive está pendente de pagamento ou expirado. Regularize para continuar estudando. Qualquer dúvida, chama aqui! 💳",
-  abandoned: "Olá {nome}! 👋 Vimos que você criou sua conta no Nexia Drive mas ainda não concluiu o pagamento. Sua vaga continua reservada! Precisa de ajuda? Chama aqui. 🚀",
+  reset: "Olá {nome}! Tudo bem? 🔑\n\nSegue sua senha temporária do CNH Fora da Caixinha:\n\n👤 Usuário / Acesso: {email}\n🔒 Senha: *{senha}*\n\nEntre com ela + seu e-mail de login e crie uma nova senha em seguida.",
+  reminder: "Olá {nome}! 📚 Sua meta de leitura de hoje no CNH Fora da Caixinha está te esperando. Bora manter o ritmo? 💪",
+  billing: "Olá {nome}! ⚠️ Seu acesso ao CNH Fora da Caixinha está pendente de pagamento ou expirado. Regularize para continuar estudando. Qualquer dúvida, chama aqui! 💳",
+  abandoned: "Olá {nome}! 👋 Vimos que você criou sua conta no CNH Fora da Caixinha mas ainda não concluiu o pagamento. Sua vaga continua reservada! Precisa de ajuda? Chama aqui. 🚀",
 };
 
 const WA_DEFAULTS: Record<WaTemplateKey, { message: string }> = {
@@ -767,7 +767,7 @@ export async function addBuyerToGroup(userId: string): Promise<AddBuyerToGroupRe
     }
     const res = await sendWhatsAppMessage({
       to: phone,
-      body: `Olá ${primeiroNome(profile?.display_name)}! 👋\n\nSeu acesso ao Nexia Drive já está liberado — e você também faz parte do nosso grupo de alunos no WhatsApp, o *${GROUP_NAME}*. Entra por aqui:\n\n${link}\n\nTe vejo lá! 🚀`,
+      body: `Olá ${primeiroNome(profile?.display_name)}! 👋\n\nSeu acesso ao CNH Fora da Caixinha já está liberado — e você também faz parte do nosso grupo de alunos no WhatsApp, o *${GROUP_NAME}*. Entra por aqui:\n\n${link}\n\nTe vejo lá! 🚀`,
     });
     if (!res.ok) {
       console.error(`Grupo: link de convite não enviado para ${userId}: ${res.error}`);

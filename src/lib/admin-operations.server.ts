@@ -1312,7 +1312,7 @@ async function sendTempPasswordEmail(
   const loginEmail = cleanEmail(profile.email);
   const htmlContent = `
       <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
-        <h2 style="color: #2563eb; margin-top: 0;">Recuperação de Senha — Nexia Drive</h2>
+        <h2 style="color: #2563eb; margin-top: 0;">Recuperação de Senha — CNH Fora da Caixinha</h2>
         <p>Olá, <strong>${profile.display_name || "Estudante"}</strong>! Tudo bem?</p>
         <p>Recebemos uma solicitação de redefinição de senha para sua conta.</p>
         <p>Segue seus dados de acesso temporário:</p>
@@ -1328,7 +1328,7 @@ async function sendTempPasswordEmail(
 
     await sendEmail({
       to: loginEmail,
-      subject: "Sua senha temporária — Nexia Drive",
+      subject: "Sua senha temporária — CNH Fora da Caixinha",
       html: htmlContent,
     });
 }
@@ -1956,7 +1956,7 @@ export const gerarTextoRankingWhatsApp = createServerFn({ method: "POST" })
     });
 
     texto += "---\n";
-    texto += "📊 Dados gerados automaticamente pelo Nexia Drive";
+    texto += "📊 Dados gerados automaticamente pelo CNH Fora da Caixinha";
     texto += "\n#Detran #Estudos #Cronograma";
 
     return { texto, copia: true };
