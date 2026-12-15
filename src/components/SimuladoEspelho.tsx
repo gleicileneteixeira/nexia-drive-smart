@@ -193,7 +193,7 @@ export function SimuladoEspelho({ onExit }: { onExit: () => void }) {
               </div>
 
               {/* Statement */}
-              <h2 className="text-2xl md:text-[2rem] font-semibold leading-snug">{q.statement}</h2>
+              <h2 className="text-3xl md:text-4xl font-bold leading-tight">{q.statement}</h2>
 
               {/* Placa visual oficial ou imagem de apoio */}
               {q.image_url ? (
@@ -256,7 +256,7 @@ export function SimuladoEspelho({ onExit }: { onExit: () => void }) {
                           String.fromCharCode(65 + i)
                         )}
                       </div>
-                      <span className="text-lg md:text-xl font-medium leading-snug pt-1.5 flex items-center gap-2.5">
+                      <span className="text-xl md:text-2xl font-medium leading-snug pt-1.5 flex items-center gap-2.5">
                         {q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
                         {opt}
                       </span>

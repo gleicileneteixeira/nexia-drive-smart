@@ -804,7 +804,7 @@ function SimuladoPage() {
                     </span>
                   </div>
 
-                  <h2 className="shrink-0 break-words text-xl font-semibold leading-snug text-foreground md:text-[1.7rem]">
+                  <h2 className="shrink-0 break-words text-2xl font-bold leading-snug text-foreground md:text-3xl">
                     {q.statement}
                   </h2>
 
@@ -860,7 +860,7 @@ function SimuladoPage() {
                           >
                             {LETTERS[i]}
                           </div>
-                          <span className="min-w-0 flex-1 break-words text-base font-medium leading-snug md:text-lg">
+                          <span className="min-w-0 flex-1 break-words text-lg font-medium leading-snug md:text-xl">
                             {q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
                             {opt}
                           </span>
