@@ -281,12 +281,12 @@ export function RaciocinioMIGQuiz({
             >
               <span
                 className={`shrink-0 rounded-lg flex items-center justify-center font-display font-bold bg-black/30 ${
-                  fullscreen ? "w-11 h-11 text-xl" : "w-8 h-8"
+                  fullscreen ? "w-14 h-14 text-3xl" : "w-8 h-8"
                 }`}
               >
                 {opt}
               </span>
-              <span className={`font-semibold ${fullscreen ? "hidden text-base md:inline" : "text-sm"}`}>
+              <span className={`font-bold ${fullscreen ? "text-lg md:text-xl" : "text-sm"}`}>
                 Alternativa {opt}
               </span>
               {answered && showFeedback && q.correctAnswer === opt && (

@@ -804,7 +804,7 @@ function SimuladoPage() {
                     </span>
                   </div>
 
-                  <h2 className="shrink-0 break-words text-lg font-semibold leading-relaxed text-foreground md:text-2xl">
+                  <h2 className="shrink-0 break-words text-xl font-semibold leading-snug text-foreground md:text-[1.7rem]">
                     {q.statement}
                   </h2>
 
@@ -850,7 +850,7 @@ function SimuladoPage() {
                           } ${selected === null ? "cursor-pointer" : "cursor-default"}`}
                         >
                           <div
-                            className={`shrink-0 w-7 h-7 md:w-8 md:h-8 rounded-full flex items-center justify-center font-semibold text-sm border ${
+                            className={`shrink-0 w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center font-bold text-base border ${
                               state === "correct"
                                 ? "bg-success/15 text-success border-success/50"
                                 : state === "wrong"
@@ -860,7 +860,7 @@ function SimuladoPage() {
                           >
                             {LETTERS[i]}
                           </div>
-                          <span className="min-w-0 flex-1 break-words text-[13px] leading-relaxed md:text-base">
+                          <span className="min-w-0 flex-1 break-words text-base font-medium leading-snug md:text-lg">
                             {q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
                             {opt}
                           </span>
