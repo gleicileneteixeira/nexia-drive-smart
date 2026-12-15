@@ -2076,10 +2076,18 @@ export const mintPreTesteLink = createServerFn({ method: "POST" }).handler(async
   return minted;
 });
 
+/** Dia corrente em Brasília (YYYY-MM-DD), para a regra de 1 pré-teste por dia. */
+function diaBrasilia(d = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+}
+function ehHojeBrasilia(iso: string | null | undefined): boolean {
+  return !!iso && diaBrasilia(new Date(iso)) === diaBrasilia();
+}
+
 /**
- * Pop-up do pré-teste (aluno fez 25+ no simulado): registra o convite e
- * controla para não viciar — quem já concluiu não é convidado de novo e
- * quem recusou só é chamado outra vez depois de 7 dias.
+ * Pop-up do pré-teste (aluno fez 25+ no simulado): 1 pré-teste POR DIA.
+ * Fez hoje, o convite some; amanhã, tirando 25+ de novo, ganha outro.
+ * Recusou hoje, só chama de novo amanhã.
  * acao: "convidado" (pop-up abriu) | "aceitou" (gera o link) | "recusou".
  */
 export const registrarConvitePreTeste = createServerFn({ method: "POST" })
@@ -2096,7 +2104,7 @@ export const registrarConvitePreTeste = createServerFn({ method: "POST" })
     try {
       const { data: found, error } = await supabaseAdmin
         .from("pre_teste_convites")
-        .select("id, status, codigo, updated_at")
+        .select("id, status, codigo, updated_at, concluido_at, created_at")
         .eq("user_id", context.userId)
         .order("created_at", { ascending: false })
         .limit(10);
@@ -2110,16 +2118,16 @@ export const registrarConvitePreTeste = createServerFn({ method: "POST" })
       }
       return { mostrar: true, codigo: null as string | null };
     }
-    if (rows.some((r) => r.status === "concluiu")) {
-      return { mostrar: false, motivo: "ja-fez", codigo: null as string | null };
+    if (rows.some((r) => r.status === "concluiu" && ehHojeBrasilia(r.concluido_at ?? r.updated_at))) {
+      return { mostrar: false, motivo: "ja-fez-hoje", codigo: null as string | null };
     }
     const ultimo = rows[0];
-    const recusouRecente =
-      ultimo?.status === "recusou" &&
-      Date.now() - new Date(ultimo.updated_at).getTime() < 7 * 24 * 60 * 60 * 1000;
-    if (recusouRecente && data.acao === "convidado") {
-      return { mostrar: false, motivo: "recusou-recente", codigo: null as string | null };
+    const recusouHoje = ultimo?.status === "recusou" && ehHojeBrasilia(ultimo.updated_at);
+    if (recusouHoje && data.acao === "convidado") {
+      return { mostrar: false, motivo: "recusou-hoje", codigo: null as string | null };
     }
+    // Convite de outro dia não é reaproveitado: cada dia, uma linha nova.
+    const ultimoDeHoje = ultimo && ehHojeBrasilia(ultimo.created_at) ? ultimo : null;
     const base = {
       user_id: context.userId,
       nome: profile?.display_name ?? null,
@@ -2131,23 +2139,54 @@ export const registrarConvitePreTeste = createServerFn({ method: "POST" })
     if (data.acao === "aceitou") {
       const { mintPreTesteCodigo } = await import("@/lib/pre-teste.server");
       const { codigo } = mintPreTesteCodigo();
-      if (ultimo && ultimo.status !== "concluiu") {
+      if (ultimoDeHoje && ultimoDeHoje.status !== "concluiu") {
         await supabaseAdmin
           .from("pre_teste_convites")
           .update({ ...base, status: "aceitou", codigo })
-          .eq("id", ultimo.id);
+          .eq("id", ultimoDeHoje.id);
       } else {
         await supabaseAdmin.from("pre_teste_convites").insert({ ...base, status: "aceitou", codigo });
       }
       return { mostrar: true, codigo };
     }
     const status = data.acao === "recusou" ? "recusou" : "convidado";
-    if (ultimo && ultimo.status !== "concluiu") {
-      await supabaseAdmin.from("pre_teste_convites").update({ ...base, status }).eq("id", ultimo.id);
+    if (ultimoDeHoje && ultimoDeHoje.status !== "concluiu") {
+      await supabaseAdmin.from("pre_teste_convites").update({ ...base, status }).eq("id", ultimoDeHoje.id);
     } else {
       await supabaseAdmin.from("pre_teste_convites").insert({ ...base, status });
     }
     return { mostrar: true, codigo: null as string | null };
+  });
+
+/**
+ * Ao entrar na plataforma: a pessoa tem pré-teste de hoje esperando?
+ * (tirou 25+ no simulado, foi convidada e ainda não fez nem recusou hoje)
+ */
+export const verificarConvitePreTestePendente = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: rows, error } = await supabaseAdmin
+        .from("pre_teste_convites")
+        .select("id, status, nota_simulado, created_at, updated_at, concluido_at")
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) return { pendente: false, notaSimulado: null as number | null };
+      const lista = rows ?? [];
+      if (lista.some((r) => r.status === "concluiu" && ehHojeBrasilia(r.concluido_at ?? r.updated_at))) {
+        return { pendente: false, notaSimulado: null as number | null };
+      }
+      const ultimo = lista[0];
+      const pendente =
+        !!ultimo &&
+        (ultimo.status === "convidado" || ultimo.status === "aceitou") &&
+        ehHojeBrasilia(ultimo.created_at);
+      return { pendente, notaSimulado: pendente ? ultimo.nota_simulado : null };
+    } catch {
+      return { pendente: false, notaSimulado: null as number | null };
+    }
   });
 
 /** Lista de acompanhamento do pré-teste para o admin. */
