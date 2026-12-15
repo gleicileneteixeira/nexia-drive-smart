@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   getRandomizedQuestions,
@@ -940,6 +941,7 @@ function SimuladoPage() {
               answers={answers}
               currentIndex={index}
               onNavigate={goToQuestion}
+              showGabaritoHover={user?.email === SUPER_ADMIN_EMAIL}
             />
             <AnimatePresence>
               {selected !== null && (
@@ -1056,11 +1058,14 @@ function QuestionNavigation({
   answers,
   currentIndex,
   onNavigate,
+  showGabaritoHover = false,
 }: {
   questions: Question[];
   answers: (number | null)[];
   currentIndex: number;
   onNavigate: (target: number) => void;
+  /** Só super admin (live): passar o mouse mostra gabarito + explicação simples. */
+  showGabaritoHover?: boolean;
 }) {
   return (
     <section className="glass rounded-2xl p-4 shrink-0">
@@ -1087,17 +1092,40 @@ function QuestionNavigation({
                   ? "border-success/50 bg-success/10 text-success"
                   : "border-destructive/50 bg-destructive/10 text-destructive";
 
-            return (
+            const btn = (
               <button
                 key={question.id}
                 type="button"
                 onClick={() => onNavigate(questionIndex)}
                 aria-label={`Questão ${questionIndex + 1}: ${status}`}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`aspect-square min-h-9 rounded-lg border text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
+                className={`aspect-square min-h-9 w-full rounded-lg border text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
               >
                 {questionIndex + 1}
               </button>
+            );
+            if (!showGabaritoHover) return btn;
+            return (
+              <div key={question.id} className="group relative">
+                {btn}
+                <div className="pointer-events-none absolute right-full top-0 z-50 mr-2 hidden w-80 rounded-2xl border border-amber-400/50 bg-background p-4 text-left shadow-2xl group-hover:block">
+                  <p className="text-xs font-bold uppercase tracking-wide text-amber-500">
+                    Gabarito — questão {questionIndex + 1}
+                  </p>
+                  <p className="mt-1 text-sm font-bold text-success">
+                    {String.fromCharCode(65 + question.correctIndex)}){" "}
+                    {question.options[question.correctIndex]}
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-foreground/90">
+                    {question.tip ?? question.explanation}
+                  </p>
+                  {question.memoryHook && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      🧠 {question.memoryHook}
+                    </p>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>
