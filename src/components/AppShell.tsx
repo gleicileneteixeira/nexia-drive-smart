@@ -25,6 +25,7 @@ import {
 import { CronogramaModal } from "./CronogramaModal";
 import { DailyCheckinBanner } from "./DailyCheckinBanner";
 import { CarrinhoDicas } from "./CarrinhoDicas";
+import { PreTesteEntradaPopup } from "./PreTesteEntradaPopup";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { useTheme } from "@/hooks/use-theme";
@@ -867,6 +868,8 @@ export function AppShell() {
         {activeModule === "teorico" && !isPublicPage && pathname !== "/checkout" && (
           <CarrinhoDicas />
         )}
+        {/* Pré-teste do dia: pop-up ao entrar, se ganhou e ainda não fez */}
+        {!isPublicPage && pathname !== "/checkout" && <PreTesteEntradaPopup />}
 
         {/* Main Content — o simulado gerencia o próprio espaço (altura fixa). */}
         <main
