@@ -193,7 +193,7 @@ export function SimuladoEspelho({ onExit }: { onExit: () => void }) {
               </div>
 
               {/* Statement */}
-              <h2 className="text-lg md:text-xl font-medium leading-relaxed">{q.statement}</h2>
+              <h2 className="text-2xl md:text-[2rem] font-semibold leading-snug">{q.statement}</h2>
 
               {/* Placa visual oficial ou imagem de apoio */}
               {q.image_url ? (
@@ -201,12 +201,12 @@ export function SimuladoEspelho({ onExit }: { onExit: () => void }) {
                   <img
                     src={q.image_url}
                     alt="ilustração da questão"
-                    className="max-w-[170px] rounded-xl"
+                    className="max-w-[240px] rounded-xl"
                   />
                 </div>
               ) : q.placa ? (
                 <div className="mt-5 flex justify-center">
-                  <Placa id={q.placa} size={170} />
+                  <Placa id={q.placa} size={240} />
                 </div>
               ) : null}
 
@@ -240,7 +240,7 @@ export function SimuladoEspelho({ onExit }: { onExit: () => void }) {
                       } ${selected === null ? "cursor-pointer" : "cursor-default"}`}
                     >
                       <div
-                        className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center font-semibold text-sm border ${
+                        className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center font-bold text-lg border ${
                           state === "correct"
                             ? "bg-success text-success-foreground border-success"
                             : state === "wrong"
@@ -256,7 +256,7 @@ export function SimuladoEspelho({ onExit }: { onExit: () => void }) {
                           String.fromCharCode(65 + i)
                         )}
                       </div>
-                      <span className="text-sm md:text-base pt-1 flex items-center gap-2.5">
+                      <span className="text-lg md:text-xl font-medium leading-snug pt-1.5 flex items-center gap-2.5">
                         {q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
                         {opt}
                       </span>
@@ -355,17 +355,17 @@ function EspelhoFeedback({ q, selected }: { q: Question; selected: number }) {
           : "border-destructive/30 bg-destructive/5"
       }`}
     >
-      <p className="text-sm font-semibold mb-2 flex items-center gap-2">
+      <p className="text-base font-semibold mb-2 flex items-center gap-2">
         <Lightbulb className="h-4 w-4 text-warning" />
         {correct ? "Mandou bem! Entenda o porquê:" : "Quase! Veja a explicação:"}
       </p>
 
-      <p className="text-sm font-medium mb-2">
+      <p className="text-lg font-semibold mb-2">
         ✅ Resposta correta:{" "}
         <span className="text-success">{q.options[q.correctIndex]}</span>
       </p>
 
-      <p className="text-sm text-foreground/90 leading-relaxed">
+      <p className="text-base md:text-lg text-foreground/90 leading-relaxed">
         {q.detailedExplanation ?? q.explanation}
       </p>
       <div className="mt-3">
