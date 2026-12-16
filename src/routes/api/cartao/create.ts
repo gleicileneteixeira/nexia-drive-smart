@@ -2,6 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createCardCharge, isCardEnabled } from "@/lib/efi-card.server";
 import { getPlanDays } from "@/lib/subscription";
 
+// Preço definido NO SERVIDOR, nunca pelo navegador (oferta única
+// R$ 29,90 vitalício). "amount" do cliente é ignorado.
+const PLAN_PRICES: Record<string, number> = { "6_months": 29.9 };
+
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -17,8 +21,18 @@ export const Route = createFileRoute("/api/cartao/create")({
         if (!isCardEnabled()) return json({ error: "Cartão indisponível." }, 404);
         try {
           const body = await request.json();
-          const { userId, planType, amount, paymentToken, customer } = body ?? {};
-          if (!userId || !planType || !amount || !paymentToken || !customer) {
+          const { userId, planType, paymentToken, customer } = body ?? {};
+          const amount = PLAN_PRICES[planType];
+          const addr = customer?.billingAddress;
+          const customerOk =
+            customer?.name?.trim() &&
+            String(customer?.cpf ?? "").replace(/\D/g, "").length === 11 &&
+            /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer?.email ?? "") &&
+            String(customer?.phone ?? "").replace(/\D/g, "").length >= 10 &&
+            addr?.street?.trim() && addr?.number?.trim() && addr?.neighborhood?.trim() &&
+            String(addr?.zipcode ?? "").replace(/\D/g, "").length === 8 &&
+            addr?.city?.trim() && /^[A-Za-z]{2}$/.test(addr?.state ?? "");
+          if (!userId || !amount || !paymentToken || !customerOk) {
             return json({ error: "Dados incompletos. Confira e tente de novo." }, 400);
           }
           const charge = await createCardCharge({
@@ -32,19 +46,20 @@ export const Route = createFileRoute("/api/cartao/create")({
 
           if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            await supabaseAdmin.from("pix_transactions").insert({
+            const { error: insertErr } = await supabaseAdmin.from("pix_transactions").insert({
               user_id: userId,
               txid,
               amount,
               plan_type: planType,
               status: paid ? "CONCLUIDA" : "ATIVA",
             });
+            if (insertErr) console.error("Cartão: falha ao registrar transação", insertErr.message);
             if (paid) {
               // Mesmo fluxo de liberação do Pix.
               const days = getPlanDays(planType, amount);
               const expires = new Date();
               expires.setDate(expires.getDate() + days);
-              await supabaseAdmin
+              const { error: profileErr } = await supabaseAdmin
                 .from("profiles")
                 .update({
                   status: "ativo",
@@ -53,6 +68,7 @@ export const Route = createFileRoute("/api/cartao/create")({
                   updated_at: new Date().toISOString(),
                 })
                 .eq("id", userId);
+              if (profileErr) console.error("Cartão: falha ao liberar acesso", profileErr.message);
               const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
               await sendPixWelcomeForUser(userId);
             }
