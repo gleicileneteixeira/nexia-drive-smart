@@ -43,6 +43,7 @@ import { OptionImage } from "@/components/OptionImage";
 import { VideoExplainerButton } from "@/components/VideoExplainerButton";
 import { triggerRatingPrompt } from "@/components/RatingPrompt";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { registrarSimuladoConcluido, registrarSimuladoIniciado } from "@/lib/simulados-concluidos";
 import { registrarNotaSimulado, prontidaoDoAluno } from "@/lib/prontidao";
 import { ScoreProntidaoCard } from "@/components/ScoreProntidao";
@@ -384,6 +385,14 @@ function SimuladoPage() {
       0,
     );
     registrarNotaSimulado(user?.id, (acertos / qs.length) * 100, mode ?? "completo");
+    // Ranking semanal: 10 pontos por acerto, gravados no dia (Brasília).
+    if (user?.id) {
+      void (supabase as any).rpc("registrar_pontos_ranking", {
+        p_pontos: acertos * 10,
+        p_aprovado: acertos >= Math.ceil(qs.length * 0.7),
+        p_gabaritado: acertos === qs.length,
+      }).then(() => {}, () => {});
+    }
   }
 
   // Dispara pedido de avaliação 2s após terminar o simulado
