@@ -712,7 +712,13 @@ export const receivePixConfirmation = createServerFn({ method: "POST" })
       if (finalStatus !== "CONCLUIDA") {
         try {
           const { getPixChargeStatus } = await import("@/lib/efi-pay.server");
-          const remote = await getPixChargeStatus(tx.txid);
+          // Timeout de 12s: consulta travada na Efí não pode segurar a
+          // reconciliação (quem pagou ficava preso na tela da oferta).
+          const remote = await Promise.race([
+            getPixChargeStatus(tx.txid),
+            new Promise<string>((_, reject) =>
+              setTimeout(() => reject(new Error("timeout Efí 12s")), 12000)),
+          ]);
           if (remote === "CONCLUIDA" || remote === "paid") {
             finalStatus = "CONCLUIDA";
           }

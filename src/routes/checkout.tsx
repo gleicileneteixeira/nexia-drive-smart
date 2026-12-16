@@ -212,7 +212,11 @@ function CheckoutPage() {
     if (authLoading || !user || !profile) return;
     if (profile.status === "ativo" && !isProfileExpired(profile)) return;
     let cancelled = false;
-    (async () => {
+    let tentativas = 0;
+    // Tenta de novo a cada 15s (até ~3 min): se a Efí ainda não tinha
+    // confirmado na primeira consulta, ou a consulta falhou/travou, quem
+    // já pagou não fica preso na tela da oferta esperando F5.
+    const tentar = async () => {
       try {
         const { receivePixConfirmation } = await import("@/lib/admin-operations.server");
         const res = await receivePixConfirmation({ data: { userId: user.id } });
@@ -220,12 +224,20 @@ function CheckoutPage() {
           await refreshProfile();
           toast.success("Pagamento confirmado com sucesso!");
           setTimeout(() => navigate({ to: "/app", replace: true }), 1200);
+          return true;
         }
       } catch (err) {
         console.warn("Reconciliação de pagamento falhou:", err);
       }
-    })();
-    return () => { cancelled = true; };
+      return false;
+    };
+    void tentar();
+    const interval = setInterval(() => {
+      tentativas += 1;
+      if (tentativas >= 12) { clearInterval(interval); return; }
+      void tentar().then((ok) => { if (ok) clearInterval(interval); });
+    }, 15000);
+    return () => { cancelled = true; clearInterval(interval); };
   }, [user, profile, authLoading, navigate, refreshProfile]);
 
   useEffect(() => {
