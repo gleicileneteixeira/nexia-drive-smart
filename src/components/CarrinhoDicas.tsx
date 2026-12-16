@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X, Lightbulb, ArrowRight, Car } from "lucide-react";
 import { DICAS_CARRINHO, TIPO_DICA_ROTULO, type DicaCarrinho } from "@/data/dicas-carrinho";
 
@@ -65,6 +65,12 @@ export function CarrinhoDicas() {
     setJaAbriu(true);
     setAberto(true);
   }
+
+  useEffect(() => {
+    const abrirDoMenu = () => abrir();
+    window.addEventListener("nexia:carrinho-dicas:abrir", abrirDoMenu);
+    return () => window.removeEventListener("nexia:carrinho-dicas:abrir", abrirDoMenu);
+  });
 
   function fechar() {
     setAberto(false);

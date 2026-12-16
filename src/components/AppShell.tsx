@@ -381,6 +381,9 @@ export function AppShell() {
         case "schedule":
           setCronogramaOpen(true);
           break;
+        case "carrinho":
+          window.dispatchEvent(new Event("nexia:carrinho-dicas:abrir"));
+          break;
         case "signout":
           void signOut();
           break;
