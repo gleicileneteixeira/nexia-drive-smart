@@ -76,6 +76,12 @@ function startConfetti() {
   requestAnimationFrame(update);
 }
 
+// Cartão de crédito Efí: BLOQUEADO por padrão. Só aparece com
+// VITE_EFI_CARD_ENABLED=true (e EFI_CARD_ENABLED=true no servidor),
+// quando a conta Efí liberar ramo de atividade + limite.
+const CARD_ENABLED = import.meta.env.VITE_EFI_CARD_ENABLED === "true";
+const EFI_PAYEE_CODE = import.meta.env.VITE_EFI_PAYEE_CODE as string | undefined;
+
 function CheckoutPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading, refreshProfile } = useAuth();
@@ -94,6 +100,9 @@ function CheckoutPage() {
   const [flashCards, setFlashCards] = useState(false);
   const [showGiftDialog, setShowGiftDialog] = useState(false);
   const [discountTimeLeft, setDiscountTimeLeft] = useState(120 * 60);
+  const [payMethod, setPayMethod] = useState<"pix" | "cartao">("pix");
+  const [cardLoading, setCardLoading] = useState(false);
+  const [card, setCard] = useState({ holder: "", number: "", expiry: "", cvv: "", cpf: "", phone: "", street: "", numberAddr: "", neighborhood: "", zipcode: "", city: "", state: "" });
 
   // Cada vez que o usuário sem plano ativo entrar, reinicia o presente e o cronômetro
   useEffect(() => {
@@ -273,6 +282,56 @@ function CheckoutPage() {
     if (selectingRef.current) return;
     selectingRef.current = true;
     void handleSelectPlan(planId, price, planName).finally(() => { selectingRef.current = false; });
+  };
+
+  const handlePayCard = async () => {
+    if (!user || !selectedPlan || !EFI_PAYEE_CODE) return;
+    setCardLoading(true);
+    try {
+      const [mm, yy] = card.expiry.split("/").map((v) => v.trim());
+      // @ts-ignore - biblioteca oficial Efí, sem tipos
+      const EfiPay = (await import("payment-token-efi")).default;
+      const { payment_token } = await EfiPay.CreditCard.setAccount(EFI_PAYEE_CODE)
+        .setCreditCardData({
+          brand: await EfiPay.CreditCard.setCardNumber(card.number.replace(/\D/g, "")).verifyCardBrand(),
+          number: card.number.replace(/\D/g, ""),
+          cvv: card.cvv,
+          expirationMonth: mm,
+          expirationYear: yy?.length === 2 ? `20${yy}` : yy,
+          holderName: card.holder,
+          holderDocument: card.cpf.replace(/\D/g, ""),
+          reuse: false,
+        })
+        .getPaymentToken();
+      const response = await fetch("/api/cartao/create", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.id, planType: selectedPlan.id, amount: selectedPlan.price,
+          paymentToken: payment_token,
+          customer: {
+            name: card.holder, cpf: card.cpf, email: user.email ?? "", phone: card.phone,
+            billingAddress: { street: card.street, number: card.numberAddr, neighborhood: card.neighborhood, zipcode: card.zipcode.replace(/\D/g, ""), city: card.city, state: card.state },
+          },
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Cartão recusado. Confira os dados.");
+      if (data.status === "CONCLUIDA") {
+        await refreshProfile(); setPaymentConfirmed(true);
+        toast.success("Pagamento confirmado com sucesso!");
+      } else {
+        toast.info("Pagamento em análise. Aguardando confirmação...");
+        const poll = setInterval(async () => {
+          const r = await fetch(`/api/cartao/status?txid=${data.txid}`);
+          const d = await r.json();
+          if (d.status === "CONCLUIDA") { clearInterval(poll); await refreshProfile(); setPaymentConfirmed(true); }
+          if (d.status === "CANCELADA") { clearInterval(poll); toast.error("Pagamento não aprovado. Tente outro cartão ou Pix."); }
+        }, 4000);
+        setTimeout(() => clearInterval(poll), 5 * 60 * 1000);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível processar o cartão.");
+    } finally { setCardLoading(false); }
   };
 
   const copyToClipboard = () => {
@@ -642,13 +701,41 @@ function CheckoutPage() {
       }}>
         <DialogContent className="sm:max-w-md glass border-border/40">
           <DialogHeader>
-            <DialogTitle className="text-center font-display text-xl">Pagamento via Pix</DialogTitle>
+            <DialogTitle className="text-center font-display text-xl">
+              {CARD_ENABLED && payMethod === "cartao" ? "Pagamento com cartão" : "Pagamento via Pix"}
+            </DialogTitle>
             <DialogDescription className="text-center">
-              Acesse o app do seu banco e escaneie o QR Code ou copie a chave abaixo.
+              {CARD_ENABLED && payMethod === "cartao"
+                ? "R$ 29,90 em 1x no cartão de crédito. Dados criptografados pela Efí."
+                : "Acesse o app do seu banco e escaneie o QR Code ou copie a chave abaixo."}
             </DialogDescription>
+            {CARD_ENABLED && !paymentConfirmed && (
+              <div className="flex gap-2 pt-2">
+                <Button variant={payMethod === "pix" ? "default" : "outline"} className="flex-1" onClick={() => setPayMethod("pix")}>Pix</Button>
+                <Button variant={payMethod === "cartao" ? "default" : "outline"} className="flex-1" onClick={() => setPayMethod("cartao")}>
+                  <CreditCard className="h-4 w-4 mr-1" /> Cartão de crédito
+                </Button>
+              </div>
+            )}
           </DialogHeader>
 
-          {pixLoading ? (
+          {CARD_ENABLED && payMethod === "cartao" && !paymentConfirmed ? (
+            <div className="space-y-2 pt-3 max-h-[65vh] overflow-y-auto pr-1">
+              {([
+                ["holder", "Nome impresso no cartão"], ["number", "Número do cartão"],
+                ["expiry", "Validade MM/AA"], ["cvv", "CVV"], ["cpf", "CPF do titular"],
+                ["phone", "Telefone com DDD"], ["street", "Rua"], ["numberAddr", "Número"],
+                ["neighborhood", "Bairro"], ["zipcode", "CEP"], ["city", "Cidade"], ["state", "UF"],
+              ] as const).map(([key, label]) => (
+                <input key={key} placeholder={label} value={(card as any)[key]}
+                  onChange={(e) => setCard((c) => ({ ...c, [key]: e.target.value }))}
+                  className="w-full px-3 py-2 text-sm rounded-xl bg-background/50 border border-border/20" />
+              ))}
+              <Button onClick={handlePayCard} disabled={cardLoading} className="w-full">
+                {cardLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Pagar R$ 29,90 no cartão"}
+              </Button>
+            </div>
+          ) : pixLoading ? (
             <div className="py-12 flex flex-col items-center justify-center space-y-4">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
               <p className="text-sm text-muted-foreground">Gerando cobrança Pix...</p>
