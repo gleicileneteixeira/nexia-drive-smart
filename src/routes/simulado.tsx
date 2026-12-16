@@ -788,7 +788,7 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className="glass rounded-2xl md:rounded-3xl p-3 md:p-8 mt-2 flex-1 min-h-0 flex flex-col overflow-hidden"
+                className="glass rounded-2xl md:rounded-3xl p-3 md:p-8 mt-2 flex flex-col"
               >
                 {/* Barra fina de progresso no topo do cartão */}
                 <div className="h-1.5 -mx-3 md:-mx-8 -mt-3 md:-mt-8 mb-3 md:mb-4 bg-secondary/60 shrink-0">
@@ -818,7 +818,7 @@ function SimuladoPage() {
                   {/* Placa visual oficial */}
                   {q.image_url ? (
                     <div className="mt-3 md:mt-5 flex justify-center shrink-0">
-                      <img src={q.image_url} alt="placa de advertência" className="max-w-[120px] md:max-w-[170px]" />
+                      <img src={q.image_url} alt="placa de advertência" className="max-w-[96px] md:max-w-[130px]" />
                     </div>
                   ) : q.placa ? (
                     <div className="mt-3 md:mt-5 flex justify-center shrink-0">
@@ -1114,7 +1114,7 @@ function QuestionNavigation({
             return (
               <div key={question.id} className="group">
                 {btn}
-                <div className="pointer-events-none absolute left-0 right-0 top-full z-50 mt-2 hidden rounded-2xl border border-amber-400/50 bg-background p-4 text-left shadow-2xl group-hover:block">
+                <div className="pointer-events-none fixed right-3 top-3 z-[999] hidden w-72 rounded-2xl border border-amber-400/50 bg-background p-4 text-left shadow-2xl group-hover:block">
                   <p className="text-xs font-bold uppercase tracking-wide text-amber-500">
                     Gabarito — questão {questionIndex + 1}
                   </p>
