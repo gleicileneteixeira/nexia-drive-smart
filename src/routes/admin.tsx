@@ -3828,11 +3828,29 @@ async function uploadToBucket(
   return publicUrl;
 }
 
+/** Hashtags do post moram na descrição (sem coluna nova no banco). */
+const HASHTAGS_SUGERIDAS = ["#prova-teorica", "#psicotecnico", "#pratico", "#placas", "#regulamentacao", "#parada-obrigatoria", "#legislacao", "#infracoes", "#direcao-defensiva", "#primeiros-socorros", "#mecanica"];
+function extrairHashtags(texto: string): string[] {
+  return [...new Set(texto.match(/#[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? [])];
+}
+function normalizarHashtags(entrada: string): string[] {
+  return [...new Set(entrada.split(/[\s,;]+/).map((t) => t.trim().toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^#+/, "").replace(/[^a-z0-9_-]/g, ""))
+    .filter(Boolean).map((t) => `#${t}`))];
+}
+/** Descrição final = texto sem hashtags antigas + hashtags do campo, no fim. */
+function descricaoComHashtags(descricao: string, hashtags: string): string {
+  const texto = descricao.replace(/#[\p{L}\p{N}][\p{L}\p{N}_-]*/gu, "").replace(/[ \t]+\n/g, "\n").trim();
+  const tags = normalizarHashtags(hashtags).join(" ");
+  return [texto, tags].filter(Boolean).join("\n\n");
+}
+
 function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: () => void }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [topic, setTopic] = useState("");
+  const [hashtags, setHashtags] = useState("");
   const [topicSuggestions, setTopicSuggestions] = useState<string[]>([
     "Direção defensiva",
     "Legislação",
@@ -3847,15 +3865,18 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
   useEffect(() => {
     supabase
       .from("library_items")
-      .select("topic")
+      .select("topic, description")
       .not("topic", "is", null)
       .then(({ data }) => {
         const existentes = [...new Set((data ?? []).map((r) => r.topic).filter(Boolean))] as string[];
+        const tagsExistentes = [...new Set((data ?? []).flatMap((r) => extrairHashtags(r.description ?? "")))];
+        if (tagsExistentes.length) setHashtagSuggestions((prev) => [...new Set([...tagsExistentes, ...prev])]);
         if (existentes.length) {
           setTopicSuggestions((prev) => [...new Set([...existentes, ...prev])]);
         }
       });
   }, []);
+  const [hashtagSuggestions, setHashtagSuggestions] = useState<string[]>(HASHTAGS_SUGERIDAS);
   const [itemType, setItemType] = useState<LibraryItemType>("pdf");
   const [url, setUrl] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
@@ -4012,6 +4033,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
           if (draft.title) setTitle(draft.title);
           if (draft.description) setDescription(draft.description);
           if (draft.topic) setTopic(draft.topic);
+          if (draft.hashtags) setHashtags(draft.hashtags);
           if (draft.itemType) setItemType(draft.itemType);
           if (draft.url) setUrl(draft.url);
           if (draft.coverUrl) setCoverUrl(draft.coverUrl);
@@ -4037,6 +4059,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
         title,
         description,
         topic,
+        hashtags,
         itemType,
         url,
         coverUrl,
@@ -4049,12 +4072,13 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
       };
       localStorage.setItem("nexia:admin:draft_library_item", JSON.stringify(draft));
     }
-  }, [editing, title, description, topic, itemType, url, coverUrl, isPaid, priceCents, published, moduleType, narrated, slides]);
+  }, [editing, title, description, topic, hashtags, itemType, url, coverUrl, isPaid, priceCents, published, moduleType, narrated, slides]);
 
   useEffect(() => {
     if (editing) {
       setTitle(editing.title);
-      setDescription(editing.description ?? "");
+      setDescription((editing.description ?? "").replace(/#[\p{L}\p{N}][\p{L}\p{N}_-]*/gu, "").trim());
+      setHashtags(extrairHashtags(editing.description ?? "").join(" "));
       setTopic(editing.topic ?? "");
       setItemType(editing.item_type);
       setUrl(editing.url);
@@ -4095,7 +4119,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
   }, [editing]);
 
   function reset() {
-    setTitle(""); setDescription(""); setTopic(""); setItemType("pdf"); setUrl("");
+    setTitle(""); setDescription(""); setTopic(""); setHashtags(""); setItemType("pdf"); setUrl("");
     setCoverUrl(""); setIsPaid(false); setPriceCents(""); setPublished(true);
     setCapaAutoAtiva(true);
     setPdfFile(null); setCoverFile(null); setModuleType("teorico");
@@ -4149,7 +4173,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
         });
         return;
       }
-      if ((itemType === "heyzine" || itemType === "video" || itemType === "link") && !url.trim()) {
+      if ((itemType === "heyzine" || itemType === "link") && !url.trim()) {
         setBanner({ kind: "err", msg: "Cole a URL antes de salvar." });
         return;
       }
@@ -4163,8 +4187,8 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
       let finalCover = coverUrl;
       let finalSlides: any = null;
 
-      if ((itemType === "pdf" || itemType === "image" || itemType === "audio") && chosenFile) {
-        const pasta = itemType === "pdf" ? "pdfs" : itemType === "image" ? "images" : "audios";
+      if ((itemType === "pdf" || itemType === "image" || itemType === "audio" || itemType === "video") && chosenFile) {
+        const pasta = itemType === "pdf" ? "pdfs" : itemType === "image" ? "images" : itemType === "video" ? "videos" : "audios";
         setBanner({
           kind: "busy",
           msg: `Enviando o arquivo ${chosenFile.name} (${(chosenFile.size / 1024 / 1024).toFixed(1)} MB)…`,
@@ -4209,7 +4233,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
 
       const payload = {
         title,
-        description: description || null,
+        description: descricaoComHashtags(description, hashtags) || null,
         topic: topic.trim() || null,
         item_type: itemType,
         url: finalUrl,
@@ -4344,7 +4368,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
             <SelectContent>
               <SelectItem value="pdf">Livrinho (PDF — vira página)</SelectItem>
               <SelectItem value="heyzine">Embed Heyzine (link de flipbook)</SelectItem>
-              <SelectItem value="video">Vídeo (YouTube/Vimeo/TikTok)</SelectItem>
+              <SelectItem value="video">Vídeo (arquivo direto ou YouTube/Vimeo/TikTok)</SelectItem>
               <SelectItem value="image">Imagem (foto/ilustração)</SelectItem>
               <SelectItem value="link">Link externo (site)</SelectItem>
               <SelectItem value="carousel">Carrossel de Imagens</SelectItem>
@@ -4359,7 +4383,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
             <SelectContent>
               <SelectItem value="teorico">Teórico</SelectItem>
               <SelectItem value="psicotecnico">Psicotécnico</SelectItem>
-              <SelectItem value="direcao">Direção</SelectItem>
+              <SelectItem value="direcao">Prático (direção)</SelectItem>
               <SelectItem value="tutorial">Tutorial</SelectItem>
             </SelectContent>
           </Select>
@@ -4389,6 +4413,39 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
         </datalist>
         <p className="text-xs text-muted-foreground mt-1">
           Vira filtro no feed: quem quiser estudar só mecânica básica filtra por esse tópico.
+        </p>
+      </div>
+
+      <div>
+        <Label>Hashtags</Label>
+        <Input
+          value={hashtags}
+          onChange={(e) => setHashtags(e.target.value)}
+          placeholder="#prova-teorica #placas #parada-obrigatoria"
+          list="library-hashtags"
+        />
+        <datalist id="library-hashtags">
+          {hashtagSuggestions.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {hashtagSuggestions.slice(0, 11).map((t) => {
+            const ativa = normalizarHashtags(hashtags).includes(t);
+            return (
+              <button key={t} type="button"
+                onClick={() => setHashtags(ativa
+                  ? normalizarHashtags(hashtags).filter((x) => x !== t).join(" ")
+                  : [...normalizarHashtags(hashtags), t].join(" "))}
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer ${ativa ? "bg-primary text-primary-foreground border-primary" : "text-primary border-primary/30 bg-primary/5"}`}>
+                {t}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground mt-1">
+          Coloque em tudo que postar. A aluna acha o post buscando a hashtag ou a palavra
+          (ex.: pesquisar “placa pare” encontra #placas #parada-obrigatoria), sem acento.
         </p>
       </div>
 
@@ -4440,7 +4497,22 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
         </div>
       )}
 
-      {(itemType === "heyzine" || itemType === "video" || itemType === "link") && (
+      {itemType === "video" && (
+        <div>
+          <FileDrop
+            label="Arquivo de vídeo (vai direto para o R2)"
+            hint="Clique em “Escolher arquivo” ou arraste o vídeo (MP4/WebM/MOV). Ou cole um link do YouTube/Vimeo/TikTok abaixo."
+            accept="video/*,.mp4,.webm,.mov,.m4v"
+            file={pdfFile}
+            inputRef={pdfInputRef}
+            onPick={onMainPick}
+          />
+          <Label className="mt-3 block">Ou URL do vídeo (YouTube/Vimeo/TikTok)</Label>
+          <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." />
+        </div>
+      )}
+
+      {(itemType === "heyzine" || itemType === "link") && (
         <div>
           <Label>URL {itemType === "heyzine" ? "(ex: https://heyzine.com/flip-book/xxx.html)" : "(site externo)"} *</Label>
           <Input required={!editing} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." />
