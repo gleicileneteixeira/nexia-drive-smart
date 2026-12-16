@@ -38,7 +38,7 @@ export const Route = createFileRoute("/biblioteca")({
   component: BibliotecaPage,
   head: () => ({
     meta: [
-      { title: "Aulas e materiais — Nexia DETRAN" },
+      { title: "Feed de Aprendizado — CNH Fora da Caixinha" },
       { name: "description", content: "Livros, apostilas e materiais complementares para sua prova do DETRAN." },
     ],
   }),
@@ -156,9 +156,9 @@ function BibliotecaPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 md:py-12 space-y-6">
       <header>
-        <p className="text-sm uppercase tracking-widest text-primary-glow font-semibold">Aulas e materiais</p>
+        <p className="text-sm uppercase tracking-widest text-primary-glow font-semibold">Feed de Aprendizado</p>
         <h1 className="text-3xl md:text-5xl font-display font-bold mt-2">
-          Galerias de <span className="gradient-text">aulas e materiais</span>
+          Feed de <span className="gradient-text">Aprendizado</span>
         </h1>
         <p className="text-muted-foreground mt-2 max-w-2xl text-sm md:text-base">
           Livrinhos virtuais, apostilas, vídeos e conteúdo premium pra turbinar sua aprovação.
@@ -171,7 +171,7 @@ function BibliotecaPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar por palavra ou #hashtag…"
-            aria-label="Buscar na biblioteca"
+            aria-label="Buscar no Feed de Aprendizado"
             className="w-full h-11 rounded-full bg-background/60 border border-border/40 pl-10 pr-10 text-sm outline-none focus:border-primary/60 transition-colors"
           />
           {query && (
@@ -686,7 +686,16 @@ function FeedPost({
       {/* Mídia primeiro, igual rede social */}
       <div className="relative px-4 pt-3 md:px-5" onDoubleClick={handleMediaTap} onTouchEnd={handleMediaTap}>
         {isVideo && videoInline ? (
-          <div className="w-full aspect-video rounded-2xl overflow-hidden bg-black">
+          <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black">
+            <button
+              type="button"
+              onClick={() => setShowLightbox(true)}
+              aria-label="Abrir vídeo maior"
+              title="Abrir maior"
+              className="absolute top-2 right-2 z-10 px-2.5 py-1 rounded-full bg-black/55 text-white/90 text-[11px] font-semibold backdrop-blur-md hover:bg-black/80 transition-colors cursor-pointer"
+            >
+              Abrir maior
+            </button>
             {youtubeId ? (
               <iframe
                 src={`https://www.youtube.com/embed/${youtubeId}`}
@@ -914,11 +923,25 @@ function FeedPost({
               >
                 <X className="h-4 w-4" />
               </button>
-              <img
-                src={item.url || item.cover_url || ""}
-                alt={item.title}
-                className="w-full h-full object-contain rounded-xl"
-              />
+              {isVideo && youtubeId ? (
+                <div className="w-full aspect-video rounded-xl overflow-hidden bg-black">
+                  <iframe
+                    src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1`}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                    title={item.title}
+                  />
+                </div>
+              ) : isVideo && isDirectVideo ? (
+                <video controls autoPlay src={item.url} className="w-full max-h-[80vh] rounded-xl bg-black" />
+              ) : (
+                <img
+                  src={item.url || item.cover_url || ""}
+                  alt={item.title}
+                  className="w-full h-full object-contain rounded-xl"
+                />
+              )}
               <div className="mt-3 text-center">
                 <h3 className="font-semibold text-white">{item.title}</h3>
                 {item.description && (

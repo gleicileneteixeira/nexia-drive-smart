@@ -35,9 +35,12 @@ interface PdfReaderProps {
   initialPage?: number;
   /** Tenta começar a narrar sozinho ao abrir (o usuário pode ter que tocar em Ouvir, conforme o navegador). */
   autoStart?: boolean;
+  /** Tela limpa dedicada: PDF no máximo da tela, controles laterais
+   *  minimalistas quase invisíveis (aparecem ao passar o mouse/tocar). */
+  limpo?: boolean;
 }
 
-export function PdfReader({ url, title, initialPage, autoStart, className = "" }: PdfReaderProps) {
+export function PdfReader({ url, title, initialPage, autoStart, limpo, className = "" }: PdfReaderProps) {
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -765,7 +768,7 @@ const stopReading = () => {
               <AlertCircle className="h-12 w-12 mx-auto text-destructive" />
               <p className="text-sm text-destructive">{error}</p>
               <p className="text-xs text-muted-foreground">
-                Volte à Biblioteca e abra o livro novamente.
+                Volte ao Feed de Aprendizado e abra o livro novamente.
               </p>
             </div>
           ) : (
@@ -776,7 +779,7 @@ const stopReading = () => {
               <div>
                 <h3 className="font-display font-bold text-lg">Nenhum livro aberto</h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Abra um livro pela Biblioteca para ler e ouvir aqui.
+                  Abra um livro pelo Feed de Aprendizado para ler e ouvir aqui.
                 </p>
               </div>
             </div>
@@ -799,10 +802,10 @@ const stopReading = () => {
         <>
           {/* Canvas area — SEM barra de topo: o PDF ocupa 100% da altura;
               todos os controles flutuam POR CIMA da página. */}
-          <div className="flex-1 min-h-0 relative rounded-2xl glass">
+          <div className={limpo ? "flex-1 min-h-0 relative" : "flex-1 min-h-0 relative rounded-2xl glass"}>
             <div
               ref={containerRef}
-              className="h-full overflow-auto p-4 max-sm:p-1 flex flex-col items-center"
+              className={limpo ? "h-full overflow-auto p-0 flex flex-col items-center" : "h-full overflow-auto p-4 max-sm:p-1 flex flex-col items-center"}
             >
               {/* m-auto: centraliza no espaço livre; com rolagem comporta-se normal */}
               <div className="relative w-fit m-auto">
@@ -820,10 +823,14 @@ const stopReading = () => {
 
             {/* Camada flutuante SOBRE o PDF: zoom + navegação + ouvir.
                 Não ocupa espaço de layout e fica visível mesmo rolando a página. */}
-            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1 max-w-[calc(100%-1rem)]">
-              <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-white/10 bg-black/70 px-2.5 py-1.5 shadow-xl backdrop-blur-md max-w-full max-sm:gap-1 max-sm:px-2 max-sm:py-1">
+            <div className={limpo
+              ? "absolute right-2 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-1 opacity-35 hover:opacity-100 focus-within:opacity-100 transition-opacity"
+              : "absolute bottom-2 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1 max-w-[calc(100%-1rem)]"}>
+              <div className={limpo
+                ? "flex flex-col items-center gap-1.5 rounded-full border border-white/10 bg-black/60 px-1.5 py-2.5 shadow-xl backdrop-blur-md"
+                : "flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-white/10 bg-black/70 px-2.5 py-1.5 shadow-xl backdrop-blur-md max-w-full max-sm:gap-1 max-sm:px-2 max-sm:py-1"}>
               {/* Zoom — flutua sobre o PDF, não ocupa espaço de layout */}
-              <div className="flex items-center gap-0.5">
+              <div className={limpo ? "flex flex-col items-center gap-0.5" : "flex items-center gap-0.5"}>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -853,7 +860,7 @@ const stopReading = () => {
                 </Button>
               </div>
 
-              <div className="w-px h-5 bg-white/15 mx-1" />
+              {!limpo && <div className="w-px h-5 bg-white/15 mx-1" />}
 
               {/* Navegação de página — colada no Ouvir/Parar */}
               <Button
@@ -936,7 +943,7 @@ const stopReading = () => {
                 ))}
               </select>
               </div>
-              {title && (
+              {title && !limpo && (
                 <p className="text-[10px] font-medium text-white/50 bg-black/50 rounded-full px-2.5 py-0.5 backdrop-blur-sm truncate max-w-full">
                   {title}
                 </p>

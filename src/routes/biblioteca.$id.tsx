@@ -112,7 +112,7 @@ function ItemViewer() {
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <Link to="/biblioteca" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
-          <ArrowLeft className="h-4 w-4" /> Biblioteca
+          <ArrowLeft className="h-4 w-4" /> Feed de Aprendizado
         </Link>
         <h1 className="font-display font-bold text-lg truncate max-w-[250px] md:max-w-md">{item.title}</h1>
         <div className="w-20 flex justify-end shrink-0">
@@ -136,8 +136,8 @@ function ItemViewer() {
       ) : (
         <>
           {item.item_type === "pdf" && (
-            <div className="h-[calc(100dvh-11rem)] min-h-[520px]">
-              <PdfReader url={item.url} title={item.title} className="h-full" />
+            <div className="h-[calc(100dvh-7rem)] min-h-[520px]">
+              <PdfReader url={item.url} title={item.title} limpo className="h-full" />
             </div>
           )}
 
