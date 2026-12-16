@@ -725,6 +725,12 @@ function SimuladoPage() {
     setShowResult(true);
   };
 
+  // Fonte se ajusta ao tamanho da pergunta e da tela: curta = grande
+  // (live); longa = menor, para caber sem barra de rolagem.
+  const totalChars = q ? q.statement.length + q.options.reduce((a, o) => a + o.length, 0) : 0;
+  const stmtClass = totalChars < 260 ? "text-2xl md:text-3xl" : totalChars < 420 ? "text-xl md:text-2xl" : totalChars < 620 ? "text-lg md:text-xl" : "text-base md:text-lg";
+  const optClass = totalChars < 260 ? "text-lg md:text-xl" : totalChars < 420 ? "text-base md:text-lg" : totalChars < 620 ? "text-[15px] md:text-base" : "text-sm md:text-[15px]";
+
   const progress =
     ((Math.min(index, questions.length) + (selected !== null ? 1 : 0)) /
       questions.length) *
@@ -735,7 +741,7 @@ function SimuladoPage() {
       className={`mx-auto w-full max-w-[1440px] px-3 md:px-4 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
-          : "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-3.5rem)]"
+          : "min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)]"
       }`}
     >
       {/* Header: só voltar — o progresso fica no topo do cartão */}
@@ -794,7 +800,7 @@ function SimuladoPage() {
                 </div>
 
                 {/* ÁREA DE CONTEÚDO (enunciado + imagem + alternativas): tamanho fixo, rola por dentro se exceder */}
-                <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 pb-3 md:pb-4">
+                <div className="flex-1 pr-0.5 pb-3 md:pb-4">
                   {/* Topo do cartão: selo da categoria à esquerda, contador à direita */}
                   <div className="mb-3 flex shrink-0 items-center justify-between gap-2 md:mb-4">
                     <span className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">
@@ -805,7 +811,7 @@ function SimuladoPage() {
                     </span>
                   </div>
 
-                  <h2 className="shrink-0 break-words text-2xl font-bold leading-snug text-foreground md:text-3xl">
+                  <h2 className={`shrink-0 break-words font-bold leading-snug text-foreground ${stmtClass}`}>
                     {q.statement}
                   </h2>
 
@@ -861,7 +867,7 @@ function SimuladoPage() {
                           >
                             {LETTERS[i]}
                           </div>
-                          <span className="min-w-0 flex-1 break-words text-lg font-medium leading-snug md:text-xl">
+                          <span className={`min-w-0 flex-1 break-words font-medium leading-snug ${optClass}`}>
                             {q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
                             {opt}
                           </span>
@@ -1068,7 +1074,7 @@ function QuestionNavigation({
   showGabaritoHover?: boolean;
 }) {
   return (
-    <section className="glass rounded-2xl p-4 shrink-0">
+    <section className="glass relative rounded-2xl p-4 shrink-0">
       <div>
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Navegação</p>
         <div className="grid grid-cols-6 gap-2">
@@ -1106,9 +1112,9 @@ function QuestionNavigation({
             );
             if (!showGabaritoHover) return btn;
             return (
-              <div key={question.id} className="group relative">
+              <div key={question.id} className="group">
                 {btn}
-                <div className="pointer-events-none absolute right-full top-0 z-50 mr-2 hidden w-80 rounded-2xl border border-amber-400/50 bg-background p-4 text-left shadow-2xl group-hover:block">
+                <div className="pointer-events-none absolute left-0 right-0 top-full z-50 mt-2 hidden rounded-2xl border border-amber-400/50 bg-background p-4 text-left shadow-2xl group-hover:block">
                   <p className="text-xs font-bold uppercase tracking-wide text-amber-500">
                     Gabarito — questão {questionIndex + 1}
                   </p>

@@ -33,8 +33,9 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 
-// Pré-teste por link: banco fixo de 91 questões (PRE_TESTE_IDS), cada tentativa
-// sorteia 30 delas, sem repetir. NÃO aparece em nenhum menu, aba ou tela do
+// Pré-teste por link: banco fixo (PRE_TESTE_IDS), cada tentativa
+// sorteia 30 delas, sem repetir e sem cair duas do mesmo grupo (mesmo fato,
+// ex.: as 5 de instrumentos do painel). NÃO aparece em nenhum menu, aba ou tela do
 // app — só abre quem tem o link com o código certo.
 // Regra de resultado: quem abre pelo link NÃO vê o resultado na tela — a tela
 // final só avisa que o resultado foi enviado, e o resultado completo (acertos,
@@ -62,7 +63,12 @@ function getMemoryHook(q: Question): string {
   return CATEGORY_HOOKS[q.category];
 }
 
-/** Sorteia 30 questões do banco de 91 do pré-teste, sem repetir. */
+/**
+ * Sorteia 30 questões do banco do pré-teste, sem repetir e sem cair duas
+ * do mesmo `group` (variantes do mesmo fato nunca juntas, igual ao
+ * simulado geral). Se o banco um dia ficar pequeno demais para fechar 30
+ * respeitando os grupos, completa com as restantes para nunca travar.
+ */
 function drawPreTeste(): Question[] {
   const byId = new Map(getQuestionBank().map((q) => [q.id, q]));
   const ids = [...PRE_TESTE_IDS];
@@ -70,11 +76,25 @@ function drawPreTeste(): Question[] {
     const j = Math.floor(Math.random() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
-  return ids
-    .slice(0, PRE_TESTE_TOTAL)
-    .map((id) => byId.get(id))
-    .filter((q): q is Question => !!q)
-    .map(shuffleOptions);
+  const picked: Question[] = [];
+  const usedGroups = new Set<string>();
+  const skipped: Question[] = [];
+  for (const id of ids) {
+    if (picked.length >= PRE_TESTE_TOTAL) break;
+    const q = byId.get(id);
+    if (!q) continue;
+    if (q.group && usedGroups.has(q.group)) {
+      skipped.push(q);
+      continue;
+    }
+    if (q.group) usedGroups.add(q.group);
+    picked.push(q);
+  }
+  for (const q of skipped) {
+    if (picked.length >= PRE_TESTE_TOTAL) break;
+    picked.push(q);
+  }
+  return picked.map(shuffleOptions);
 }
 
 function validWhatsApp(raw: string): boolean {

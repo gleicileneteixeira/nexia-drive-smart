@@ -150,15 +150,21 @@ function AuthPage() {
       } else {
         // Resolve email dynamically from CPF if login input matches CPF
         // (sem isso o Supabase só aceita e-mail e o login por CPF nunca funciona)
-        let loginEmail = email;
-        try {
-          const { checkLegacyAccessSecure } = await import("@/lib/admin-operations.server");
-          const status = await checkLegacyAccessSecure({ data: { input: email } });
-          if (status.found && status.userEmail) {
-            loginEmail = status.userEmail;
+        // E-mail vai direto (limpo); só resolve CPF quando o campo é CPF
+        // (sem @ e com 11 dígitos) — e-mail com muitos números não pode
+        // cair na busca por CPF e trocar a conta da pessoa.
+        let loginEmail = email.trim().toLowerCase();
+        const cpfDigits = email.replace(/\D/g, "");
+        if (!email.includes("@") && cpfDigits.length === 11) {
+          try {
+            const { checkLegacyAccessSecure } = await import("@/lib/admin-operations.server");
+            const status = await checkLegacyAccessSecure({ data: { input: email } });
+            if (status.found && status.userEmail) {
+              loginEmail = status.userEmail.trim().toLowerCase();
+            }
+          } catch (err) {
+            console.error("Erro ao resolver e-mail do CPF:", err);
           }
-        } catch (err) {
-          console.error("Erro ao resolver e-mail do CPF:", err);
         }
 
         const { checkLoginBlockSecure } = await import("@/lib/admin-operations.server");
