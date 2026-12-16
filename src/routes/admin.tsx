@@ -37,6 +37,7 @@ import { AdminMigPreview } from "@/components/AdminMigPreview";
 import { AdminMaisErradas } from "@/components/AdminMaisErradas";
 import { AdminCopiarR2 } from "@/components/AdminCopiarR2";
 import { AdminOferta24h } from "@/components/AdminOferta24h";
+import { AdminWhatsAppFila } from "@/components/AdminWhatsAppFila";
 import { AdminPreTesteConvites } from "@/components/AdminPreTesteConvites";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -260,6 +261,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "maiserradas", label: "Mais erradas", icon: TrendingDown },
     { id: "copiarr2", label: "Copiar para o R2", icon: Copy },
     { id: "oferta", label: "Oferta 24h", icon: Sparkles },
+    { id: "whatsappfila", label: "Fila WhatsApp", icon: Sparkles },
     { id: "espelho", label: "Simulado p/ divulgação", icon: Video },
   ];
 
@@ -322,6 +324,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
           {tab === "maiserradas" && isSuper && <AdminMaisErradas />}
           {tab === "copiarr2" && isSuper && <AdminCopiarR2 />}
           {tab === "oferta" && isSuper && <AdminOferta24h isSuper={isSuper} />}
+          {tab === "whatsappfila" && isSuper && <AdminWhatsAppFila />}
           {tab === "library" && (
             <div className="space-y-6">
               <ItemForm

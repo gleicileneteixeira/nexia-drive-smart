@@ -327,7 +327,7 @@ export async function sendWhatsAppSequence({
   vars?: Record<string, string>;
   /** Lista explícita de mensagens (das caixinhas) — quando presente, NÃO divide por linha em branco. */
   parts?: string[];
-}): Promise<DispatchResult & { sent: boolean; parts: number }> {
+}): Promise<DispatchResult & { sent: boolean; parts: number; sentParts: number }> {
   const saudacao = saudacaoBrasilia();
   const resolve = (text: string) => {
     let out = text.replace(/\{nome\}/gi, primeiroNome(name)).replace(/\{saudacao\}/gi, saudacao);
@@ -339,7 +339,7 @@ export async function sendWhatsAppSequence({
   const source = parts && parts.length ? parts : splitMessageParts(body);
   const resolved = source.map((p) => resolve(p).trim()).filter((p) => p.length > 0);
   if (resolved.length === 0) {
-    return { ok: false, sent: false, parts: 0, error: "Mensagem vazia." };
+    return { ok: false, sent: false, parts: 0, sentParts: 0, error: "Mensagem vazia." };
   }
   const waitMs = Math.max(0, Math.min(60, delaySec)) * 1000;
   let sent = 0;
@@ -362,8 +362,8 @@ export async function sendWhatsAppSequence({
       console.error(`ViperConnect parte ${i + 1}/${resolved.length}:`, res.status, res.error);
     }
   }
-  if (sent === 0) return { ok: false, sent: false, parts: resolved.length, status: lastStatus, error: lastError };
-  return { ok: true, sent: true, parts: resolved.length, status: lastStatus };
+  if (sent === 0) return { ok: false, sent: false, parts: resolved.length, sentParts: 0, status: lastStatus, error: lastError };
+  return { ok: sent === resolved.length, sent: true, parts: resolved.length, sentParts: sent, status: lastStatus, error: sent === resolved.length ? undefined : lastError };
 }
 
 /**
@@ -376,11 +376,11 @@ export async function sendWaTemplate(
   name: string,
   key: WaTemplateKey,
   opts?: { force?: boolean; vars?: Record<string, string>; session?: string }
-): Promise<DispatchResult & { sent: boolean; parts: number }> {
+): Promise<DispatchResult & { sent: boolean; parts: number; sentParts: number }> {
   const { templates } = await getWaTemplates();
   const t = templates[key];
   if (!t.enabled && !opts?.force) {
-    return { ok: true, sent: false, parts: 0, error: "Template desativado no painel." };
+    return { ok: true, sent: false, parts: 0, sentParts: 0, error: "Template desativado no painel." };
   }
   const res = await sendWhatsAppSequence({
     to,
@@ -401,7 +401,7 @@ export async function dispatchViperConnectWelcome(
     /** E-mail de login do aluno — habilita a mensagem final de dados de acesso. */
     email?: string;
   }
-): Promise<DispatchResult> {
+): Promise<DispatchResult & { sentParts?: number; parts?: number }> {
   const s = await getViperConnectSettings();
 
   if (s.welcome_enabled !== "true") {
@@ -451,11 +451,114 @@ export async function dispatchViperConnectWelcome(
   return res;
 }
 
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FILA DE REENVIO — API caiu, ninguém fica sem boas-vindas/grupo.
+// Tabela whatsapp_fila (migration 20261216120000): 1 linha por pessoa+tipo
+// (unique) = nunca duplica. Falhou -> status pendente, SEM reagendamento
+// fixo: o agendador chama POST /api/whatsapp/fila a cada poucos minutos
+// (mesmo segredo do follow-up Pix), testa se a API está online e só então
+// reenvia os pendentes — API caída não queima tentativa de ninguém.
+// Máx. 12 tentativas com a API online ->
+// status falhou (admin vê no painel e pode reenviar na mão).
+// Sem a tabela (migration ainda não colada): envia direto, como antes.
+// ─────────────────────────────────────────────────────────────────────────────
+export type FilaTipo = "boas_vindas" | "grupo";
+const FILA_MAX_TENTATIVAS = 12;
+
+async function filaSupabase() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+/** Reserva a linha da fila. Retorna null se já enviado/processando ou sem tabela. */
+async function filaReservar(userId: string, tipo: FilaTipo): Promise<{ id: string; tentativas: number } | "enviado" | "sem-tabela" | null> {
+  try {
+    const db = await filaSupabase();
+    const { data: existente } = await db.from("whatsapp_fila").select("id,status,tentativas,atualizado_em").eq("user_id", userId).eq("tipo", tipo).maybeSingle();
+    if (existente?.status === "enviado") return "enviado";
+    if (existente?.status === "processando" && Date.now() - new Date(existente.atualizado_em).getTime() < 10 * 60_000) return null;
+    if (!existente) {
+      const { data, error } = await db.from("whatsapp_fila").insert({ user_id: userId, tipo, status: "processando", tentativas: 1 }).select("id,tentativas").single();
+      if (error) {
+        if (/whatsapp_fila|relation|schema cache/i.test(error.message)) return "sem-tabela";
+        return null; // corrida: outra chamada reservou
+      }
+      return data;
+    }
+    const { data, error } = await db.from("whatsapp_fila")
+      .update({ status: "processando", tentativas: (existente.tentativas ?? 0) + 1, atualizado_em: new Date().toISOString() })
+      .eq("id", existente.id).neq("status", "enviado").select("id,tentativas").single();
+    if (error) return null;
+    return data;
+  } catch { return "sem-tabela"; }
+}
+
+async function filaFinalizar(id: string, ok: boolean, tentativas: number, erro?: string) {
+  try {
+    const db = await filaSupabase();
+    const agora = new Date();
+    if (ok) {
+      await db.from("whatsapp_fila").update({ status: "enviado", enviado_em: agora.toISOString(), ultimo_erro: erro ?? null, atualizado_em: agora.toISOString() }).eq("id", id);
+    } else if (tentativas >= FILA_MAX_TENTATIVAS) {
+      await db.from("whatsapp_fila").update({ status: "falhou", ultimo_erro: erro ?? "Falha no envio.", atualizado_em: agora.toISOString() }).eq("id", id);
+    } else {
+      await db.from("whatsapp_fila").update({ status: "pendente", ultimo_erro: erro ?? "Falha no envio.", proxima_tentativa: null, atualizado_em: agora.toISOString() }).eq("id", id);
+    }
+  } catch (e) { console.error("Fila WhatsApp: finalizar falhou:", e); }
+}
+
+/** API online? Qualquer resposta HTTP = servidor de pé; rede/timeout = caída. */
+export async function apiWhatsAppOnline(): Promise<boolean> {
+  try {
+    const s = await getViperConnectSettings();
+    if (!s.api_url || !s.token) return false;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      await fetch(s.api_url.replace(/\/$/, ""), { method: "GET", signal: controller.signal });
+      return true;
+    } finally { clearTimeout(timer); }
+  } catch { return false; }
+}
+
+/** Passada do agendador: API online -> reenvia pendentes. Idempotente. */
+export async function processarFilaWhatsApp(limite = 30) {
+  if (!(await apiWhatsAppOnline())) {
+    return { ok: true, apiOnline: false, processados: 0, enviados: 0, reagendados: 0 };
+  }
+  const db = await filaSupabase();
+  const { data: pendentes, error } = await db.from("whatsapp_fila")
+    .select("id,user_id,tipo,tentativas")
+    .eq("status", "pendente")
+    .order("criado_em", { ascending: true }).limit(limite);
+  if (error) return { ok: false, apiOnline: true, erro: error.message, processados: 0, enviados: 0, reagendados: 0 };
+  let enviados = 0, reagendados = 0;
+  for (const item of pendentes ?? []) {
+    // Reivindica: só processa quem conseguir virar processando.
+    const { data: claim } = await db.from("whatsapp_fila")
+      .update({ status: "processando", tentativas: item.tentativas + 1, atualizado_em: new Date().toISOString() })
+      .eq("id", item.id).eq("status", "pendente").select("id,tentativas").maybeSingle();
+    if (!claim) continue;
+    const ok = item.tipo === "grupo"
+      ? ["added", "already", "invite_sent"].includes(await addBuyerToGroupDireto(item.user_id))
+      : await enviarBoasVindasDireto(item.user_id);
+    await filaFinalizar(item.id, ok, claim.tentativas, ok ? undefined : "Envio recusado com API online — volta para a fila.");
+    if (ok) enviados++;
+    else {
+      reagendados++;
+      // Caiu de novo no meio: para a passada, o resto espera a API voltar.
+      if (!(await apiWhatsAppOnline())) break;
+    }
+  }
+  return { ok: true, apiOnline: true, processados: enviados + reagendados, enviados, reagendados };
+}
+
 // Dispara a boas-vindas para um comprador a partir do userId.
 // Chamado por TODOS os caminhos que confirmam pagamento Pix (webhook EFI,
 // polling do checkout e reconciliação), para que a mensagem não dependa de
 // um único caminho de confirmação. Nunca lança: falha vira log.
-export async function sendPixWelcomeForUser(userId: string): Promise<void> {
+async function enviarBoasVindasDireto(userId: string): Promise<boolean> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: profile } = await supabaseAdmin
@@ -466,7 +569,7 @@ export async function sendPixWelcomeForUser(userId: string): Promise<void> {
 
     if (!profile?.phone) {
       console.warn(`Boas-vindas não enviada para ${userId}: telefone ausente no perfil.`);
-      return;
+      return false;
     }
 
     // E-mail de login: perfil; se o perfil não tiver, cai no login (auth).
@@ -482,14 +585,26 @@ export async function sendPixWelcomeForUser(userId: string): Promise<void> {
 
     const name = profile.display_name || profile.email || "aluno(a)";
     const res = await dispatchViperConnectWelcome(profile.phone, name, { email });
-    if (!res.ok) {
+    if (!res.ok && !(res.sentParts && res.sentParts > 0)) {
       console.warn(`Boas-vindas ViperConnect não enviada para ${userId}: ${res.error}`);
-    } else {
-      console.log(`Boas-vindas ViperConnect enviada para ${userId}.`);
+      return false;
     }
+    // Envio parcial conta como enviado: reenviar duplicaria as partes que foram.
+    console.log(`Boas-vindas ViperConnect enviada para ${userId}.`);
+    return true;
   } catch (err) {
     console.error("Erro ao disparar boas-vindas ViperConnect:", err);
+    return false;
   }
+}
+
+/** Boas-vindas com fila: falhou (API caída) fica reagendado, sem duplicar. */
+export async function sendPixWelcomeForUser(userId: string): Promise<void> {
+  const reserva = await filaReservar(userId, "boas_vindas");
+  if (reserva === "enviado" || reserva === null) return;
+  if (reserva === "sem-tabela") { await enviarBoasVindasDireto(userId); return; }
+  const ok = await enviarBoasVindasDireto(userId);
+  await filaFinalizar(reserva.id, ok, reserva.tentativas, ok ? undefined : "Boas-vindas não enviada — reagendada.");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -726,7 +841,7 @@ export type AddBuyerToGroupResult = "added" | "already" | "invite_sent" | "invit
  * pessoa bloqueia), envia o link de convite no WhatsApp para ela entrar
  * sozinha.
  */
-export async function addBuyerToGroup(userId: string): Promise<AddBuyerToGroupResult> {
+async function addBuyerToGroupDireto(userId: string): Promise<AddBuyerToGroupResult> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: profile } = await supabaseAdmin
@@ -779,4 +894,16 @@ export async function addBuyerToGroup(userId: string): Promise<AddBuyerToGroupRe
     console.error("Grupo: erro ao adicionar comprador ao grupo:", err);
     return "error";
   }
+}
+
+/** Grupo com fila: API caída reagenda; já enviado/adicionado não repete. */
+export async function addBuyerToGroup(userId: string): Promise<AddBuyerToGroupResult> {
+  const reserva = await filaReservar(userId, "grupo");
+  if (reserva === "enviado") return "already";
+  if (reserva === null) return "error";
+  if (reserva === "sem-tabela") return addBuyerToGroupDireto(userId);
+  const resultado = await addBuyerToGroupDireto(userId);
+  const ok = ["added", "already", "invite_sent"].includes(resultado);
+  await filaFinalizar(reserva.id, ok, reserva.tentativas, ok ? undefined : `Grupo: ${resultado} — reagendado.`);
+  return resultado;
 }
