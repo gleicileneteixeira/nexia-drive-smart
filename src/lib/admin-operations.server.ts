@@ -348,7 +348,7 @@ export const createUserWithoutConfirmation = createServerFn({ method: "POST" })
     // Padronização do banco: CPF e telefone sempre só dígitos, sem máscara.
     const { cleanCpf } = await import("@/lib/cpf");
     const { normalizePhoneDb } = await import("@/lib/phone");
-    const cpfDb = cleanCpf(data.cpf ?? "");
+    const cpfDb = cleanCpf(data.cpf ?? "") || null;
     const phoneDb = normalizePhoneDb(data.phone);
 
     // Creates the user already confirmed. This does NOT send a confirmation
