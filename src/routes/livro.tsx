@@ -1,19 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { RequireAuth } from "@/components/RequireAuth";
-import { PdfReader } from "@/components/PdfReader";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// /livro foi excluído: os livros já estão na Biblioteca.
+// Quem cair neste link antigo vai direto para lá.
 export const Route = createFileRoute("/livro")({
-  component: LivroPage,
-  head: () => ({ meta: [{ title: "Resumos narrados — NEXIA DRIVE" }] }),
+  beforeLoad: () => {
+    throw redirect({ to: "/biblioteca" });
+  },
 });
-
-function LivroPage() {
-  return (
-    <RequireAuth>
-      <div className="mx-auto max-w-7xl px-2 sm:px-4 py-3 min-h-[85vh] flex flex-col">
-        <h1 className="text-sm font-semibold text-muted-foreground mb-2">Leitor de Livros PDF</h1>
-        <PdfReader className="flex-1" />
-      </div>
-    </RequireAuth>
-  );
-}
