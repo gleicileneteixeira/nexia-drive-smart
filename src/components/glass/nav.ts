@@ -270,7 +270,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { id: "inicio", label: "Início", icon: Home, action: { kind: "home" }, keywords: ["hub", "dashboard", "comeco"] },
       { id: "teorico", label: "Aulas da teoria", icon: BookOpen, action: { kind: "module", module: "teorico" }, keywords: ["teoria", "aulas", "conteudo", "resumo"] },
       { id: "psicotecnico", label: "Psicotécnico", icon: Brain, action: { kind: "module", module: "psicotecnico" }, keywords: ["ateno", "memoria", "raciocinio", "palografico", "teste"] },
-      { id: "galerias", label: "Galerias e biblioteca", icon: Library, action: { kind: "link", to: "/biblioteca" }, keywords: ["livros", "pdf", "materiais", "videos", "galeria", "apostila"] },
+      { id: "galerias", label: "Feed de Aprendizado", icon: Library, action: { kind: "link", to: "/biblioteca" }, keywords: ["livros", "pdf", "materiais", "videos", "galeria", "apostila", "biblioteca", "feed"] },
       { id: "placas-catalogo", label: "Guia de placas", icon: Signpost, action: { kind: "link", to: "/placas", search: { ver: "catalogo" } }, keywords: ["sinalizacao", "placa", "significado", "catalogo", "consultar"] },
       {
         id: "infracoes-ctb",

@@ -89,7 +89,7 @@ type NavItemLegacy = {
 const ADMIN_ITEMS: NavItemLegacy[] = [
   { to: "/admin", label: "Vendas", icon: ShoppingBag, adminSection: "sales" },
   { to: "/admin", label: "Usuarios", icon: Users, adminSection: "users" },
-  { to: "/admin", label: "Biblioteca Admin", icon: Upload, adminSection: "library" },
+  { to: "/admin", label: "Feed Admin", icon: Upload, adminSection: "library" },
   { to: "/admin", label: "Videos", icon: Video, adminSection: "videos" },
   { to: "/admin", label: "Questões", icon: ListChecks, adminSection: "questoes" },
   { to: "/admin", label: "Avaliacoes", icon: Star, adminSection: "ratings" },

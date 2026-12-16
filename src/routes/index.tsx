@@ -418,7 +418,7 @@ function LandingPage() {
             />
             <FeatureCard 
               icon={Library}
-              title="Biblioteca CNH"
+              title="Feed de Aprendizado"
               desc="Resumos em PDF, apostilas atualizadas e o manual oficial de direção defensiva reunidos no seu painel."
             />
             <FeatureCard 
