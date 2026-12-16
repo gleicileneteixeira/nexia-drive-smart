@@ -7,7 +7,8 @@
  * URL em nova aba — o usuário ainda consegue salvar o arquivo.
  *
  * PDF: antes de entregar, geramos uma cópia com marca d'água em todas as
- * páginas (nome, e-mail e código de inscrito do aluno logado), para
+ * páginas (marca CNH FORA DA CAIXINHA, nome, e-mail e código de inscrito
+ * do aluno logado), para
  * identificar vazamento de material. O original no servidor não muda.
  * Se a marca falhar por qualquer motivo, baixa o original mesmo assim.
  */
@@ -66,7 +67,13 @@ async function aplicarMarcaDagua(blob: Blob, id: IdentidadeAluno): Promise<Blob>
   const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
   const fonte = await pdf.embedFont(StandardFonts.HelveticaBold);
   const fonteNormal = await pdf.embedFont(StandardFonts.Helvetica);
-  const linhas = [textoSeguro(id.nome), textoSeguro(id.email), `Inscrito: ${id.codigo}`].filter(Boolean);
+  // Marca da casa no topo do bloco, bem delicada; abaixo, o aluno.
+  const linhas = [
+    { texto: "CNH FORA DA CAIXINHA", marca: true },
+    { texto: textoSeguro(id.nome), marca: false },
+    { texto: textoSeguro(id.email), marca: false },
+    { texto: `Inscrito: ${id.codigo}`, marca: false },
+  ].filter((l) => l.texto);
   const cinza = rgb(0.45, 0.45, 0.45);
 
   for (const pagina of pdf.getPages()) {
@@ -74,14 +81,15 @@ async function aplicarMarcaDagua(blob: Blob, id: IdentidadeAluno): Promise<Blob>
     // Bloco central diagonal, translúcido — identifica sem impedir a leitura.
     const tamanho = Math.max(13, Math.min(20, width / 32));
     linhas.forEach((linha, i) => {
-      const largura = fonte.widthOfTextAtSize(linha, tamanho);
-      pagina.drawText(linha, {
+      const tam = linha.marca ? tamanho * 0.82 : tamanho;
+      const largura = fonte.widthOfTextAtSize(linha.texto, tam);
+      pagina.drawText(linha.texto, {
         x: width / 2 - largura / 2,
         y: height / 2 + (linhas.length / 2 - i) * (tamanho + 7),
-        size: tamanho,
+        size: tam,
         font: fonte,
         color: cinza,
-        opacity: 0.16,
+        opacity: linha.marca ? 0.1 : 0.16,
         rotate: degrees(-28),
       });
     });
