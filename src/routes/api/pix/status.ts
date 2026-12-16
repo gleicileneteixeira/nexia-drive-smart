@@ -67,6 +67,8 @@ export const Route = createFileRoute("/api/pix/status")({
                       // Boas-vindas: este é o caminho que quase sempre confirma
                       // antes do webhook da EFI. O envio nunca bloqueia a resposta.
                       const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
+                      { const { registrarCompraOferta } = await import("@/lib/oferta-servidor.server");
+                        await registrarCompraOferta(tx.user_id, txid, tx.plan_type); }
                       await sendPixWelcomeForUser(tx.user_id);
                     }
                   } catch (efiErr) {

@@ -14,6 +14,7 @@ export function getPlanDays(planType: string, amount?: number): number {
   if (planType === "1_month" && amount === 19.90) {
     days = 60;
   }
+  if (planType.startsWith("oferta:")) days = VITALICIO_DAYS;
   if (amount === 29.9 || amount === 29.90) {
     days = VITALICIO_DAYS;
   }

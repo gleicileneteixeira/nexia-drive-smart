@@ -333,6 +333,7 @@ type CreateUserInput = {
   employment_status: string;
   employment_other: string | null;
   uf?: string | null;
+  etapa_atual?: string | null;
 };
 
 export const createUserWithoutConfirmation = createServerFn({ method: "POST" })
@@ -364,6 +365,7 @@ export const createUserWithoutConfirmation = createServerFn({ method: "POST" })
         employment_status: data.employment_status,
         employment_other: data.employment_other,
         uf: data.uf ?? null,
+        etapa_atual: data.etapa_atual ?? null,
         status: "pendente_pagamento",
       },
     });
@@ -397,6 +399,13 @@ export const createUserWithoutConfirmation = createServerFn({ method: "POST" })
         })
         .eq("id", userId);
       if (upsertErr) console.error("Error updating profile after create:", upsertErr);
+      // Etapa em update separado: se a coluna ainda não existir
+      // (migration pendente), o cadastro não quebra.
+      if (data.etapa_atual) {
+        const { error: etapaErr } = await supabaseAdmin
+          .from("profiles").update({ etapa_atual: data.etapa_atual }).eq("id", userId);
+        if (etapaErr) console.warn("etapa_atual não salva (migration?):", etapaErr.message);
+      }
     }
 
     return { success: true, userId, email: emailClean };

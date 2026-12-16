@@ -114,6 +114,8 @@ export async function handlePixWebhook(request: Request): Promise<Response> {
           // Disparo automático da mensagem de boas-vindas via ViperConnect (não bloqueia o webhook)
           if (!alreadyPaid) {
             const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
+            { const { registrarCompraOferta } = await import("@/lib/oferta-servidor.server");
+            await registrarCompraOferta(tx.user_id, txid, tx.plan_type); }
             await sendPixWelcomeForUser(tx.user_id);
           }
 
@@ -123,8 +125,13 @@ export async function handlePixWebhook(request: Request): Promise<Response> {
           // NÃO depende de alreadyPaid. Idempotente (checa se já é
           // participante) e nunca quebra o webhook: falha vira log.
           try {
-            const { addBuyerToGroup } = await import("@/lib/viperconnect");
-            await addBuyerToGroup(tx.user_id);
+            // Desmarcou o grupo no pedido = não entra no grupo.
+            const { itensDoPlanType } = await import("@/lib/oferta-servidor.server");
+            const itens = itensDoPlanType(tx.plan_type);
+            if (itens.includes("kit") || itens.includes("grupo")) {
+              const { addBuyerToGroup } = await import("@/lib/viperconnect");
+              await addBuyerToGroup(tx.user_id);
+            }
           } catch (err) {
             console.error("Grupo: falha na adição após pagamento (webhook segue):", err);
           }
