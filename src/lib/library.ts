@@ -147,3 +147,28 @@ export async function checkIsAdmin(): Promise<boolean> {
   }
   return data === true;
 }
+
+/** Modo de leitura do PDF escolhido no admin: livrinho (flipbook) ou normal.
+ *  Mapa {itemId: "livrinho"|"normal"} em app_settings — sem migration.
+ *  Sem registro = livrinho (padrão novo). */
+export const PDF_MODO_KEY = "pdf_modo_leitura";
+export type PdfModo = "livrinho" | "normal";
+
+export async function fetchPdfModos(): Promise<Record<string, PdfModo>> {
+  const { data, error } = await supabase
+    .from("app_settings").select("value").eq("key", PDF_MODO_KEY).maybeSingle();
+  if (error || !data?.value) return {};
+  try {
+    const v = typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+    return v && typeof v === "object" ? v : {};
+  } catch { return {}; }
+}
+
+export async function salvarPdfModo(itemId: string, modo: PdfModo): Promise<void> {
+  const atuais = await fetchPdfModos();
+  atuais[itemId] = modo;
+  const { error } = await supabase
+    .from("app_settings")
+    .upsert({ key: PDF_MODO_KEY, value: JSON.stringify(atuais) }, { onConflict: "key" });
+  if (error) throw error;
+}

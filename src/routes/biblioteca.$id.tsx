@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { fetchLibraryItem, type LibraryItem } from "@/lib/library";
+import { fetchLibraryItem, fetchPdfModos, type LibraryItem, type PdfModo } from "@/lib/library";
 import { ArrowLeft, ExternalLink, Loader2, Lock, Volume2, VolumeX, ArrowRight, BookOpen, Download } from "lucide-react";
 import { PdfReader } from "@/components/PdfReader";
+import { PdfFlipbook } from "@/components/PdfFlipbook";
 import { Button } from "@/components/ui/button";
 import { baixarArquivo, nomeArquivoPdf } from "@/lib/download";
 import { useState, useEffect, useRef } from "react";
@@ -63,6 +64,9 @@ function ItemViewer() {
     queryKey: ["library", id],
     queryFn: () => fetchLibraryItem(id),
   });
+  const { data: pdfModos } = useQuery({ queryKey: ["pdf-modos"], queryFn: fetchPdfModos });
+  const [modoOverride, setModoOverride] = useState<PdfModo | null>(null);
+  const pdfModo: PdfModo = modoOverride ?? pdfModos?.[id] ?? "livrinho";
 
   if (isLoading) {
     return (
@@ -136,8 +140,24 @@ function ItemViewer() {
       ) : (
         <>
           {item.item_type === "pdf" && (
-            <div className="h-[calc(100dvh-7rem)] min-h-[520px]">
-              <PdfReader url={item.url} title={item.title} limpo className="h-full" />
+            <div className="space-y-3">
+              <div className="flex justify-center gap-2">
+                <button type="button" onClick={() => setModoOverride("livrinho")}
+                  className={`px-4 py-1.5 rounded-full text-sm font-semibold ${pdfModo === "livrinho" ? "gradient-primary text-primary-foreground" : "glass text-muted-foreground"}`}>
+                  📖 Livrinho
+                </button>
+                <button type="button" onClick={() => setModoOverride("normal")}
+                  className={`px-4 py-1.5 rounded-full text-sm font-semibold ${pdfModo === "normal" ? "gradient-primary text-primary-foreground" : "glass text-muted-foreground"}`}>
+                  PDF normal
+                </button>
+              </div>
+              {pdfModo === "livrinho" ? (
+                <PdfFlipbook url={item.url} title={item.title} />
+              ) : (
+                <div className="h-[calc(100dvh-7rem)] min-h-[520px]">
+                  <PdfReader url={item.url} title={item.title} limpo className="h-full" />
+                </div>
+              )}
             </div>
           )}
 
