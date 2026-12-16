@@ -30,10 +30,15 @@ export const Route = createFileRoute("/api/cartao/status")({
 
           const efiStatus = await getCardChargeStatus(txid.replace("card_", ""));
           if (efiStatus === "paid") {
-            await supabaseAdmin
+            // Reivindica a confirmação uma única vez: consultas simultâneas
+            // não repetem liberação nem boas-vindas.
+            const { data: claimed } = await supabaseAdmin
               .from("pix_transactions")
               .update({ status: "CONCLUIDA", updated_at: new Date().toISOString() })
-              .eq("txid", txid);
+              .eq("txid", txid)
+              .neq("status", "CONCLUIDA")
+              .select("txid");
+            if (!claimed?.length) return json({ status: "CONCLUIDA" });
             const days = getPlanDays(tx.plan_type, tx.amount);
             const expires = new Date();
             expires.setDate(expires.getDate() + days);
@@ -51,6 +56,11 @@ export const Route = createFileRoute("/api/cartao/status")({
             return json({ status: "CONCLUIDA" });
           }
           if (efiStatus === "canceled" || efiStatus === "unpaid") {
+            await supabaseAdmin
+              .from("pix_transactions")
+              .update({ status: "CANCELADA", updated_at: new Date().toISOString() })
+              .eq("txid", txid)
+              .neq("status", "CONCLUIDA");
             return json({ status: "CANCELADA" });
           }
           return json({ status: "ATIVA" });
