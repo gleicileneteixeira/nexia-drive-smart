@@ -35,6 +35,7 @@ import { SimuladoEspelho } from "@/components/SimuladoEspelho";
 import { AdminDetranStats } from "@/components/AdminDetranStats";
 import { AdminMigPreview } from "@/components/AdminMigPreview";
 import { AdminMaisErradas } from "@/components/AdminMaisErradas";
+import { AdminCopiarR2 } from "@/components/AdminCopiarR2";
 import { AdminPreTesteConvites } from "@/components/AdminPreTesteConvites";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -256,6 +257,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "detran", label: "DETRAN", icon: BarChart3 },
     { id: "mig", label: "Teste MIG (Preview Admin)", icon: Brain },
     { id: "maiserradas", label: "Mais erradas", icon: TrendingDown },
+    { id: "copiarr2", label: "Copiar para o R2", icon: Copy },
     { id: "espelho", label: "Simulado p/ divulgação", icon: Video },
   ];
 
@@ -316,6 +318,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
           {tab === "mig" && <AdminMigPreview />}
           {tab === "preteste" && isSuper && <PreTestePanel />}
           {tab === "maiserradas" && isSuper && <AdminMaisErradas />}
+          {tab === "copiarr2" && isSuper && <AdminCopiarR2 />}
           {tab === "library" && (
             <div className="space-y-6">
               <ItemForm
