@@ -762,9 +762,14 @@ export const receivePixConfirmation = createServerFn({ method: "POST" })
 
     // Boas-vindas: só quando esta reconciliação fez a transição real para
     // CONCLUIDA (se a cobrança já estava concluída, a mensagem já saiu).
+    // Entitlements da oferta (kit/material/grupo) também por este caminho.
+    try {
+      const { registrarCompraOferta } = await import("@/lib/oferta-servidor.server");
+      await registrarCompraOferta(data.userId, activatedTx.txid, activatedTx.plan_type ?? "6_months");
+    } catch (err) { console.error("Entitlements na reconciliação:", err); }
     if (activatedTx.status !== "CONCLUIDA") {
       const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
-      await sendPixWelcomeForUser(data.userId);
+      void sendPixWelcomeForUser(data.userId).catch(() => {});
     }
 
     // Adição automática ao grupo "Mão na Roda": o checkout confirma o
@@ -772,8 +777,12 @@ export const receivePixConfirmation = createServerFn({ method: "POST" })
     // sem esta chamada, quem paga por este caminho nunca entra no grupo.
     // Idempotente (checa se já é participante) e nunca quebra a ativação.
     try {
-      const { addBuyerToGroup } = await import("@/lib/viperconnect");
-      await addBuyerToGroup(data.userId);
+      const { itensDoPlanType } = await import("@/lib/oferta-servidor.server");
+      const itens = itensDoPlanType(activatedTx.plan_type);
+      if (itens.includes("kit") || itens.includes("grupo")) {
+        const { addBuyerToGroup } = await import("@/lib/viperconnect");
+        void addBuyerToGroup(data.userId).catch(() => {});
+      }
     } catch (err) {
       console.error("Grupo: falha na adição após pagamento (ativação segue):", err);
     }
