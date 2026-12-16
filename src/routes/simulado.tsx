@@ -1074,7 +1074,7 @@ function QuestionNavigation({
   showGabaritoHover?: boolean;
 }) {
   return (
-    <section className="glass rounded-2xl p-4 shrink-0">
+    <section className="glass relative rounded-2xl p-4 shrink-0">
       <div>
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Navegação</p>
         <div className="grid grid-cols-6 gap-2">
@@ -1112,9 +1112,9 @@ function QuestionNavigation({
             );
             if (!showGabaritoHover) return btn;
             return (
-              <div key={question.id} className="group relative">
+              <div key={question.id} className="group">
                 {btn}
-                <div className="pointer-events-none absolute right-full top-0 z-50 mr-2 hidden w-80 rounded-2xl border border-amber-400/50 bg-background p-4 text-left shadow-2xl group-hover:block">
+                <div className="pointer-events-none absolute left-0 right-0 top-full z-50 mt-2 hidden rounded-2xl border border-amber-400/50 bg-background p-4 text-left shadow-2xl group-hover:block">
                   <p className="text-xs font-bold uppercase tracking-wide text-amber-500">
                     Gabarito — questão {questionIndex + 1}
                   </p>
