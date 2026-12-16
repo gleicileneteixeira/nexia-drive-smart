@@ -246,21 +246,29 @@ function CheckoutPage() {
   const startPolling = (txid: string) => {
     stopPolling();
     if (typeof window !== "undefined" && localStorage.getItem("nexia:use_mock_mode") === "true") return;
-    pollingRef.current = setInterval(async () => {
+    let checking = false;
+    const check = async () => {
+      if (checking) return;
+      checking = true;
       try {
-        const response = await fetch(`/api/pix/status?txid=${txid}`);
+        const response = await fetch(`/api/pix/status?txid=${txid}`, { cache: "no-store" });
         if (!response.ok) throw new Error("Erro ao consultar status");
         const data = await response.json();
         if (data.status === "CONCLUIDA" || data.status === "paid") {
-          await refreshProfile();
+          // Confirma a tela ANTES de atualizar o perfil: se o refresh
+          // travar, a pessoa não fica presa no QR já tendo pago.
           stopPolling(); stopTimer(); setPaymentConfirmed(true);
           toast.success("Pagamento confirmado com sucesso!");
+          void refreshProfile().catch(() => {});
           if (!groupVisibleRef.current && !ofertaAtivaRef.current) {
             setTimeout(() => { navigate({ to: "/app", replace: true }); }, 1500);
           }
         }
       } catch (err) { console.error("Erro no polling:", err); }
-    }, 3000);
+      finally { checking = false; }
+    };
+    void check();
+    pollingRef.current = setInterval(check, 3000);
   };
   const stopPolling = () => { if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; } };
 
