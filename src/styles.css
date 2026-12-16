@@ -727,3 +727,19 @@ html[data-theme="light"] [class~="text-white"] {
   }
 }
 
+@keyframes whatsapp-sacudidinha {
+  0%, 86%, 100% { transform: translateY(0) rotate(0deg); }
+  88% { transform: translateY(-4px) rotate(-6deg); }
+  90% { transform: translateY(0) rotate(6deg); }
+  92% { transform: translateY(-4px) rotate(-5deg); }
+  94% { transform: translateY(0) rotate(5deg); }
+  96% { transform: translateY(-2px) rotate(-3deg); }
+  98% { transform: translateY(0) rotate(0deg); }
+}
+.whatsapp-flutuante {
+  animation: whatsapp-sacudidinha 4.5s ease-in-out infinite;
+  transform-origin: 50% 85%;
+}
+.whatsapp-flutuante:hover {
+  animation-play-state: paused;
+}

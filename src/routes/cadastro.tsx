@@ -4,7 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff, User, LogIn, ArrowLeft, Sparkles } from "lucide-react";
@@ -13,7 +12,7 @@ import { formatPhone, cleanPhone } from "@/lib/phone";
 import { useAuth } from "@/hooks/use-auth";
 import { isProfileExpired } from "@/lib/subscription";
 import { triggerWebhook } from "@/services/webhookService";
-import { BRAZILIAN_STATES, isBrazilianUf } from "@/lib/brazilian-states";
+import { CADASTRO_IMAGEM } from "@/lib/cadastro-imagem";
 
 export const Route = createFileRoute("/cadastro")({
   component: CadastroPage,
@@ -79,22 +78,7 @@ function CadastroPage() {
   const [showPw, setShowPw] = useState(false);
   
   const [name, setName] = useState("");
-  const [cpf, setCpf] = useState("");
   const [phone, setPhone] = useState("");
-  const [uf, setUf] = useState("");
-  const [employment, setEmployment] = useState<Employment | "">("");
-  const [employmentOther, setEmploymentOther] = useState("");
-  const [etapa, setEtapa] = useState("");
-  const [oferta1Ativa, setOferta1Ativa] = useState(true);
-  useEffect(() => {
-    supabase.from("app_settings").select("value").eq("key", "oferta_24h").maybeSingle()
-      .then(({ data }) => {
-        try {
-          const cfg = data?.value ? JSON.parse(data.value) : null;
-          if (cfg && (cfg.ativa === false || cfg.ofertas?.oferta1 === false)) setOferta1Ativa(false);
-        } catch { /* mantém padrão */ }
-      });
-  }, []);
   
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
@@ -148,37 +132,10 @@ function CadastroPage() {
     try {
       if (mode === "signup") {
         if (typeof window !== "undefined") localStorage.removeItem("nexia:gift_opened");
-        if (!name.trim() || !cpf.trim() || !phone.trim() || !email.trim() || !password.trim()) {
-          throw new Error("Preencha todos os campos obrigatórios.");
-        }
-        if (!isValidCpf(cpf)) {
-          throw new Error("CPF inválido. Verifique os números digitados.");
-        }
-        if (!employment) {
-          throw new Error("Selecione sua situação profissional.");
-        }
-        if (oferta1Ativa && !etapa) {
-          throw new Error("Selecione a etapa atual do processo da primeira habilitação.");
-        }
-        if (uf && !isBrazilianUf(uf)) {
-          throw new Error("Selecione um estado válido.");
-        }
-        if (employment === "outro" && !employmentOther.trim()) {
-          throw new Error("Descreva sua situação profissional.");
+        if (!name.trim() || !phone.trim() || !email.trim() || !password.trim()) {
+          throw new Error("Preencha nome, WhatsApp, e-mail e senha.");
         }
 
-        // Pre-check: CPF already exists?
-        try {
-          const { checkCpfExists } = await import("@/lib/admin-operations.server");
-          const { exists } = await checkCpfExists({ data: { cpf } });
-          if (exists) {
-            throw new Error("Este CPF já está cadastrado. Utilize outro CPF ou faça login com a conta existente.");
-          }
-        } catch (cpfErr) {
-          if (cpfErr instanceof Error && cpfErr.message.includes("CPF já está cadastrado")) throw cpfErr;
-          console.error("Erro ao verificar CPF:", cpfErr);
-        }
-        
         // Pre-check: Email already exists in profiles (legacy client check)?
         let isLegacyEmail = false;
         let legacyUserEmail = email;
@@ -215,12 +172,12 @@ function CadastroPage() {
               email,
               password,
               display_name: name.trim().toUpperCase(),
-              cpf,
+              cpf: "",
               phone: phone || null,
-              employment_status: employmentToDb[employment as Employment] ?? employment,
-              employment_other: employment === "outro" ? employmentOther.trim() : null,
-              uf: uf || null,
-              etapa_atual: etapa || null,
+              employment_status: "",
+              employment_other: null,
+              uf: null,
+              etapa_atual: null,
             },
           });
 
@@ -279,12 +236,12 @@ function CadastroPage() {
                   email,
                   password,
                   display_name: name.trim().toUpperCase(),
-                  cpf,
+                  cpf: "",
                   phone: phone || null,
-                  employment_status: employmentToDb[employment as Employment] ?? employment,
-                  employment_other: employment === "outro" ? employmentOther.trim() : null,
-                  uf: uf || null,
-                  etapa_atual: etapa || null,
+                  employment_status: "",
+                  employment_other: null,
+                  uf: null,
+                  etapa_atual: null,
                 },
               });
               if (retryCreate.success && retryCreate.userId) {
@@ -389,7 +346,7 @@ function CadastroPage() {
             email,
             name: name.trim().toUpperCase(),
             phone,
-            cpf,
+            cpf: "",
           });
           navigate({ to: "/checkout" });
           setLoading(false);
@@ -697,12 +654,17 @@ function CadastroPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-10 md:py-16">
+    <div className="relative mx-auto max-w-md px-4 py-10 md:py-16">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_50%_at_50%_0%,rgba(255,46,136,0.35),transparent_70%),radial-gradient(50%_40%_at_90%_100%,rgba(255,46,136,0.18),transparent_70%)]" />
       <Link to="/" className="text-xs text-muted-foreground flex items-center gap-1 mb-6 hover:text-foreground">
         <ArrowLeft className="h-3 w-3" /> Voltar para o início
       </Link>
 
-      <div className="glass rounded-3xl p-7 md:p-8 shadow-card border border-border/40">
+      <div className="rounded-3xl p-7 md:p-8 shadow-[0_20px_60px_rgba(255,46,136,0.25)] border border-pink-400/30 bg-black/60 backdrop-blur-xl bg-gradient-to-b from-pink-500/15 via-white/5 to-transparent">
+          {mode === "signup" && (
+            <img src={CADASTRO_IMAGEM} alt="Simulado CNH Fora da Caixinha no celular"
+              className="w-full rounded-2xl border border-pink-400/30 shadow-[0_10px_40px_rgba(255,46,136,0.35)] mb-6" />
+          )}
           <div className="flex justify-center mb-6">
             <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary-glow">
               {mode === "signup" ? <User className="h-6 w-6" /> : <LogIn className="h-6 w-6" />}
@@ -743,20 +705,7 @@ function CadastroPage() {
                   className="bg-background/40 border-border/30"
                 />
               </div>
-              <div>
-                <Label htmlFor="cpf">CPF *<Ajuda texto="O CPF identifica o seu cadastro e evita conta duplicada." /></Label>
-                <Input 
-                  id="cpf" 
-                  required 
-                  inputMode="numeric" 
-                  placeholder="000.000.000-00" 
-                  maxLength={14}
-                  value={formatCpf(cpf)} 
-                  onChange={(e) => setCpf(cleanCpf(e.target.value))} 
-                  className="bg-background/40 border-border/30"
-                />
-              </div>
-              <div>
+                            <div>
                 <Label htmlFor="phone">WhatsApp *<Ajuda texto="Usamos para enviar notificações, avisos e o convite do grupo." /></Label>
                 <Input 
                   id="phone" 
@@ -772,63 +721,6 @@ function CadastroPage() {
                   ⚠️ 📲 Cadastre seu WhatsApp com DDD — ele será usado para notificações e para recuperar sua senha. Verifique se o número está correto, pois as notificações serão recebidas através dele.
                 </p>
               </div>
-              <div>
-                <Label htmlFor="uf">Estado onde pretende fazer a prova<Ajuda texto="As questões e regras mudam um pouco por estado; assim treinamos do seu jeito." /></Label>
-                <Select value={uf} onValueChange={setUf}>
-                  <SelectTrigger id="uf" className="h-11 w-full bg-background/40 border-border/30">
-                    <SelectValue placeholder="Selecione seu estado" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {BRAZILIAN_STATES.map((state) => (
-                      <SelectItem key={state.uf} value={state.uf}>
-                        {state.uf} — {state.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="employment">Situação profissional *<Ajuda texto="Ajuda a gente a preparar condições e campanhas para você depois." /></Label>
-                <Select value={employment} onValueChange={(v) => setEmployment(v as Employment)}>
-                  <SelectTrigger id="employment" className="h-11 w-full bg-background/40 border-border/30">
-                    <SelectValue placeholder="Selecione…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(EMPLOYMENT_LABELS) as Employment[]).map((key) => (
-                      <SelectItem key={key} value={key}>
-                        {EMPLOYMENT_LABELS[key]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {oferta1Ativa && (
-              <div>
-                <Label htmlFor="etapa">Etapa atual do processo da primeira habilitação *<Ajuda texto="Assim mostramos o treino certo para o momento em que você está." /></Label>
-                <Select value={etapa} onValueChange={setEtapa}>
-                  <SelectTrigger id="etapa" className="h-11 w-full bg-background/40 border-border/30">
-                    <SelectValue placeholder="Selecione…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="modulos_cnh">Módulos da CNH</SelectItem>
-                    <SelectItem value="psicotecnico">Psicotécnico</SelectItem>
-                    <SelectItem value="prova_teorica">Prova teórica</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              )}
-              {employment === "outro" && (
-                <div>
-                  <Label htmlFor="employmentOther">Descreva sua situação *</Label>
-                  <Input
-                    id="employmentOther"
-                    value={employmentOther}
-                    onChange={(e) => setEmploymentOther(e.target.value)}
-                    placeholder="Descreva sua situação"
-                    className="bg-background/40 border-border/30"
-                  />
-                </div>
-              )}
             </>
           )}
 
