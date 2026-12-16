@@ -1,4 +1,5 @@
 import { PLACA_SVG_IDS, type PlacaId } from "@/components/Placa";
+import { urlArquivo } from "@/lib/storage-url";
 import catalogoPlacas from "./placas-catalog-named.json";
 import { supabase } from "@/integrations/supabase/client";
 import { reviewFactor, isReviewDue } from "@/lib/review";
@@ -30319,6 +30320,13 @@ function semPrefixoPergunta(q: Question): Question {
     return statement === q.statement ? q : { ...q, statement };
 }
 
+function comUrlArquivo(q: Question): Question {
+    const image_url = urlArquivo(q.image_url) ?? q.image_url;
+    const option_images = q.option_images?.map((u) => urlArquivo(u) ?? u);
+    if (image_url === q.image_url && option_images === q.option_images) return q;
+    return { ...q, image_url, ...(option_images ? { option_images } : {}) };
+}
+
 function buildQuestionBank(includeDisabled: boolean): Question[] {
     return QUESTIONS.filter((q) => includeDisabled || !overrideDisabled.has(q.id))
         .map((q) => {
@@ -30326,10 +30334,11 @@ function buildQuestionBank(includeDisabled: boolean): Question[] {
             return semPrefixoPergunta(p ? { ...q, ...p, id: q.id } : q);
         })
         .map(comImagemDaPlaca)
+        .map(comUrlArquivo)
         .concat(
             overrideCustoms
                 .filter((c) => includeDisabled || !overrideDisabled.has(c.id))
-                .map((q) => comImagemDaPlaca(semPrefixoPergunta(q))),
+                .map((q) => comUrlArquivo(comImagemDaPlaca(semPrefixoPergunta(q)))),
         );
 }
 

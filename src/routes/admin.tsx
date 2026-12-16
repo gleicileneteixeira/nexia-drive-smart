@@ -3729,10 +3729,37 @@ async function catalogarImagemEnviada(d: {
  * preserva o nome original do arquivo — nada mais de `{timestamp}-{random}`.
  * 3 camadas: SDK -> renova sessão e tenta de novo -> fetch direto com status/corpo.
  */
-async function enviarParaBucket(file: File, folder: string, fileName?: string): Promise<string> {
+async function enviarParaBucket(file: File, folder: string, fileName?: string): Promise<{ path: string; r2: boolean }> {
   const ext = (file.name.split(".").pop() || "bin").replace(/[^\w.-]/g, "").slice(0, 10) || "bin";
   const base = nomeBaseParaBucket(file, fileName);
   let path = `${folder}/${base}.${ext}`;
+
+  // Upload novo vai direto para o R2 (URL assinada pelo servidor, chave
+  // nunca no navegador). Se a ponte falhar, cai para o Supabase abaixo.
+  try {
+    const { data: sessao } = await supabase.auth.getSession();
+    const token = sessao.session?.access_token;
+    if (token) {
+      const r = await fetch("/api/upload-r2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ caminho: path }),
+      });
+      if (r.ok) {
+        const dados = (await r.json()) as { uploadUrl?: string };
+        if (dados.uploadUrl) {
+          const up = await fetch(dados.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+            body: file,
+          });
+          if (up.ok) return { path, r2: true };
+        }
+      }
+    }
+  } catch {
+    /* sem ponte R2: segue para o Supabase */
+  }
 
   // 1) tentativa oficial do SDK
   const attempt = () =>
@@ -3756,7 +3783,7 @@ async function enviarParaBucket(file: File, folder: string, fileName?: string): 
   // 3) ainda falhou? tenta o envio direto (captura status/corpo do servidor)
   if (error) {
     const direct = await uploadDirect(file, path);
-    if (direct.ok) return path;
+    if (direct.ok) return { path, r2: false };
     if (isAuthStorageError(error.message) || isAuthStorageError(direct.detail)) {
       throw new Error(
         `O servidor recusou o upload por autenticação. Saia e entre de novo no painel. Detalhe: ${direct.detail}`
@@ -3765,7 +3792,7 @@ async function enviarParaBucket(file: File, folder: string, fileName?: string): 
     throw new Error(`Falha no upload de ${folder}: ${direct.detail}`);
   }
 
-  return path;
+  return { path, r2: false };
 }
 
 /**
@@ -3777,9 +3804,12 @@ async function uploadToBucket(
   folder: string,
   opts?: { fileName?: string }
 ): Promise<string> {
-  const path = await enviarParaBucket(file, folder, opts?.fileName);
+  const { path, r2 } = await enviarParaBucket(file, folder, opts?.fileName);
+  const r2Base = (import.meta.env?.VITE_R2_PUBLIC_URL || "").trim().replace(/\/+$/, "");
   const { data } = supabase.storage.from("library").getPublicUrl(path);
-  const publicUrl = data.publicUrl;
+  const publicUrl = r2 && r2Base
+    ? `${r2Base}/${path.split("/").map(encodeURIComponent).join("/")}`
+    : data.publicUrl;
   if (folder === "images") {
     void catalogarImagemEnviada({
       path,
