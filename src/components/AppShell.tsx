@@ -577,7 +577,7 @@ export function AppShell() {
     }
     // Placas: dois itens do menu apontam para /placas — o query param decide
     // qual fica aceso (catálogo = aulas; quiz = simulados).
-    if (pathname === "/placas") return verPlacas === "catalogo" || !verPlacas ? "placas-catalogo" : "placas-quiz";
+    if (pathname === "/placas") return "placas";
     const flat = sections.flatMap((s) => s.items);
     const hit = flat.find((i) => i.action.kind === "link" && i.action.to === pathname);
     return hit?.id ?? null;
@@ -601,7 +601,7 @@ export function AppShell() {
   );
   const tabBarActiveId = (() => {
     if (cronogramaOpen && activeModule === "teorico") return "cronograma";
-    if (pathname === "/placas") return "placas-catalogo";
+    if (pathname === "/placas") return "placas";
     if (pathname === "/psicotecnico") return "psicotecnico";
     if (navContext === "simulado") {
       return activeModule === "psicotecnico" ? "psicotecnico" : "simulado";
@@ -634,8 +634,8 @@ export function AppShell() {
                 ? "Admin"
                 : pathname === "/placas"
                   ? placasEmTreino
-                    ? "Treino de placas"
-                    : "Guia de placas"
+                    ? "Quiz de placas"
+                    : "Placas"
                   : pathname === "/turbo"
                     ? "Revisão Turbo"
                     : pathname === "/mais-caem"

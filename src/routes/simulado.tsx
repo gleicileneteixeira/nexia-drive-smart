@@ -1339,6 +1339,18 @@ function ModePicker({ onPick, onBack }: { onPick: (m: SimMode) => void; onBack?:
         </div>
       </div>
 
+      <div className="mt-6 grid grid-cols-2 gap-2">
+        <Link to="/mais-caem" className="text-left rounded-2xl border border-primary/40 bg-primary/10 p-4 hover:bg-primary/15 transition-colors">
+          <div className="text-2xl mb-1">🔥</div>
+          <p className="text-sm font-semibold leading-tight">Questões que mais caem</p>
+        </Link>
+        <Link to="/placas" className="text-left rounded-2xl border border-primary/40 bg-primary/10 p-4 hover:bg-primary/15 transition-colors">
+          <div className="text-2xl mb-1">🚸</div>
+          <p className="text-sm font-semibold leading-tight">Placas</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Só ver ou fazer o quiz</p>
+        </Link>
+      </div>
+
       <div className="mt-6">
         <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold flex items-center gap-1.5 mb-3">
           <ListChecks className="h-3.5 w-3.5" /> Ou treine por categoria
