@@ -1,3 +1,5 @@
+import { baseImagens } from "@/lib/storage-url";
+
 export interface MIGQuestion {
   id: number;
   title: string;
@@ -14,7 +16,7 @@ const SUPABASE_URL =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_SUPABASE_URL) ||
   "https://sb.bigcreditos.com.br";
 
-const SUPABASE_BASE_URL = `${SUPABASE_URL}/storage/v1/object/public/library/images`;
+const SUPABASE_BASE_URL = baseImagens(SUPABASE_URL);
 
 export const RACIOCINIO_LOGICO_FASE_2: MIGQuestion[] = [
   { id: 1, title: "Exemplo 01", isExample: true, imageUrl: `${SUPABASE_BASE_URL}/Teste_Atencao_Concentrada_heyzine-5.png`, correctAnswer: "B", dica: "Olha as três caixinhas que já estão prontas: mudou alguma coisa de uma pra outra? Se não mudou nada, a que falta segue igualzinha.", justification: "É a letra B. As três caixinhas têm o mesmo losango azul-marinho, sem mudar nada. Então a quarta também é o losango azul-marinho. Não é o círculo verde, nem o quadrado, nem o losango verde: forma e cor continuam as mesmas." },

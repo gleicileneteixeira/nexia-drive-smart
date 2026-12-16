@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { R2_ATIVO, urlArquivo } from "@/lib/storage-url";
 
 export type LibraryItemType = "pdf" | "heyzine" | "link" | "video" | "image" | "carousel" | "audio";
 
@@ -21,6 +22,28 @@ export interface LibraryItem {
   narrated?: boolean;
 }
 
+
+/** Com R2 ativo, arquivo do nosso Storage serve direto do R2 (sem assinar). */
+function urlDoItem(url: string): string | null {
+  if (!R2_ATIVO) return null;
+  const nova = urlArquivo(url);
+  return nova && nova !== url ? nova : null;
+}
+
+
+/** Slides do carrossel: reescreve url/audio_url/capa quando o R2 está ativo. */
+function slidesDoItem(item: LibraryItem) {
+  if (!R2_ATIVO || !Array.isArray(item.slides)) return;
+  item.slides = item.slides.map((sl: any) => {
+    if (!sl || typeof sl !== "object") return sl;
+    const copia = { ...sl };
+    for (const campo of ["url", "image_url", "audio_url", "cover_url"]) {
+      if (typeof copia[campo] === "string") copia[campo] = urlArquivo(copia[campo]) ?? copia[campo];
+    }
+    return copia;
+  });
+}
+
 export async function fetchLibraryItems(includeUnpublished = false): Promise<LibraryItem[]> {
   let q = supabase.from("library_items").select("*").order("sort_order", { ascending: true }).order("created_at", { ascending: false });
   if (!includeUnpublished) q = q.eq("published", true);
@@ -28,15 +51,20 @@ export async function fetchLibraryItems(includeUnpublished = false): Promise<Lib
   if (error) throw error;
   const items = (data ?? []) as LibraryItem[];
   await Promise.all(items.map(async (item) => {
+    slidesDoItem(item);
     if (item.cover_url) {
-      const path = extractStoragePath(item.cover_url);
+      const r2 = urlDoItem(item.cover_url);
+      if (r2) item.cover_url = r2;
+      const path = r2 ? null : extractStoragePath(item.cover_url);
       if (path) {
         const { data: signed } = await supabase.storage.from("library").createSignedUrl(path, 60 * 60 * 6);
         if (signed?.signedUrl) item.cover_url = signed.signedUrl;
       }
     }
     if (item.url && (item.item_type === "image" || item.item_type === "pdf" || item.item_type === "carousel" || item.item_type === "audio")) {
-      const path = extractStoragePath(item.url);
+      const r2 = urlDoItem(item.url);
+      if (r2) item.url = r2;
+      const path = r2 ? null : extractStoragePath(item.url);
       if (path) {
         const { data: signed } = await supabase.storage.from("library").createSignedUrl(path, 60 * 60 * 6);
         if (signed?.signedUrl) item.url = signed.signedUrl;
@@ -51,15 +79,20 @@ export async function fetchLibraryItem(id: string): Promise<LibraryItem | null> 
   if (error) throw error;
   if (!data) return null;
   const item = data as LibraryItem;
+  slidesDoItem(item);
   if (item.cover_url) {
-    const path = extractStoragePath(item.cover_url);
+    const r2 = urlDoItem(item.cover_url);
+    if (r2) item.cover_url = r2;
+    const path = r2 ? null : extractStoragePath(item.cover_url);
     if (path) {
       const { data: signed } = await supabase.storage.from("library").createSignedUrl(path, 60 * 60 * 6);
       if (signed?.signedUrl) item.cover_url = signed.signedUrl;
     }
   }
   if (item.url) {
-    const path = extractStoragePath(item.url);
+    const r2 = urlDoItem(item.url);
+    if (r2) item.url = r2;
+    const path = r2 ? null : extractStoragePath(item.url);
     if (path) {
       const { data: signed } = await supabase.storage.from("library").createSignedUrl(path, 60 * 60 * 6);
       if (signed?.signedUrl) item.url = signed.signedUrl;
