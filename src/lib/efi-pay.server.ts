@@ -49,6 +49,11 @@ function httpsRequest(options: RequestOptions): Promise<{ status: number; body: 
     req.on("error", (error) => {
       reject(error);
     });
+    // Sem timeout, uma consulta travada na Efí prendia o polling do
+    // checkout para sempre e a tela nunca saía do QR mesmo já pago.
+    req.setTimeout(12000, () => {
+      req.destroy(new Error("Timeout ao consultar a Efí Pay (12s)."));
+    });
 
     if (options.body) {
       req.write(options.body);
