@@ -8,7 +8,7 @@ import { createHash, createHmac } from "node:crypto";
 // Requer CORS do bucket liberando PUT da origem da plataforma.
 
 const SUPER_ADMIN_EMAIL = "gleicileneteixeira.gd@gmail.com";
-const PASTAS = new Set(["images", "pdfs", "audios", "covers", "slides", "slides_audios"]);
+const PASTAS = new Set(["images", "pdfs", "audios", "covers", "slides", "slides_audios", "videos"]);
 
 function env(nome: string): string {
   return (process.env[nome] || "").trim();
