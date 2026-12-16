@@ -21,3 +21,16 @@ export const fetchUserPointsRanking = createServerFn({ method: "POST" })
       isCurrentUser: entry.user_id === context.userId,
     }));
   });
+
+export const fetchRankingSemanal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await (context.supabase as any).rpc("get_ranking_semanal");
+    if (error) throw new Error(`Não foi possível carregar o ranking semanal: ${error.message}`);
+    return ((data ?? []) as any[]).map((entry) => ({
+      userId: entry.user_id as string,
+      displayName: entry.display_name as string,
+      points: Number(entry.total_points),
+      isCurrentUser: entry.user_id === context.userId,
+    }));
+  });

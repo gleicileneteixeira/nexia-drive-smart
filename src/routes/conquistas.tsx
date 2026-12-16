@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Trophy, Flame, Zap, Target, Star, Shield, Crown, Brain } from "lucide-react";
+import { Trophy, Flame, Zap, Target, Star, Shield, Crown, Brain, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { fetchRankingSemanal } from "@/lib/ranking.functions";
 
 export const Route = createFileRoute("/conquistas")({
   component: ConquistasPage,
@@ -26,16 +28,12 @@ const MEDALS = [
   { e: "⭐", n: "Estrela do DETRAN", d: "Top 10 ranking", got: false, icon: Star },
 ];
 
-const RANK = [
-  { p: "Você", xp: 3420, me: true },
-  { p: "Júlia M.", xp: 5210 },
-  { p: "Carlos R.", xp: 4890 },
-  { p: "Ana P.", xp: 4120 },
-  { p: "Bruno T.", xp: 2980 },
-];
 
 function ConquistasPage() {
-  const sorted = [...RANK].sort((a, b) => b.xp - a.xp);
+  const { data: ranking = [], isLoading, isError } = useQuery({
+    queryKey: ["ranking-semanal"],
+    queryFn: () => fetchRankingSemanal(),
+  });
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 md:py-12 space-y-8">
@@ -103,13 +101,21 @@ function ConquistasPage() {
 
       {/* Ranking */}
       <section>
-        <h2 className="text-lg font-display font-bold mb-3">Ranking semanal</h2>
+        <h2 className="text-lg font-display font-bold mb-1">Ranking semanal</h2>
+        <p className="text-xs text-muted-foreground mb-3">Pontos dos simulados concluídos nesta semana (segunda a domingo): 10 pontos por acerto.</p>
+        {isLoading ? (
+          <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin" /></div>
+        ) : isError ? (
+          <p className="text-sm text-muted-foreground">Não foi possível carregar o ranking agora.</p>
+        ) : ranking.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Ninguém pontuou ainda esta semana. Conclua um simulado para entrar no ranking!</p>
+        ) : (
         <ul className="space-y-2">
-          {sorted.map((r, i) => (
+          {ranking.map((r, i) => (
             <li
-              key={r.p}
+              key={r.userId}
               className={`glass rounded-2xl p-4 flex items-center gap-4 ${
-                r.me ? "border-primary/40 ring-1 ring-primary/30" : ""
+                r.isCurrentUser ? "border-primary/40 ring-1 ring-primary/30" : ""
               }`}
             >
               <div
@@ -127,8 +133,8 @@ function ConquistasPage() {
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-sm">
-                  {r.p}
-                  {r.me && (
+                  {r.displayName}
+                  {r.isCurrentUser && (
                     <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-primary/20 text-primary-glow border border-primary/30">
                       VOCÊ
                     </span>
@@ -136,11 +142,12 @@ function ConquistasPage() {
                 </p>
               </div>
               <p className="font-display font-bold text-primary-glow">
-                {r.xp.toLocaleString("pt-BR")} XP
+                {r.points.toLocaleString("pt-BR")} pts
               </p>
             </li>
           ))}
         </ul>
+        )}
       </section>
     </div>
   );
