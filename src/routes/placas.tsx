@@ -83,13 +83,13 @@ const OPCOES_PLACAS: {
   {
     modo: "catalog",
     emoji: "📖",
-    titulo: "Ver todas as placas",
+    titulo: "Só ver as placas",
     desc: `${CATALOGO.length} placas oficiais com imagem, código e significado — filtre por categoria.`,
   },
   {
     modo: "jogo",
     emoji: "🧠",
-    titulo: "Fazer o simulado",
+    titulo: "Fazer simulado / quiz de placas",
     desc: "15 placas por rodada: veja o sinal e escolha o significado certo.",
   },
   {

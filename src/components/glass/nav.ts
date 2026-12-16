@@ -190,14 +190,10 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
         },
       },
       {
-        id: "placas-catalogo",
+        id: "placas",
         label: "Placas",
         icon: Signpost,
-        action: {
-          kind: "link",
-          to: "/placas",
-          search: { ver: "catalogo" },
-        },
+        action: { kind: "link", to: "/placas" },
       },
       {
         id: "cronograma",
@@ -271,7 +267,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { id: "teorico", label: "Aulas da teoria", icon: BookOpen, action: { kind: "module", module: "teorico" }, keywords: ["teoria", "aulas", "conteudo", "resumo"] },
       { id: "psicotecnico", label: "Psicotécnico", icon: Brain, action: { kind: "module", module: "psicotecnico" }, keywords: ["ateno", "memoria", "raciocinio", "palografico", "teste"] },
       { id: "galerias", label: "Feed de Aprendizado", icon: Library, action: { kind: "link", to: "/biblioteca" }, keywords: ["livros", "pdf", "materiais", "videos", "galeria", "apostila", "biblioteca", "feed"] },
-      { id: "placas-catalogo", label: "Guia de placas", icon: Signpost, action: { kind: "link", to: "/placas", search: { ver: "catalogo" } }, keywords: ["sinalizacao", "placa", "significado", "catalogo", "consultar"] },
+      { id: "placas", label: "Placas", icon: Signpost, action: { kind: "link", to: "/placas" }, keywords: ["sinalizacao", "placa", "significado", "catalogo", "consultar", "quiz", "simulado"] },
       {
         id: "infracoes-ctb",
         label: "Infrações do CTB",
@@ -287,9 +283,6 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Simulados",
     items: [
       { id: "simulado", label: "Simulado completo", icon: Target, action: { kind: "link", to: "/simulado" }, keywords: ["prova", "teste", "30 questoes", "completo", "prova real"] },
-      ...EIXOS_LINKS,
-      { id: "placas-quiz", label: "Treino de placas", icon: Signpost, action: { kind: "link", to: "/placas", search: { ver: "simulado" } }, keywords: ["sinalizacao", "placa", "quiz", "adivinhar", "simulado"] },
-      { id: "mais-caem", label: "Questões que mais caem", icon: TrendingUp, action: { kind: "link", to: "/mais-caem" }, keywords: ["incidencia", "tema", "ranking", "desempenho"] },
       { id: "turbo", label: "Revisão Turbo", icon: Zap, action: { kind: "link", to: "/turbo" }, keywords: ["cards", "rapido", "revisar"] },
       { id: "conquistas", label: "Conquistas", icon: Trophy, action: { kind: "link", to: "/conquistas" }, keywords: ["medalhas", "ranking", "gamificacao"] },
     ],
