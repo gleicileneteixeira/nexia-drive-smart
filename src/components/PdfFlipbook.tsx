@@ -1,269 +1,161 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 // @ts-ignore - react-pageflip lacks complete types
 import HTMLFlipBook from "react-pageflip";
 import * as pdfjsLib from "pdfjs-dist";
-import { Loader2, AlertCircle, RefreshCw } from "lucide-react";
+import { Loader2, AlertCircle, RefreshCw, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize, Minimize } from "lucide-react";
 import { Button } from "./ui/button";
-
-// Bundle the worker locally so it always matches the installed pdfjs-dist version
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-interface Props {
-  url: string;
-}
-
-const FlipPage = forwardRef<HTMLDivElement, { src: string; alt: string; width: number; height: number }>(
-  ({ src, alt, width, height }, ref) => (
-    <div 
-      ref={ref} 
-      className="bg-white overflow-hidden shadow-md flex items-center justify-center select-none"
-      style={{ width, height }}
-    >
-      <img 
-        src={src} 
-        alt={alt} 
-        className="w-full h-full object-contain pointer-events-none" 
-      />
+const FlipPage = forwardRef<HTMLDivElement, { src: string; alt: string }>(
+  ({ src, alt }, ref) => (
+    <div ref={ref} className="bg-white overflow-hidden shadow-md select-none">
+      <img src={src} alt={alt} className="w-full h-full object-contain pointer-events-none" draggable={false} />
     </div>
   ),
 );
 FlipPage.displayName = "FlipPage";
 
-export function PdfFlipbook({ url }: Props) {
+/** Livrinho (flipbook) do PDF dentro da plataforma: arrastar/clicar vira a
+ *  página, zoom, tela cheia, celular uma página / computador duas. */
+export function PdfFlipbook({ url, title }: { url: string; title?: string }) {
   const [pages, setPages] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  
+  const [page, setPage] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [full, setFull] = useState(false);
   const [size, setSize] = useState({ w: 400, h: 560 });
-  const [aspectRatio, setAspectRatio] = useState(1.4);
+  const [aspect, setAspect] = useState(1.414);
+  const [tentativa, setTentativa] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const bookRef = useRef<any>(null);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setProgress(0);
-    setTotalPages(0);
-    setError(null);
-    setPages([]);
-
-    const convertPdfToImages = async () => {
+    setLoading(true); setError(null); setPages([]); setProgress(0); setPage(0); setZoom(1);
+    (async () => {
       try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error("Falha ao baixar o arquivo PDF.");
-        const arrayBuffer = await response.arrayBuffer();
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error("download");
+        const data = await resp.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data }).promise;
         if (!active) return;
-
-        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-        const pdf = await loadingTask.promise;
-        if (!active) return;
-        
-        setTotalPages(pdf.numPages);
-        
-        if (pdf.numPages > 0) {
-          const firstPage = await pdf.getPage(1);
-          const firstViewport = firstPage.getViewport({ scale: 1 });
-          if (active) {
-            setAspectRatio(firstViewport.height / firstViewport.width);
-          }
-        }
-
-        const pageImages: string[] = [];
-
+        setTotal(pdf.numPages);
+        const p1 = await pdf.getPage(1);
+        const v1 = p1.getViewport({ scale: 1 });
+        if (active) setAspect(v1.height / v1.width);
+        const escala = window.innerWidth < 700 ? 1.25 : 1.6;
+        const imgs: string[] = [];
         for (let i = 1; i <= pdf.numPages; i++) {
           if (!active) return;
-          const page = await pdf.getPage(i);
-          const viewport = page.getViewport({ scale: 1.5 }); // High quality HD
+          const pg = await pdf.getPage(i);
+          const vp = pg.getViewport({ scale: escala });
           const canvas = document.createElement("canvas");
-          const context = canvas.getContext("2d");
-
-          canvas.height = viewport.height;
-          canvas.width = viewport.width;
-
-          if (context) {
-            await page.render({ canvasContext: context, viewport }).promise;
-            if (!active) return;
-            pageImages.push(canvas.toDataURL("image/jpeg", 0.85));
-            setProgress(i);
-          }
+          canvas.width = vp.width; canvas.height = vp.height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) continue;
+          await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+          imgs.push(canvas.toDataURL("image/jpeg", 0.85));
+          if (active) setProgress(i);
         }
-
-        if (active) {
-          setPages(pageImages);
-          setLoading(false);
-        }
-      } catch (err) {
-        console.error("Erro ao converter PDF para imagens:", err);
-        if (active) {
-          setError("Não foi possível carregar o PDF. Verifique o arquivo e tente novamente.");
-          setLoading(false);
-        }
+        if (active) { setPages(imgs); setLoading(false); }
+      } catch (e) {
+        console.error("PdfFlipbook:", e);
+        if (active) { setError("Não foi possível abrir o livrinho. Tente de novo ou abra em PDF normal."); setLoading(false); }
       }
-    };
-
-    convertPdfToImages();
-
-    return () => {
-      active = false;
-    };
-  }, [url]);
+    })();
+    return () => { active = false; };
+  }, [url, tentativa]);
 
   useEffect(() => {
-    function update() {
-      if (!containerRef.current) return;
-      const cw = containerRef.current.clientWidth;
-      const isMobile = cw < 700;
-      const pageW = isMobile ? Math.min(cw - 16, 480) : Math.min(Math.floor(cw / 2), 500);
-      setSize({ w: pageW, h: Math.floor(pageW * aspectRatio) });
-    }
+    const update = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const cw = el.clientWidth;
+      const ch = full ? window.innerHeight - 90 : Math.max(420, window.innerHeight - 220);
+      let w = cw < 700 ? cw - 12 : Math.min(Math.floor(cw / 2), 560);
+      if (w * aspect > ch) w = Math.floor(ch / aspect);
+      w = Math.max(240, w);
+      setSize({ w, h: Math.floor(w * aspect) });
+    };
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
-  }, [aspectRatio]);
+  }, [aspect, full]);
 
-  const handleRetry = () => {
-    setError(null);
-    setLoading(true);
-    setProgress(0);
-    setTotalPages(0);
-    setPages([]);
-    
-    let active = true;
-    const convertPdfToImages = async () => {
-      try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error("Falha ao baixar o arquivo PDF.");
-        const arrayBuffer = await response.arrayBuffer();
-        if (!active) return;
+  useEffect(() => {
+    const onFs = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
 
-        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-        const pdf = await loadingTask.promise;
-        if (!active) return;
-        setTotalPages(pdf.numPages);
-        if (pdf.numPages > 0) {
-          const firstPage = await pdf.getPage(1);
-          const firstViewport = firstPage.getViewport({ scale: 1 });
-          setAspectRatio(firstViewport.height / firstViewport.width);
-        }
-        const pageImages: string[] = [];
-        for (let i = 1; i <= pdf.numPages; i++) {
-          if (!active) return;
-          const page = await pdf.getPage(i);
-          const viewport = page.getViewport({ scale: 1.5 });
-          const canvas = document.createElement("canvas");
-          const context = canvas.getContext("2d");
-          canvas.height = viewport.height;
-          canvas.width = viewport.width;
-          if (context) {
-            await page.render({ canvasContext: context, viewport }).promise;
-            if (!active) return;
-            pageImages.push(canvas.toDataURL("image/jpeg", 0.85));
-            setProgress(i);
-          }
-        }
-        if (active) {
-          setPages(pageImages);
-          setLoading(false);
-        }
-      } catch (err) {
-        console.error("Erro ao reconverter PDF para imagens:", err);
-        if (active) {
-          setError("Não foi possível carregar o PDF. Verifique o arquivo e tente novamente.");
-          setLoading(false);
-        }
-      }
+  const flip = useCallback((dir: 1 | -1) => {
+    const api = bookRef.current?.pageFlip?.();
+    if (dir > 0) api?.flipNext(); else api?.flipPrev();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") flip(1);
+      if (e.key === "ArrowLeft") flip(-1);
     };
-    convertPdfToImages();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [flip]);
+
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void containerRef.current?.requestFullscreen?.();
   };
 
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center p-12 min-h-[400px] glass rounded-3xl max-w-md mx-auto space-y-4">
+      <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      <p className="font-display font-bold">Preparando seu livrinho…</p>
+      {total > 0 && <p className="text-xs text-muted-foreground">Página {progress} de {total}</p>}
+      {total > 0 && <div className="w-full bg-secondary/50 rounded-full h-2 overflow-hidden"><div className="bg-primary h-2 transition-all" style={{ width: `${(progress / total) * 100}%` }} /></div>}
+    </div>
+  );
+
+  if (error) return (
+    <div className="flex flex-col items-center justify-center p-8 text-center glass rounded-3xl max-w-md mx-auto space-y-4">
+      <AlertCircle className="h-10 w-10 text-destructive" />
+      <p className="text-sm text-muted-foreground">{error}</p>
+      <Button onClick={() => setTentativa((t) => t + 1)} className="gap-2"><RefreshCw className="h-4 w-4" /> Tentar novamente</Button>
+    </div>
+  );
+
   return (
-    <div ref={containerRef} className="w-full flex flex-col items-center select-none">
-      {/* Loading state */}
-      {loading && !error && (
-        <div className="flex flex-col items-center justify-center p-12 min-h-[400px] glass rounded-3xl max-w-md mx-auto space-y-6 animate-pulse">
-          <div className="relative flex items-center justify-center">
-            <Loader2 className="h-16 w-16 animate-spin text-primary opacity-25" />
-            <Loader2 className="h-16 w-16 animate-spin text-primary absolute border-t-transparent" />
-          </div>
-          <div className="space-y-2 text-center w-full">
-            <h3 className="font-display font-bold text-lg text-foreground">Preparando seu Livro</h3>
-            <p className="text-sm text-muted-foreground">
-              Convertendo PDF para formato interativo...
-            </p>
-            {totalPages > 0 && (
-              <div className="w-full bg-secondary/50 rounded-full h-2 mt-4 overflow-hidden border border-border/10">
-                <div 
-                  className="bg-primary h-2 rounded-full transition-all duration-300 ease-out shadow-glow" 
-                  style={{ width: `${(progress / totalPages) * 100}%` }}
-                />
-              </div>
-            )}
-            <p className="text-xs text-primary font-mono mt-2 font-semibold">
-              Página {progress} de {totalPages || "?"}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Error state */}
-      {error && (
-        <div className="flex flex-col items-center justify-center p-8 text-center glass rounded-3xl max-w-md mx-auto space-y-4">
-          <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center text-destructive">
-            <AlertCircle className="h-6 w-6" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="font-display font-bold text-base">Falha ao carregar o livro</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">{error}</p>
-          </div>
-          <div className="flex flex-col gap-2 w-full pt-2">
-            <Button onClick={handleRetry} className="w-full flex items-center justify-center gap-2">
-              <RefreshCw className="h-4 w-4" /> Tentar novamente
-            </Button>
-            <a 
-              href={url} 
-              target="_blank" 
-              rel="noreferrer" 
-              className="text-xs text-primary hover:underline font-semibold block py-2"
-            >
-              Abrir PDF em nova aba
-            </a>
-          </div>
-        </div>
-      )}
-
-      {/* Flipbook state */}
-      {!loading && !error && pages.length > 0 && (
-        <div className="w-full flex justify-center">
-          {/* @ts-ignore — react-pageflip has incomplete types */}
+    <div ref={containerRef} className={`w-full flex flex-col items-center select-none ${full ? "bg-background justify-center h-full" : ""}`}>
+      <div className="overflow-auto max-w-full" style={{ maxHeight: full ? "calc(100dvh - 70px)" : undefined }}>
+        <div style={{ transform: `scale(${zoom})`, transformOrigin: "top center", transition: "transform .25s" }}>
+          {/* @ts-ignore react-pageflip types */}
           <HTMLFlipBook
-            width={size.w}
-            height={size.h}
-            size="stretch"
-            minWidth={260}
-            maxWidth={1000}
-            minHeight={360}
-            maxHeight={1400}
-            showCover
-            usePortrait
-            mobileScrollSupport
-            maxShadowOpacity={0.4}
-            className="shadow-2xl rounded-lg overflow-hidden bg-background/20"
+            ref={bookRef}
+            width={size.w} height={size.h} size="fixed"
+            minWidth={240} maxWidth={1120} minHeight={320} maxHeight={1500}
+            showCover usePortrait mobileScrollSupport maxShadowOpacity={0.4}
+            flippingTime={650} drawShadow
+            onFlip={(e: any) => setPage(e.data ?? 0)}
+            className="shadow-2xl"
           >
-            {pages.map((pageSrc, index) => (
-              <FlipPage 
-                key={index} 
-                src={pageSrc} 
-                alt={`Página ${index + 1}`} 
-                width={size.w}
-                height={size.h}
-              />
-            ))}
+            {pages.map((src, i) => <FlipPage key={i} src={src} alt={`${title ?? "Página"} ${i + 1}`} />)}
           </HTMLFlipBook>
         </div>
-      )}
+      </div>
+      <div className="flex items-center gap-2 mt-3 glass rounded-full px-3 py-1.5">
+        <button type="button" aria-label="Página anterior" onClick={() => flip(-1)} className="p-1.5 hover:text-primary"><ChevronLeft className="h-5 w-5" /></button>
+        <span className="text-xs font-mono min-w-16 text-center">{Math.min(page + 1, pages.length)} / {pages.length}</span>
+        <button type="button" aria-label="Próxima página" onClick={() => flip(1)} className="p-1.5 hover:text-primary"><ChevronRight className="h-5 w-5" /></button>
+        <button type="button" aria-label="Diminuir zoom" onClick={() => setZoom((z) => Math.max(1, +(z - 0.3).toFixed(2)))} className="p-1.5 hover:text-primary"><ZoomOut className="h-5 w-5" /></button>
+        <button type="button" aria-label="Aumentar zoom" onClick={() => setZoom((z) => Math.min(2.2, +(z + 0.3).toFixed(2)))} className="p-1.5 hover:text-primary"><ZoomIn className="h-5 w-5" /></button>
+        <button type="button" aria-label="Tela cheia" onClick={toggleFull} className="p-1.5 hover:text-primary">{full ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}</button>
+      </div>
+      <p className="text-[11px] text-muted-foreground mt-2">Arraste ou clique na pontinha da página para virar 📖</p>
     </div>
   );
 }

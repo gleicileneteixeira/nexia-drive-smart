@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate, useRouterState, Link } from "@tanstack/re
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchLibraryItems, checkIsAdmin, SUPER_ADMIN_EMAIL, CRONOGRAMA_BOOK_KEY, fetchCronogramaBookId, type LibraryItem, type LibraryItemType } from "@/lib/library";
+import { fetchLibraryItems, checkIsAdmin, SUPER_ADMIN_EMAIL, CRONOGRAMA_BOOK_KEY, fetchCronogramaBookId, fetchPdfModos, salvarPdfModo, type PdfModo, type LibraryItem, type LibraryItemType } from "@/lib/library";
 import { QUESTIONS, CATEGORY_LABELS, INCIDENCE_META, getQuestionBank, getDisabledQuestionIds, setQuestionOverrides, shuffleOptions, PRE_TESTE_IDS, type Question, type Category } from "@/data/questions";
 import { PRE_TESTE_TOTAL, PRE_TESTE_PASS_SCORE } from "@/lib/pre-teste";
 import { useQuestionBank } from "@/hooks/use-question-bank";
@@ -3997,6 +3997,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
   const [narrated, setNarrated] = useState(false);
   // Marcado = este PDF é O livrinho do cronograma (botão Ouvir do painel)
   const [isCronogramaBook, setIsCronogramaBook] = useState(false);
+  const [pdfModo, setPdfModo] = useState<PdfModo>("livrinho");
 
   // Carregar rascunho do localStorage ao montar
   useEffect(() => {
@@ -4070,6 +4071,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
         .then(({ data }) => {
           if (data?.value === editing.id) setIsCronogramaBook(true);
         });
+      fetchPdfModos().then((m) => setPdfModo(m[editing.id] ?? "livrinho")).catch(() => {});
       if (editing.item_type === "carousel" && Array.isArray(editing.slides)) {
         setSlides(
           editing.slides.map((s: any) => ({
@@ -4096,7 +4098,7 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
     setPdfFile(null); setCoverFile(null); setModuleType("teorico");
     setSlides([{ id: Math.random().toString(), file: null, image_url: "", text: "", audioFile: null, audio_url: "" }]);
     setNarrated(false);
-    setIsCronogramaBook(false);
+    setIsCronogramaBook(false); setPdfModo("livrinho");
     if (typeof window !== "undefined") {
       localStorage.removeItem("nexia:admin:draft_library_item");
     }
@@ -4265,6 +4267,8 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
           }
         }
         qc.invalidateQueries({ queryKey: ["admin", "cronograma-book"] });
+        await salvarPdfModo(savedId, pdfModo);
+        qc.invalidateQueries({ queryKey: ["pdf-modos"] });
       }
 
       const resumo =
@@ -4415,6 +4419,20 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
                 Só um por vez — marcar este desvincula o anterior automaticamente.
               </p>
             </div>
+          </div>
+          <div className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+            <Label>📖 Como o aluno abre este PDF</Label>
+            <div className="flex gap-2 mt-2">
+              <button type="button" onClick={() => setPdfModo("livrinho")}
+                className={`px-4 py-1.5 rounded-full text-sm font-semibold ${pdfModo === "livrinho" ? "gradient-primary text-primary-foreground" : "glass text-muted-foreground"}`}>
+                Livrinho (virar páginas)
+              </button>
+              <button type="button" onClick={() => setPdfModo("normal")}
+                className={`px-4 py-1.5 rounded-full text-sm font-semibold ${pdfModo === "normal" ? "gradient-primary text-primary-foreground" : "glass text-muted-foreground"}`}>
+                PDF normal
+              </button>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1.5">Livrinho abre dentro da plataforma, sem sair para site de fora. O aluno pode trocar na tela.</p>
           </div>
         </div>
       )}
