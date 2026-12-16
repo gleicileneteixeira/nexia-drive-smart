@@ -18,10 +18,12 @@ export const Route = createFileRoute("/api/pix/create")({
       POST: async ({ request }) => {
         try {
           const body = await request.json();
-          const { userId, planType } = body ?? {};
-          const amount = PLAN_PRICES[planType];
+          const { userId, itens, cupom } = body ?? {};
+          let planType = body?.planType;
+          let amount = PLAN_PRICES[planType];
+          let pedido: any = null;
 
-          if (!userId || !amount) {
+          if (!userId || (!amount && !Array.isArray(itens))) {
             return new Response(JSON.stringify({ error: "Plano inválido." }), {
               status: 400,
               headers: { "Content-Type": "application/json" },
@@ -38,7 +40,7 @@ export const Route = createFileRoute("/api/pix/create")({
 
               const { data: profile, error: profileErr } = await supabaseAdmin
                 .from("profiles")
-                .select("display_name, cpf")
+                .select("display_name, cpf, created_at")
                 .eq("id", userId)
                 .single();
 
@@ -50,6 +52,20 @@ export const Route = createFileRoute("/api/pix/create")({
               }
               profileName = profile.display_name || "Cliente Nexia";
               profileCpf = profile.cpf || "";
+              // Oferta 24h: total SEMPRE do servidor (itens + cupom live).
+              if (Array.isArray(itens) && itens.length) {
+                const { lerOfertaServidor, calcularPedido, planTypeOferta } =
+                  await import("@/lib/oferta-servidor.server");
+                const { cfg, cupom: cupomCfg } = await lerOfertaServidor();
+                pedido = calcularPedido(itens, profile.created_at, cfg, cupomCfg, cupom);
+                if (!pedido) {
+                  return new Response(JSON.stringify({ error: "Oferta não disponível para este cadastro. Recarregue a página." }), {
+                    status: 400, headers: { "Content-Type": "application/json" },
+                  });
+                }
+                amount = pedido.total;
+                planType = planTypeOferta(pedido.itens);
+              }
             } catch (dbErr) {
               console.warn("Erro ao buscar perfil:", (dbErr as Error).message);
               return new Response(JSON.stringify({ error: "Não foi possível gerar a cobrança. Tente de novo." }), {
@@ -96,6 +112,7 @@ export const Route = createFileRoute("/api/pix/create")({
           }
 
           return new Response(JSON.stringify({
+            total: amount, desconto: pedido?.desconto ?? 0,
             txid: pix.txid,
             pixCopiaECola: pix.pixCopiaECola,
             qrcodeBase64: pix.qrcodeBase64,

@@ -9,6 +9,9 @@ import { toast } from "sonner";
 import { Loader2, CheckCircle2, Copy, Clock, CreditCard, Sparkles, Terminal, BookOpen } from "lucide-react";
 import { getExpiryDate, isProfileExpired } from "@/lib/subscription";
 import { GroupPopups } from "@/components/WhatsAppGroupPopup";
+import { OfertaCheckout } from "@/components/OfertaCheckout";
+import { CompletarPerfil } from "@/components/CompletarPerfil";
+import { parseConfig, CONFIG_PADRAO, dentroDaJanela, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
 
 export const Route = createFileRoute("/checkout")({
   component: CheckoutPage,
@@ -101,6 +104,8 @@ function CheckoutPage() {
   const [showGiftDialog, setShowGiftDialog] = useState(false);
   const [discountTimeLeft, setDiscountTimeLeft] = useState(120 * 60);
   const [payMethod, setPayMethod] = useState<"pix" | "cartao">("pix");
+  const [ofertaCfg, setOfertaCfg] = useState<ConfigOferta>(CONFIG_PADRAO);
+  const [itensComprados, setItensComprados] = useState<ItemOferta[]>(["kit"]);
   const [cardLoading, setCardLoading] = useState(false);
   const [card, setCard] = useState({ holder: "", number: "", expiry: "", cvv: "", cpf: "", phone: "", street: "", numberAddr: "", neighborhood: "", zipcode: "", city: "", state: "" });
 
@@ -143,6 +148,7 @@ function CheckoutPage() {
       if (data) {
         const map = Object.fromEntries(data.map((r) => [r.key, r.value]));
         setFreeTrialGlobalEnabled(map.free_trial_enabled !== "false");
+        try { if (map.oferta_24h) setOfertaCfg(parseConfig(JSON.parse(map.oferta_24h))); } catch { /* padrão */ }
         const n = parseInt(map.free_trial_questions ?? "", 10);
         if (n === 3 || n === 5 || n === 7) setFreeTrialQuestions(n);
       }
@@ -165,6 +171,7 @@ function CheckoutPage() {
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const groupVisibleRef = useRef(false);
+  const ofertaAtivaRef = useRef(false);
   // Trava anti-duplo-clique: cada seleção gera uma cobrança Pix
   const selectingRef = useRef(false);
 
@@ -248,7 +255,7 @@ function CheckoutPage() {
           await refreshProfile();
           stopPolling(); stopTimer(); setPaymentConfirmed(true);
           toast.success("Pagamento confirmado com sucesso!");
-          if (!groupVisibleRef.current) {
+          if (!groupVisibleRef.current && !ofertaAtivaRef.current) {
             setTimeout(() => { navigate({ to: "/app", replace: true }); }, 1500);
           }
         }
@@ -334,6 +341,26 @@ function CheckoutPage() {
     } finally { setCardLoading(false); }
   };
 
+  const handlePagarOferta = async (itens: ItemOferta[], cupom: string) => {
+    if (!user || selectingRef.current) return;
+    selectingRef.current = true;
+    setItensComprados(itens);
+    setPixLoading(true); setPixData(null); setModalOpen(true);
+    try {
+      const response = await fetch("/api/pix/create", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, itens, cupom: cupom || undefined }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível gerar a cobrança Pix.");
+      setPixData({ txid: data.txid, pixCopiaECola: data.pixCopiaECola, qrcodeBase64: data.qrcodeBase64 || null });
+      startTimer(); startPolling(data.txid);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao gerar o Pix.");
+      setModalOpen(false);
+    } finally { setPixLoading(false); selectingRef.current = false; }
+  };
+
   const copyToClipboard = () => {
     if (!pixData) return;
     navigator.clipboard.writeText(pixData.pixCopiaECola);
@@ -360,6 +387,12 @@ function CheckoutPage() {
   }
 
   const giftOfferActive = isGiftOpened && discountTimeLeft > 0;
+  const dentroJanela = profile ? dentroDaJanela(profile.created_at, ofertaCfg) : true;
+  const ofertaAtiva = ofertaCfg.ativa && (
+    (dentroJanela && ofertaCfg.ofertas.oferta2) ||
+    (!dentroJanela && ofertaCfg.ofertas.oferta3) ||
+    (!ofertaCfg.ofertas.oferta2 && ofertaCfg.ofertas.oferta3));
+  ofertaAtivaRef.current = ofertaAtiva;
 
   const plans = [
     {
@@ -474,7 +507,7 @@ function CheckoutPage() {
       <div className="max-w-4xl mx-auto">
 
       {/* GIFT BOX DIALOG — centered modal with glassmorphism */}
-      <Dialog open={showGiftDialog && !isGiftOpened} onOpenChange={(open) => {
+      <Dialog open={showGiftDialog && !isGiftOpened && !ofertaAtiva} onOpenChange={(open) => {
         if (!open && !isGiftOpened) {
           return;
         }
@@ -546,7 +579,7 @@ function CheckoutPage() {
 
  
       {/* TRIAL ONBOARDING DIALOG */}
-      <Dialog open={showTrialDialog} onOpenChange={(open) => {
+      <Dialog open={showTrialDialog && !ofertaAtiva} onOpenChange={(open) => {
         setShowTrialDialog(open);
       }}>
         <DialogContent className="sm:max-w-md glass border-border/40">
@@ -592,7 +625,12 @@ function CheckoutPage() {
         </DialogContent>
       </Dialog>
  
-        {/* Plans grid */}
+        {ofertaAtiva && profile && !paymentConfirmed && (
+          <OfertaCheckout cfg={ofertaCfg} cadastroEm={profile.created_at}
+            loading={pixLoading} onPagar={handlePagarOferta} />
+        )}
+        {/* Plans grid (venda simples, oferta desligada) */}
+        {!ofertaAtiva && (
         <div className="grid grid-cols-1 gap-6 max-w-md mx-auto">
           {plans.map((plan) => (
             <Card
@@ -690,9 +728,18 @@ function CheckoutPage() {
             </Card>
           ))}
         </div>
+        )}
       </div>
 
-
+      {/* Complete seu cadastro para continuar (pós-pagamento) */}
+      {paymentConfirmed && ofertaAtiva && profile && (
+        <div className="max-w-md mx-auto space-y-3">
+          <div className="rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-center font-bold">
+            ✅ Pix confirmado! Acesso liberado.</div>
+          <CompletarPerfil perfil={profile as any} email={user?.email ?? ""}
+            onPronto={() => navigate({ to: "/app", replace: true })} />
+        </div>
+      )}
 
       {/* Payment Modal */}
       <Dialog open={modalOpen} onOpenChange={(open) => {
@@ -799,9 +846,9 @@ function CheckoutPage() {
           laterAt={profile?.whatsapp_invite_later_at ?? null}
           declines={(profile as any)?.whatsapp_invite_declines ?? null}
           groupStatus={profile?.group_status ?? null}
-          canInviteWhatsappGroup
+          canInviteWhatsappGroup={itensComprados.includes("kit") || itensComprados.includes("grupo")}
           onVisibleChange={(v) => { groupVisibleRef.current = v; }}
-          onDone={() => navigate({ to: "/app", replace: true })}
+          onDone={() => { if (!ofertaAtiva) navigate({ to: "/app", replace: true }); }}
         />
       )}
     </div>

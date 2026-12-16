@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { baixarArquivo, nomeArquivoPdf } from "@/lib/download";
+import { useAcessoOferta } from "@/lib/entitlements";
 
 export const Route = createFileRoute("/biblioteca")({
   component: BibliotecaPage,
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/biblioteca")({
 function BibliotecaPage() {
   const { user, profile } = useAuth();
   const isSuper = user?.email === SUPER_ADMIN_EMAIL;
+  const acesso = useAcessoOferta(user?.id, profile?.access_reason, isSuper);
   const { data, isLoading, error } = useQuery({
     queryKey: ["library", "published"],
     queryFn: () => fetchLibraryItems(false),
@@ -85,6 +87,22 @@ function BibliotecaPage() {
       cancelled = true;
     };
   }, [data, user?.id]);
+
+  // Desmarcou o kit de materiais no pedido = sem Feed de Aprendizado.
+  if (!acesso.carregando && !acesso.feed) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center space-y-4">
+        <Lock className="h-10 w-10 mx-auto text-primary" />
+        <h1 className="text-2xl font-display font-bold">Feed de Aprendizado</h1>
+        <p className="text-sm text-muted-foreground">
+          O Feed faz parte do <b>Kit de materiais de apoio</b>. Como ele não foi
+          incluído no seu pedido, esta área fica bloqueada para você.
+        </p>
+        <Link to="/checkout" className="inline-block rounded-xl bg-primary px-5 py-3 font-extrabold text-primary-foreground">
+          Ver o Kit de materiais</Link>
+      </div>
+    );
+  }
 
   async function handleToggleLike(itemId: string) {
     if (!user) {

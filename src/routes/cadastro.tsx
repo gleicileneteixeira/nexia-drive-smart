@@ -46,6 +46,18 @@ const employmentToDb: Record<Employment, string> = {
   outro: "outro",
 };
 
+// Campo com "?" explicando por que pedimos (oferta 1 aprovada).
+function Ajuda({ texto }: { texto: string }) {
+  const [aberta, setAberta] = useState(false);
+  return (
+    <span className="inline-flex flex-col">
+      <button type="button" aria-label="Por que pedimos isso?" onClick={() => setAberta(!aberta)}
+        className="ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-black text-primary-foreground cursor-pointer">?</button>
+      {aberta && <span className="mt-1 block rounded-lg bg-primary/10 border border-primary/20 px-2 py-1 text-xs font-normal text-muted-foreground">{texto}</span>}
+    </span>
+  );
+}
+
 function maskEmail(email: string): string {
   if (!email) return "";
   const parts = email.split("@");
@@ -72,6 +84,17 @@ function CadastroPage() {
   const [uf, setUf] = useState("");
   const [employment, setEmployment] = useState<Employment | "">("");
   const [employmentOther, setEmploymentOther] = useState("");
+  const [etapa, setEtapa] = useState("");
+  const [oferta1Ativa, setOferta1Ativa] = useState(true);
+  useEffect(() => {
+    supabase.from("app_settings").select("value").eq("key", "oferta_24h").maybeSingle()
+      .then(({ data }) => {
+        try {
+          const cfg = data?.value ? JSON.parse(data.value) : null;
+          if (cfg && (cfg.ativa === false || cfg.ofertas?.oferta1 === false)) setOferta1Ativa(false);
+        } catch { /* mantém padrão */ }
+      });
+  }, []);
   
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
@@ -134,6 +157,9 @@ function CadastroPage() {
         if (!employment) {
           throw new Error("Selecione sua situação profissional.");
         }
+        if (oferta1Ativa && !etapa) {
+          throw new Error("Selecione a etapa atual do processo da primeira habilitação.");
+        }
         if (uf && !isBrazilianUf(uf)) {
           throw new Error("Selecione um estado válido.");
         }
@@ -194,6 +220,7 @@ function CadastroPage() {
               employment_status: employmentToDb[employment as Employment] ?? employment,
               employment_other: employment === "outro" ? employmentOther.trim() : null,
               uf: uf || null,
+              etapa_atual: etapa || null,
             },
           });
 
@@ -257,6 +284,7 @@ function CadastroPage() {
                   employment_status: employmentToDb[employment as Employment] ?? employment,
                   employment_other: employment === "outro" ? employmentOther.trim() : null,
                   uf: uf || null,
+                  etapa_atual: etapa || null,
                 },
               });
               if (retryCreate.success && retryCreate.userId) {
@@ -681,6 +709,13 @@ function CadastroPage() {
             </div>
           </div>
 
+          {mode === "signup" && (
+            <p className="text-right mb-2">
+              <button type="button" onClick={() => setMode("login")} className="text-sm font-extrabold text-primary hover:underline cursor-pointer">
+                Ir para minha conta →
+              </button>
+            </p>
+          )}
           <h1 className="text-2xl md:text-3xl font-display font-bold text-center mb-1">
             {mode === "signup" ? "Criar Conta" : "Fazer Login"}
           </h1>
@@ -698,7 +733,7 @@ function CadastroPage() {
           {mode === "signup" && (
             <>
               <div>
-                <Label htmlFor="name">Nome completo *</Label>
+                <Label htmlFor="name">Seu nome *<Ajuda texto="É como vamos te chamar dentro da plataforma." /></Label>
                 <Input 
                   id="name" 
                   required 
@@ -709,7 +744,7 @@ function CadastroPage() {
                 />
               </div>
               <div>
-                <Label htmlFor="cpf">CPF *</Label>
+                <Label htmlFor="cpf">CPF *<Ajuda texto="O CPF identifica o seu cadastro e evita conta duplicada." /></Label>
                 <Input 
                   id="cpf" 
                   required 
@@ -722,7 +757,7 @@ function CadastroPage() {
                 />
               </div>
               <div>
-                <Label htmlFor="phone">WhatsApp *</Label>
+                <Label htmlFor="phone">WhatsApp *<Ajuda texto="Usamos para enviar notificações, avisos e o convite do grupo." /></Label>
                 <Input 
                   id="phone" 
                   required 
@@ -738,7 +773,7 @@ function CadastroPage() {
                 </p>
               </div>
               <div>
-                <Label htmlFor="uf">Estado onde pretende fazer a prova (opcional)</Label>
+                <Label htmlFor="uf">Estado onde pretende fazer a prova<Ajuda texto="As questões e regras mudam um pouco por estado; assim treinamos do seu jeito." /></Label>
                 <Select value={uf} onValueChange={setUf}>
                   <SelectTrigger id="uf" className="h-11 w-full bg-background/40 border-border/30">
                     <SelectValue placeholder="Selecione seu estado" />
@@ -753,7 +788,7 @@ function CadastroPage() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="employment">Situação profissional *</Label>
+                <Label htmlFor="employment">Situação profissional *<Ajuda texto="Ajuda a gente a preparar condições e campanhas para você depois." /></Label>
                 <Select value={employment} onValueChange={(v) => setEmployment(v as Employment)}>
                   <SelectTrigger id="employment" className="h-11 w-full bg-background/40 border-border/30">
                     <SelectValue placeholder="Selecione…" />
@@ -767,6 +802,21 @@ function CadastroPage() {
                   </SelectContent>
                 </Select>
               </div>
+              {oferta1Ativa && (
+              <div>
+                <Label htmlFor="etapa">Etapa atual do processo da primeira habilitação *<Ajuda texto="Assim mostramos o treino certo para o momento em que você está." /></Label>
+                <Select value={etapa} onValueChange={setEtapa}>
+                  <SelectTrigger id="etapa" className="h-11 w-full bg-background/40 border-border/30">
+                    <SelectValue placeholder="Selecione…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="modulos_cnh">Módulos da CNH</SelectItem>
+                    <SelectItem value="psicotecnico">Psicotécnico</SelectItem>
+                    <SelectItem value="prova_teorica">Prova teórica</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              )}
               {employment === "outro" && (
                 <div>
                   <Label htmlFor="employmentOther">Descreva sua situação *</Label>
@@ -784,7 +834,7 @@ function CadastroPage() {
 
           <div>
             <Label htmlFor="email">
-              {mode === "signup" ? "E-mail *" : "CPF ou E-mail *"}
+              {mode === "signup" ? <>E-mail *<Ajuda texto="É o seu acesso à plataforma e serve para recuperar a senha." /></> : "CPF ou E-mail *"}
             </Label>
             <Input 
               id="email" 
@@ -798,7 +848,7 @@ function CadastroPage() {
           </div>
 
           <div>
-            <Label htmlFor="password">Senha *</Label>
+            <Label htmlFor="password">Senha *{mode === "signup" && <Ajuda texto="É com ela que você entra no sistema." />}</Label>
             <div className="relative">
               <Input 
                 id="password" 
@@ -841,8 +891,8 @@ function CadastroPage() {
           {mode === "signup" ? (
             <p className="text-muted-foreground">
               Já tem uma conta?{" "}
-              <button onClick={() => setMode("login")} className="text-primary hover:underline font-semibold cursor-pointer">
-                Fazer login
+              <button onClick={() => setMode("login")} className="text-primary hover:underline font-extrabold cursor-pointer">
+                Acessar minha conta
               </button>
             </p>
           ) : (

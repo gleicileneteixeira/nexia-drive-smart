@@ -7,6 +7,8 @@ import { isProfileExpired } from "@/lib/subscription";
 import { fetchLibraryItems } from "@/lib/library";
 import { CATEGORY_LABELS, ESTADOS_UF, ESTADO_NOME, type Category, type EstadoUF } from "@/data/questions";
 import { GroupPopups } from "@/components/WhatsAppGroupPopup";
+import { useAcessoOferta } from "@/lib/entitlements";
+import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { NativePdfModal } from "@/components/NativePdfModal";
 import { RankingAprovacao } from "@/components/RankingAprovacao";
 import { RankingUsuarios } from "@/components/RankingUsuarios";
@@ -56,6 +58,7 @@ export const Route = createFileRoute("/app")({
 
 function DashboardGate() {
   const { user, profile, isAdmin, loading } = useAuth();
+  const acesso = useAcessoOferta(user?.id, profile?.access_reason, user?.email === SUPER_ADMIN_EMAIL);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -103,7 +106,7 @@ function DashboardGate() {
             laterAt={profile.whatsapp_invite_later_at}
             declines={profile.whatsapp_invite_declines}
             groupStatus={profile.group_status}
-            canInviteWhatsappGroup={profile.access_reason === "pago"}
+            canInviteWhatsappGroup={profile.access_reason === "pago" && acesso.grupo}
           />
         </>
       )}
