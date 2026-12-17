@@ -30342,6 +30342,138 @@ const QUESTIONS_B: Question[] = [
         trap: true,
         difficulty: 2,
         origin: "real"
+    },
+    {
+        id: "cena_rodovia_01",
+        category: "legislacao",
+        group: "cena-rodovia",
+        statement: "Observe a cena: rodovia de pista dupla com canteiro central, veículos A e B no mesmo sentido e C no sentido contrário, separado pelo canteiro. Sobre a circulação, é correto afirmar:",
+        options: [
+            "A pode usar o canteiro central para retornar quando o tráfego estiver livre.",
+            "B, mais lento, deve manter-se na faixa da direita, liberando a da esquerda.",
+            "C pode invadir a pista de A para ultrapassar, pois há canteiro no meio.",
+            "Todos devem circular pela faixa da esquerda, reservando a direita ao acostamento."
+        ],
+        correctIndex: 1,
+        explanation: "Em pista dupla, cada sentido tem sua pista separada pelo canteiro. Veículo mais lento fica à direita.",
+        legalBase: "CTB, arts. 29, IV, e 30",
+        commonMistake: "Usar canteiro ou contramão em pista dupla.",
+        tip: "Lento à direita, canteiro não é pista.",
+        image_url: "/cenas/rodovia-pista-dupla.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_rodovia_02",
+        category: "legislacao",
+        group: "cena-rodovia",
+        statement: "Ainda na rodovia de pista dupla da cena, sem sinalização de velocidade no trecho, qual é a velocidade máxima para automóvel?",
+        options: [
+            "90 km/h, porque rodovia sem placa sempre limita a noventa.",
+            "80 km/h, igual ao limite de via arterial dentro da cidade.",
+            "110 km/h, limite da rodovia de pista dupla sem sinalização.",
+            "60 km/h, por ser o limite geral de qualquer via sem placa."
+        ],
+        correctIndex: 2,
+        explanation: "Rodovia de pista dupla sem sinalização: 110 km/h para automóvel. Pista simples seria 100 km/h.",
+        legalBase: "CTB, art. 61, §1º, I",
+        commonMistake: "Confundir pista dupla com simples.",
+        tip: "Dupla 110, simples 100.",
+        image_url: "/cenas/rodovia-pista-dupla.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_faixa_mista_01",
+        category: "legislacao",
+        group: "cena-faixa-mista",
+        statement: "Observe a cena: faixa amarela mista, contínua do lado do veículo A e tracejada do lado do veículo C, que vem em sentido contrário. Quem pode ultrapassar?",
+        options: [
+            "Somente A, porque a linha contínua indica faixa preferencial dele.",
+            "Somente C, porque a tracejada está do lado dele e libera a manobra.",
+            "Ambos, desde que liguem a seta e acelerem para concluir rápido.",
+            "Nenhum dos dois, pois faixa amarela sempre proíbe ultrapassar."
+        ],
+        correctIndex: 1,
+        explanation: "Na faixa mista, vale a linha do seu lado: contínua proíbe, tracejada permite com segurança.",
+        legalBase: "CTB, art. 203, V",
+        commonMistake: "Olhar a linha do outro lado.",
+        tip: "Vale a linha do seu lado.",
+        image_url: "/cenas/faixa-mista-ultrapassagem.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_faixa_mista_02",
+        category: "legislacao",
+        group: "cena-faixa-mista",
+        statement: "Na mesma cena da faixa mista, o veículo A está atrás de B e quer ultrapassá-lo usando a contramão. Qual conduta está correta?",
+        options: [
+            "Ultrapassar, porque a tracejada do lado contrário também libera A.",
+            "Ultrapassar pelo acostamento, já que a faixa contínua bloqueia a pista.",
+            "Aguardar trecho em que a linha do lado de A seja tracejada e segura.",
+            "Buzinar para B encostar no bordo e abrir espaço na própria faixa."
+        ],
+        correctIndex: 2,
+        explanation: "A linha contínua está do lado de A, então A não ultrapassa ali. Espera trecho permitido.",
+        legalBase: "CTB, art. 203, V",
+        commonMistake: "Achar que a tracejada do outro lado libera.",
+        tip: "Contínua do seu lado, não passa.",
+        image_url: "/cenas/faixa-mista-ultrapassagem.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_linha_ferrea_01",
+        category: "prioridade",
+        group: "cena-linha-ferrea",
+        statement: "Observe a cena: passagem de nível com cruz de Santo André, trem se aproximando e veículo A prestes a cruzar a linha férrea. Quem tem preferência?",
+        options: [
+            "O veículo A, porque chegou primeiro ao cruzamento com os trilhos.",
+            "O trem, porque veículos sobre trilhos têm preferência de passagem.",
+            "Quem estiver mais rápido, para liberar logo a passagem de nível.",
+            "O veículo A, se acelerar e cruzar antes de o trem chegar perto."
+        ],
+        correctIndex: 1,
+        explanation: "Veículo sobre trilhos tem preferência. A para antes dos trilhos e aguarda o trem passar.",
+        legalBase: "CTB, art. 29, XII",
+        commonMistake: "Tentar cruzar antes do trem.",
+        tip: "Trilho manda, carro espera.",
+        image_url: "/cenas/linha-ferrea-passagem.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_linha_ferrea_02",
+        category: "prioridade",
+        group: "cena-linha-ferrea",
+        statement: "Ainda na passagem de nível da cena, sem trem visível, mas com sinalização da linha férrea, qual conduta está correta para o veículo A?",
+        options: [
+            "Parar sobre os trilhos para olhar dos dois lados com mais calma.",
+            "Reduzir, olhar dos dois lados e só cruzar com segurança total.",
+            "Cruzar sem reduzir, porque sem trem visível a preferência é do carro.",
+            "Parar somente se houver cancela baixada ou sinal luminoso aceso."
+        ],
+        correctIndex: 1,
+        explanation: "Em passagem de nível, reduza, observe os dois lados e cruze só com segurança, sem parar sobre os trilhos.",
+        legalBase: "CTB, arts. 29, XII, e 212",
+        commonMistake: "Parar sobre os trilhos ou cruzar sem olhar.",
+        tip: "Olha dos dois lados, nunca para no trilho.",
+        image_url: "/cenas/linha-ferrea-passagem.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
     }
 ];
 
@@ -30494,6 +30626,9 @@ export const REAL_EXAM_IDS = [
 // Pré-teste por link (91 questões fixas: 61 da lista da usuária + vias
 // terrestres + 28 extras no mesmo nível + 1 vaga de idoso sem credencial). Cada tentativa sorteia 30 delas.
 export const PRE_TESTE_IDS = [
+    "cena_faixa_mista_01",
+    "cena_linha_ferrea_01",
+    "cena_rodovia_01",
     "cena_cruzamento_prioridade_01",
     "cena_acostamento_01",
     "cena_rotatoria_01",
