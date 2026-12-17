@@ -30474,6 +30474,27 @@ const QUESTIONS_B: Question[] = [
         trap: true,
         difficulty: 2,
         origin: "real"
+    },
+    {
+        id: "infracoes_guia_rebaixada_01",
+        category: "infracoes",
+        group: "guia-rebaixada",
+        statement: "Um condutor estaciona o veículo em frente à guia de calçada rebaixada destinada à entrada e saída de veículos de uma garagem. Quais punições são aplicáveis nessa situação?",
+        options: [
+            "Multa e, em alguns casos, remoção do veículo estacionado.",
+            "Multa, sempre seguida da remoção do veículo.",
+            "Apenas remoção do veículo, sem aplicação de multa.",
+            "Multa, porém jamais a remoção do veículo estacionado."
+        ],
+        correctIndex: 1,
+        explanation: "Estacionar onde houver guia de calçada rebaixada para entrada ou saída de veículos é infração média: penalidade de multa e medida administrativa de remoção do veículo. A remoção continua prevista no CTB.",
+        legalBase: "CTB, art. 181, IX",
+        commonMistake: "Achar que hoje é só multa e que a remoção não existe mais nessa situação.",
+        tip: "Guia rebaixada: multa média e guincho, sempre.",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
     }
 ];
 
@@ -30626,6 +30647,7 @@ export const REAL_EXAM_IDS = [
 // Pré-teste por link (91 questões fixas: 61 da lista da usuária + vias
 // terrestres + 28 extras no mesmo nível + 1 vaga de idoso sem credencial). Cada tentativa sorteia 30 delas.
 export const PRE_TESTE_IDS = [
+    "infracoes_guia_rebaixada_01",
     "cena_faixa_mista_01",
     "cena_linha_ferrea_01",
     "cena_rodovia_01",
