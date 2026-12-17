@@ -748,7 +748,7 @@ function SimuladoPage() {
 
   return (
     <div
-      className={`mx-auto w-full max-w-[1440px] bg-[#0a1730] text-white px-3 md:px-4 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
+      className={`mx-auto w-full max-w-[1440px] bg-[#0a1730] text-[#ffffff] px-3 md:px-4 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
           : "min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)]"
@@ -759,7 +759,7 @@ function SimuladoPage() {
         <button
           onClick={() => navigate({ to: "/app" })}
           aria-label="Voltar"
-          className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-white/40 bg-[#0d1f42] text-white hover:text-pink-300 transition-colors shrink-0"
+          className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-[rgba(255,255,255,0.4)] bg-[#0d1f42] text-[#ffffff] hover:text-pink-300 transition-colors shrink-0"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -780,7 +780,7 @@ function SimuladoPage() {
             </span>
             <button
               onClick={() => setResumed(false)}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="text-xs text-[rgba(255,255,255,0.75)] hover:text-[#ffffff]"
             >
               ok
             </button>
@@ -798,10 +798,10 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className="rounded-2xl md:rounded-3xl border-2 border-white/20 bg-[#0d1f42] p-3 md:p-8 mt-2 flex flex-col shadow-none"
+                className="rounded-2xl md:rounded-3xl border-2 border-[rgba(255,255,255,0.2)] bg-[#0d1f42] p-3 md:p-8 mt-2 flex flex-col shadow-none"
               >
                 {/* Barra fina de progresso no topo do cartão */}
-                <div className="h-1.5 -mx-3 md:-mx-8 -mt-3 md:-mt-8 mb-3 md:mb-4 bg-white/20 shrink-0">
+                <div className="h-1.5 -mx-3 md:-mx-8 -mt-3 md:-mt-8 mb-3 md:mb-4 bg-[rgba(255,255,255,0.2)] shrink-0">
                   <motion.div
                     className="h-full gradient-primary"
                     animate={{ width: `${progress}%` }}
@@ -824,12 +824,12 @@ function SimuladoPage() {
                         </button>
                       )}
                     </span>
-                    <span className="text-sm font-bold text-white tabular-nums shrink-0">
+                    <span className="text-sm font-bold text-[#ffffff] tabular-nums shrink-0">
                       Questão {Math.min(index + 1, questions.length)} de {questions.length}
                     </span>
                   </div>
 
-                  <h2 className={`shrink-0 break-words font-extrabold leading-snug text-white ${stmtClass}`}>
+                  <h2 className={`shrink-0 break-words font-extrabold leading-snug text-[#ffffff] ${stmtClass}`}>
                     {q.statement}
                   </h2>
 
@@ -866,11 +866,11 @@ function SimuladoPage() {
                           aria-pressed={isSel}
                           className={`w-full text-left p-3 md:p-4 min-h-[52px] rounded-2xl border-2 transition-colors duration-150 flex items-start gap-2.5 md:gap-3 shadow-none ${
                             state === "correct"
-                              ? "border-green-400 bg-green-600 text-white"
+                              ? "border-green-400 bg-green-600 text-[#ffffff]"
                               : state === "wrong"
-                                ? "border-red-400 bg-red-700 text-white"
+                                ? "border-red-400 bg-red-700 text-[#ffffff]"
                                 : state === "muted"
-                                  ? "border-white/40 bg-white text-black"
+                                  ? "border-[rgba(255,255,255,0.4)] bg-white text-black"
                                   : "border-white bg-white text-black hover:border-pink-400 hover:bg-pink-50"
                           } ${selected === null ? "cursor-pointer" : "cursor-default"}`}
                         >
@@ -878,7 +878,7 @@ function SimuladoPage() {
                             className={`shrink-0 w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center font-bold text-base border ${
                               state === "correct" || state === "wrong"
                                 ? "bg-white text-black border-white"
-                                : "bg-pink-600 border-pink-600 text-white"
+                                : "bg-pink-600 border-pink-600 text-[#ffffff]"
                             }`}
                           >
                             {LETTERS[i]}
@@ -887,8 +887,8 @@ function SimuladoPage() {
                             {q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
                             {opt}
                           </span>
-                          {state === "correct" && <Check className="mt-1 h-5 w-5 shrink-0 text-white" aria-hidden="true" />}
-                          {state === "wrong" && <X className="mt-1 h-5 w-5 shrink-0 text-white" aria-hidden="true" />}
+                          {state === "correct" && <Check className="mt-1 h-5 w-5 shrink-0 text-[#ffffff]" aria-hidden="true" />}
+                          {state === "wrong" && <X className="mt-1 h-5 w-5 shrink-0 text-[#ffffff]" aria-hidden="true" />}
                         </button>
                       );
                     })}
@@ -905,7 +905,7 @@ function SimuladoPage() {
                 )}
 
                 {/* Ações da questão — logo abaixo da opção D */}
-                <div className="flex flex-col gap-2 mt-3 pt-2 border-t border-white/25 shrink-0">
+                <div className="flex flex-col gap-2 mt-3 pt-2 border-t border-[rgba(255,255,255,0.25)] shrink-0">
                   <button
                     type="button"
                     onClick={next}
@@ -919,14 +919,14 @@ function SimuladoPage() {
                       type="button"
                       onClick={goPrev}
                       disabled={index <= 0}
-                      className="text-sm font-semibold text-white underline underline-offset-2 hover:text-pink-300 disabled:opacity-40 transition"
+                      className="text-sm font-semibold text-[#ffffff] underline underline-offset-2 hover:text-pink-300 disabled:opacity-40 transition"
                     >
                       ⬅️ Questão Anterior
                     </button>
                     <button
                       type="button"
                       onClick={handleFinishEarly}
-                      className="text-sm font-semibold text-white underline underline-offset-2 hover:text-red-300 transition"
+                      className="text-sm font-semibold text-[#ffffff] underline underline-offset-2 hover:text-red-300 transition"
                     >
                       Finalizar
                     </button>
@@ -1135,8 +1135,8 @@ function BonequinhoComentario({ correct, onClick }: { correct: boolean; onClick:
         <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-warning text-[11px] font-black text-black">?</span>
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold text-foreground">{correct ? "Acertou! 🎉 Ver comentário" : "Você errou 😢 Ver por que você errou"}</span>
-        <span className="block text-xs text-muted-foreground">Toca aqui e eu explico bem simples, como um professor paciente.</span>
+        <span className="block text-sm font-bold text-[#ffffff]">{correct ? "Acertou! 🎉 Ver comentário" : "Você errou 😢 Ver por que você errou"}</span>
+        <span className="block text-xs text-[rgba(255,255,255,0.75)]">Toca aqui e eu explico bem simples, como um professor paciente.</span>
       </span>
       <ChevronDown className="h-5 w-5 shrink-0 -rotate-90 text-pink-accent transition group-hover:translate-x-0.5" />
     </button>
@@ -1164,11 +1164,11 @@ function ComentarioModal({ q, selected, onClose }: { q: Question; selected: numb
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label="Entenda essa questão" onClick={onClose}>
       <motion.div initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-pink-400/30 bg-[#0d1f42] p-4 text-white shadow-2xl sm:p-5"
+        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-pink-400/30 bg-[#0d1f42] p-4 text-[#ffffff] shadow-2xl sm:p-5"
         onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 flex items-center justify-between gap-3">
-          <p className="flex items-center gap-2 text-base font-black text-white"><Lightbulb className="h-5 w-5 text-pink-400" /> Entenda essa questão</p>
-          <button type="button" onClick={onClose} aria-label="Fechar comentário" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20"><X className="h-4 w-4" /></button>
+          <p className="flex items-center gap-2 text-base font-black text-[#ffffff]"><Lightbulb className="h-5 w-5 text-pink-400" /> Entenda essa questão</p>
+          <button type="button" onClick={onClose} aria-label="Fechar comentário" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[rgba(255,255,255,0.25)] bg-[rgba(255,255,255,0.1)] text-[#ffffff] hover:bg-[rgba(255,255,255,0.2)]"><X className="h-4 w-4" /></button>
         </div>
         <DetailedFeedback q={q} selected={selected} />
         <button type="button" onClick={onClose} className="mt-4 w-full rounded-xl gradient-primary py-2.5 text-sm font-bold text-primary-foreground shadow-glow">Entendi, voltar para a questão</button>
@@ -1202,10 +1202,10 @@ function DetailedFeedback({
 
       <p className="text-sm font-medium mb-2">
         ✅ A resposta certa é:{" "}
-        <span className="text-success">{q.options[q.correctIndex]}</span>
+        <span className="text-[#4ade80] font-bold">{q.options[q.correctIndex]}</span>
       </p>
 
-      <p className="text-[15px] text-white/95 leading-relaxed">
+      <p className="text-[15px] text-[rgba(255,255,255,0.95)] leading-relaxed">
         {q.detailedExplanation ?? q.explanation}
       </p>
       <div className="mt-3">
@@ -1213,17 +1213,17 @@ function DetailedFeedback({
       </div>
 
       {q.legalBase && (
-        <p className="text-xs mt-3 flex items-start gap-2 text-muted-foreground">
+        <p className="text-xs mt-3 flex items-start gap-2 text-[rgba(255,255,255,0.75)]">
           <Scale className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>
-            <span className="font-semibold text-foreground/80">Base legal: </span>
+            <span className="font-semibold text-[rgba(255,255,255,0.92)]">Base legal: </span>
             {q.legalBase}
           </span>
         </p>
       )}
 
       {q.commonMistake && (
-        <p className="text-xs mt-2 flex items-start gap-2 text-destructive/90">
+        <p className="text-xs mt-2 flex items-start gap-2 text-[#fca5a5]">
           <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>
             <span className="font-semibold">Cuidado com a pegadinha: </span>
@@ -1236,7 +1236,7 @@ function DetailedFeedback({
         <p className="text-[11px] uppercase tracking-widest text-pink-accent font-bold flex items-center gap-1.5 mb-1">
           <Brain className="h-3.5 w-3.5" /> Macete para memorizar
         </p>
-        <p className="text-[15px] text-white/95 leading-relaxed">
+        <p className="text-[15px] text-[rgba(255,255,255,0.95)] leading-relaxed">
           {getMemoryHook(q)}
         </p>
       </div>
@@ -1784,7 +1784,7 @@ function ReviewCard({
                 <p className="text-xs uppercase tracking-wide text-primary-glow font-semibold mb-1 flex items-center gap-1.5">
                   <BookOpen className="h-3.5 w-3.5" /> Explicação detalhada
                 </p>
-                <p className="text-[15px] text-white/95 leading-relaxed">
+                <p className="text-[15px] text-foreground leading-relaxed">
                   {q.detailedExplanation ?? q.explanation}
                 </p>
                 <div className="mt-3">
@@ -1803,7 +1803,7 @@ function ReviewCard({
               )}
 
               {q.commonMistake && (
-                <p className="text-xs flex items-start gap-2 text-destructive/90">
+                <p className="text-xs flex items-start gap-2 text-destructive">
                   <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                   <span>
                     <span className="font-semibold">Cuidado com a pegadinha: </span>
@@ -1816,7 +1816,7 @@ function ReviewCard({
                 <p className="text-[11px] uppercase tracking-widest text-pink-accent font-bold flex items-center gap-1.5 mb-1">
                   <Brain className="h-3.5 w-3.5" /> Macete para memorizar
                 </p>
-                <p className="text-[15px] text-white/95 leading-relaxed">
+                <p className="text-[15px] text-foreground leading-relaxed">
                   {getMemoryHook(q)}
                 </p>
               </div>
