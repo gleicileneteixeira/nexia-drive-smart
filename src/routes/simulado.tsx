@@ -292,7 +292,7 @@ function clearPersisted() {
   } catch {}
 }
 
-// ---------- Gancho de memória: fallback automático quando a questão não traz um pronto ----------
+// ---------- Guarde assim, para não esquecer: fallback automático quando a questão não traz um pronto ----------
 const CATEGORY_HOOKS: Record<Category, string> = {
   legislacao: "Pense na sigla CTB → Código de Trânsito Brasileiro: toda regra nasce de um artigo. Ligue a resposta a uma imagem de placa + número do artigo.",
   placas: "Formato + cor = função. Triângulo amarelo → advertência (avisa). Círculo vermelho → proibição (proíbe). Retângulo azul → indicação (informa).",
@@ -628,7 +628,7 @@ function SimuladoPage() {
           onPick={requestStart}
           onBack={hasInProgress() ? continueCurrent : undefined}
         />
-        <SwitchSimuladoDialog
+<SwitchSimuladoDialog
           open={switchOpen}
           pendingLabel={simModeLabel(pendingMode)}
           currentLabel={simModeLabel(mode)}
@@ -643,6 +643,7 @@ function SimuladoPage() {
 
   function pick(i: number) {
     if (selected !== null) return;
+    setShowExplanation(false);
     setSelected(i);
   }
 
@@ -747,7 +748,7 @@ function SimuladoPage() {
 
   return (
     <div
-      className={`mx-auto w-full max-w-[1440px] px-3 md:px-4 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
+      className={`mx-auto w-full max-w-[1440px] bg-black text-white px-3 md:px-4 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
           : "min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)]"
@@ -758,7 +759,7 @@ function SimuladoPage() {
         <button
           onClick={() => navigate({ to: "/app" })}
           aria-label="Voltar"
-          className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-border bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-white/40 bg-black text-white hover:text-pink-300 transition-colors shrink-0"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -797,10 +798,10 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className="glass rounded-2xl md:rounded-3xl p-3 md:p-8 mt-2 flex flex-col"
+                className="rounded-2xl md:rounded-3xl border-2 border-white/25 bg-black p-3 md:p-8 mt-2 flex flex-col shadow-none"
               >
                 {/* Barra fina de progresso no topo do cartão */}
-                <div className="h-1.5 -mx-3 md:-mx-8 -mt-3 md:-mt-8 mb-3 md:mb-4 bg-secondary/60 shrink-0">
+                <div className="h-1.5 -mx-3 md:-mx-8 -mt-3 md:-mt-8 mb-3 md:mb-4 bg-white/20 shrink-0">
                   <motion.div
                     className="h-full gradient-primary"
                     animate={{ width: `${progress}%` }}
@@ -815,12 +816,12 @@ function SimuladoPage() {
                     <span className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">
                       {CATEGORY_LABELS[q.category]}
                     </span>
-                    <span className="text-xs font-semibold text-muted-foreground tabular-nums shrink-0">
+                    <span className="text-sm font-bold text-white tabular-nums shrink-0">
                       Questão {Math.min(index + 1, questions.length)} de {questions.length}
                     </span>
                   </div>
 
-                  <h2 className={`shrink-0 break-words font-bold leading-snug text-foreground ${stmtClass}`}>
+                  <h2 className={`shrink-0 break-words font-extrabold leading-snug text-white ${stmtClass}`}>
                     {q.statement}
                   </h2>
 
@@ -855,33 +856,31 @@ function SimuladoPage() {
                           onClick={() => pick(i)}
                           disabled={selected !== null}
                           aria-pressed={isSel}
-                          className={`w-full text-left p-3 md:p-4 min-h-[48px] rounded-2xl border transition-all duration-200 flex items-start gap-2.5 md:gap-3 ${
+                          className={`w-full text-left p-3 md:p-4 min-h-[52px] rounded-2xl border-2 transition-colors duration-150 flex items-start gap-2.5 md:gap-3 shadow-none ${
                             state === "correct"
-                              ? "border-success/50 bg-success/10"
+                              ? "border-green-400 bg-green-600 text-white"
                               : state === "wrong"
-                                ? "border-destructive/50 bg-destructive/10"
+                                ? "border-red-400 bg-red-700 text-white"
                                 : state === "muted"
-                                  ? "border-border bg-muted/50"
-                                  : "border-white/12 bg-white/6 hover:border-primary/40 hover:bg-white/10 hover:shadow-[0_8px_30px_rgba(0,0,0,0.25)]"
+                                  ? "border-white/40 bg-white text-black"
+                                  : "border-white bg-white text-black hover:border-pink-400 hover:bg-pink-50"
                           } ${selected === null ? "cursor-pointer" : "cursor-default"}`}
                         >
                           <div
                             className={`shrink-0 w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center font-bold text-base border ${
-                              state === "correct"
-                                ? "bg-success/15 text-success border-success/50"
-                                : state === "wrong"
-                                  ? "bg-destructive/15 text-destructive border-destructive/50"
-                                  : "bg-white/8 border-white/15 text-foreground/90"
+                              state === "correct" || state === "wrong"
+                                ? "bg-white text-black border-white"
+                                : "bg-black border-black text-white"
                             }`}
                           >
                             {LETTERS[i]}
                           </div>
-                          <span className={`min-w-0 flex-1 break-words font-medium leading-snug ${optClass}`}>
+                          <span className={`min-w-0 flex-1 break-words font-semibold leading-snug ${optClass}`}>
                             {q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
                             {opt}
                           </span>
-                          {state === "correct" && <Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden="true" />}
-                          {state === "wrong" && <X className="mt-1 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />}
+                          {state === "correct" && <Check className="mt-1 h-5 w-5 shrink-0 text-white" aria-hidden="true" />}
+                          {state === "wrong" && <X className="mt-1 h-5 w-5 shrink-0 text-white" aria-hidden="true" />}
                         </button>
                       );
                     })}
@@ -891,39 +890,19 @@ function SimuladoPage() {
 
                 {/* DICA / FEEDBACK — só no mobile; no desktop o gabarito vive na lateral.
                     Recolhido por padrão para economizar espaço: um toque expande no lugar. */}
-                <AnimatePresence>
-                  {selected !== null && (
-                    <div className="mt-3 shrink-0 lg:hidden">
-                      <button
-                        type="button"
-                        onClick={() => setShowExplanation((v) => !v)}
-                        aria-expanded={showExplanation}
-                        className="w-full flex items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs font-semibold text-primary-glow hover:bg-primary/10 transition"
-                      >
-                        <Lightbulb className="h-4 w-4 shrink-0" />
-                        {showExplanation ? "Ocultar explicação" : "Ver explicação"}
-                        {showExplanation ? (
-                          <ChevronUp className="h-4 w-4 shrink-0" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4 shrink-0" />
-                        )}
-                      </button>
-                      {showExplanation && (
-                        <div className="mt-2 h-44 md:h-52 overflow-y-auto rounded-2xl">
-                          <DetailedFeedback q={q} selected={selected} />
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </AnimatePresence>
+                {selected !== null && (
+                  <div className="mt-3 shrink-0 lg:hidden">
+                    <BonequinhoComentario correct={selected === q.correctIndex} onClick={() => setShowExplanation(true)} />
+                  </div>
+                )}
 
                 {/* Ações da questão — logo abaixo da opção D */}
-                <div className="flex flex-col gap-2 mt-3 pt-2 border-t border-border shrink-0">
+                <div className="flex flex-col gap-2 mt-3 pt-2 border-t border-white/25 shrink-0">
                   <button
                     type="button"
                     onClick={next}
                     disabled={selected === null}
-                    className="w-full py-2.5 gradient-primary text-primary-foreground font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-glow transition disabled:opacity-40"
+                    className="w-full py-2.5 gradient-primary text-primary-foreground font-bold rounded-xl text-sm flex items-center justify-center gap-2 transition disabled:opacity-50"
                   >
                     {index + 1 >= questions.length ? "Ver resultado" : "Próxima ➔"}
                   </button>
@@ -932,14 +911,14 @@ function SimuladoPage() {
                       type="button"
                       onClick={goPrev}
                       disabled={index <= 0}
-                      className="text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:opacity-40 transition"
+                      className="text-sm font-semibold text-white underline underline-offset-2 hover:text-pink-300 disabled:opacity-40 transition"
                     >
                       ⬅️ Questão Anterior
                     </button>
                     <button
                       type="button"
                       onClick={handleFinishEarly}
-                      className="text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-destructive transition"
+                      className="text-sm font-semibold text-white underline underline-offset-2 hover:text-red-300 transition"
                     >
                       Finalizar
                     </button>
@@ -958,41 +937,11 @@ function SimuladoPage() {
               onNavigate={goToQuestion}
               showGabaritoHover={user?.email === SUPER_ADMIN_EMAIL}
             />
-            <AnimatePresence>
-              {selected !== null && (
-                <motion.div
-                  key="feedback-lateral"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className={
-                    showExplanation
-                      ? "min-h-0 flex-1 flex flex-col gap-2"
-                      : "shrink-0 flex flex-col gap-2"
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={() => setShowExplanation((v) => !v)}
-                    aria-expanded={showExplanation}
-                    className="w-full flex items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs font-semibold text-primary-glow hover:bg-primary/10 transition"
-                  >
-                    <Lightbulb className="h-4 w-4 shrink-0" />
-                    {showExplanation ? "Ocultar explicação" : "Ver explicação"}
-                    {showExplanation ? (
-                      <ChevronUp className="h-4 w-4 shrink-0" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 shrink-0" />
-                    )}
-                  </button>
-                  {showExplanation && (
-                    <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl">
-                      <DetailedFeedback q={q} selected={selected} />
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {selected !== null && (
+              <div className="shrink-0">
+                <BonequinhoComentario correct={selected === q.correctIndex} onClick={() => setShowExplanation(true)} />
+              </div>
+            )}
           </aside>
         </div>
       ) : (
@@ -1014,6 +963,10 @@ function SimuladoPage() {
         (!mode || mode === "completo" || mode === "prova-real") && (
           <PreTesteConvitePopup score={score} total={questions.length} />
         )}
+      {selected !== null && selected === q.correctIndex && !showResult && <Confetes key={`confetes-${index}`} />}
+      {showExplanation && selected !== null && !showResult && (
+        <ComentarioModal q={q} selected={selected} onClose={() => setShowExplanation(false)} />
+      )}
       <SwitchSimuladoDialog
         open={switchOpen}
         pendingLabel={simModeLabel(pendingMode)}
@@ -1164,6 +1117,58 @@ function QuestionNavigation({
   );
 }
 
+
+function BonequinhoComentario({ correct, onClick }: { correct: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label="Abrir questão comentada"
+      className="group flex w-full items-center gap-3 rounded-2xl border border-pink-accent/40 bg-pink-accent/10 px-3 py-2 text-left transition hover:bg-pink-accent/20">
+      <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-pink-400 to-fuchsia-600 text-2xl shadow-glow animate-bounce" aria-hidden="true">
+        {correct ? "🥳" : "😢"}
+        <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-warning text-[11px] font-black text-black">?</span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold text-foreground">{correct ? "Acertou! 🎉 Ver comentário" : "Você errou 😢 Ver por que você errou"}</span>
+        <span className="block text-xs text-muted-foreground">Toca aqui e eu explico bem simples, como um professor paciente.</span>
+      </span>
+      <ChevronDown className="h-5 w-5 shrink-0 -rotate-90 text-pink-accent transition group-hover:translate-x-0.5" />
+    </button>
+  );
+}
+
+function Confetes() {
+  const pecas = Array.from({ length: 42 }, (_, i) => i);
+  const cores = ["#ec4899", "#22c55e", "#eab308", "#38bdf8", "#a855f7", "#ffffff"];
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[70] overflow-hidden" aria-hidden="true">
+      {pecas.map((i) => (
+        <motion.span key={i}
+          initial={{ y: -30, x: `${(i * 37) % 100}vw`, opacity: 1, rotate: 0 }}
+          animate={{ y: "105dvh", opacity: [1, 1, 0], rotate: 540 + i * 20 }}
+          transition={{ duration: 1.8 + (i % 7) * 0.18, delay: (i % 10) * 0.05, ease: "easeIn" }}
+          className="absolute top-0 block h-2.5 w-1.5 rounded-sm"
+          style={{ backgroundColor: cores[i % cores.length] }} />
+      ))}
+    </div>
+  );
+}
+
+function ComentarioModal({ q, selected, onClose }: { q: Question; selected: number; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label="Questão comentada" onClick={onClose}>
+      <motion.div initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+        className="w-full max-w-lg rounded-3xl border border-pink-accent/30 bg-background p-4 shadow-2xl sm:p-5"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <p className="flex items-center gap-2 text-base font-black"><span className="text-2xl" aria-hidden="true">🧑‍🏫</span> Questão comentada</p>
+          <button type="button" onClick={onClose} aria-label="Fechar comentário" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-secondary/60 hover:bg-secondary"><X className="h-4 w-4" /></button>
+        </div>
+        <DetailedFeedback q={q} selected={selected} />
+        <button type="button" onClick={onClose} className="mt-4 w-full rounded-xl gradient-primary py-2.5 text-sm font-bold text-primary-foreground shadow-glow">Entendi, voltar para a questão</button>
+      </motion.div>
+    </div>
+  );
+}
+
 function DetailedFeedback({
   q,
   selected,
@@ -1176,7 +1181,7 @@ function DetailedFeedback({
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`mt-3 md:mt-5 p-3 md:p-5 rounded-2xl border ${
+      className={`p-3 md:p-4 rounded-2xl border ${
         correct
           ? "border-success/30 bg-success/5"
           : "border-destructive/30 bg-destructive/5"
@@ -1184,11 +1189,11 @@ function DetailedFeedback({
     >
       <p className="text-sm font-semibold mb-2 flex items-center gap-2">
         <Lightbulb className="h-4 w-4 text-warning" />
-        {correct ? "Mandou bem! Entenda o porquê:" : "Quase! Veja a explicação:"}
+        {correct ? "Você acertou. Vou te mostrar o porquê, bem devagar:" : "Você errou, sem problema. Vou te mostrar o porquê, bem devagar:"}
       </p>
 
       <p className="text-sm font-medium mb-2">
-        ✅ Resposta correta:{" "}
+        ✅ A resposta certa é:{" "}
         <span className="text-success">{q.options[q.correctIndex]}</span>
       </p>
 
@@ -1213,7 +1218,7 @@ function DetailedFeedback({
         <p className="text-xs mt-2 flex items-start gap-2 text-destructive/90">
           <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>
-            <span className="font-semibold">Pegadinha: </span>
+            <span className="font-semibold">Cuidado com a pegadinha: </span>
             {q.commonMistake}
           </span>
         </p>
@@ -1221,7 +1226,7 @@ function DetailedFeedback({
 
       <div className="mt-3 rounded-xl border border-pink-accent/30 bg-pink-accent/10 p-3">
         <p className="text-[11px] uppercase tracking-widest text-pink-accent font-bold flex items-center gap-1.5 mb-1">
-          <Brain className="h-3.5 w-3.5" /> Gancho de memória
+          <Brain className="h-3.5 w-3.5" /> Guarde assim, para não esquecer
         </p>
         <p className="text-sm text-foreground/90 leading-relaxed">
           {getMemoryHook(q)}
@@ -1793,7 +1798,7 @@ function ReviewCard({
                 <p className="text-xs flex items-start gap-2 text-destructive/90">
                   <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                   <span>
-                    <span className="font-semibold">Pegadinha: </span>
+                    <span className="font-semibold">Cuidado com a pegadinha: </span>
                     {q.commonMistake}
                   </span>
                 </p>
@@ -1801,7 +1806,7 @@ function ReviewCard({
 
               <div className="rounded-xl border border-pink-accent/30 bg-pink-accent/10 p-3">
                 <p className="text-[11px] uppercase tracking-widest text-pink-accent font-bold flex items-center gap-1.5 mb-1">
-                  <Brain className="h-3.5 w-3.5" /> Gancho de memória
+                  <Brain className="h-3.5 w-3.5" /> Guarde assim, para não esquecer
                 </p>
                 <p className="text-sm text-foreground/90 leading-relaxed">
                   {getMemoryHook(q)}
