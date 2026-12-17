@@ -30122,6 +30122,226 @@ const QUESTIONS_B: Question[] = [
         trap: true,
         difficulty: 3,
         origin: "real"
+    },
+    {
+        id: "cena_cruzamento_prioridade_01",
+        category: "prioridade",
+        group: "cena-cruzamento-prioridade",
+        statement: "Observe a cena: cruzamento sem sinalização, o veículo A segue em frente e o veículo B se aproxima pela via transversal, à direita de A. Quem tem preferência de passagem?",
+        options: [
+            "O veículo A, porque já está mais perto do centro do cruzamento.",
+            "O veículo B, porque se aproxima pela direita de A no cruzamento.",
+            "Quem buzinar primeiro, pois a buzina define a preferência no local.",
+            "O veículo mais rápido, porque reduz o tempo de ocupação da via."
+        ],
+        correctIndex: 1,
+        explanation: "Sem sinalização, a preferência é de quem se aproxima pela direita. Na cena, B está à direita de A, então A deve aguardar.",
+        legalBase: "CTB, art. 29, III, c",
+        commonMistake: "Achar que quem chegou perto do centro já ganhou a preferência.",
+        tip: "Sem placa, olhe para a sua direita.",
+        image_url: "/cenas/cruzamento-prioridade.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_cruzamento_prioridade_02",
+        category: "prioridade",
+        group: "cena-cruzamento-prioridade",
+        statement: "Na mesma cena do cruzamento sem sinalização, o condutor do veículo A percebe o veículo B vindo pela sua direita. Qual conduta está correta para A?",
+        options: [
+            "Acelerar para cruzar antes, evitando parar no meio da intersecção.",
+            "Reduzir e, se necessário, parar, cedendo a passagem ao veículo B.",
+            "Desviar para a esquerda, contornando B pela contramão da via.",
+            "Buzinar de forma contínua para que B pare e libere a passagem."
+        ],
+        correctIndex: 1,
+        explanation: "A preferência é de B, que vem pela direita. A reduz, para se precisar e só cruza depois.",
+        legalBase: "CTB, art. 29, III, c",
+        commonMistake: "Tentar ganhar a preferência acelerando.",
+        tip: "Direita livre, você espera.",
+        image_url: "/cenas/cruzamento-prioridade.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_cruzamento_pare_01",
+        category: "prioridade",
+        group: "cena-cruzamento-pare",
+        statement: "Observe a cena: o veículo A encontra a placa de parada obrigatória e o veículo B trafega pela via transversal. O que o condutor de A deve fazer?",
+        options: [
+            "Reduzir a velocidade e cruzar devagar, sem precisar parar o veículo.",
+            "Parar totalmente e só seguir quando a via transversal estiver livre.",
+            "Parar somente se B buzinar, pois a placa é apenas de advertência.",
+            "Acelerar para cruzar antes de B, já que A chegou primeiro ao local."
+        ],
+        correctIndex: 1,
+        explanation: "Parada obrigatória exige parar totalmente, mesmo sem veículo vindo. Só segue com a via livre.",
+        legalBase: "CTB, art. 208",
+        commonMistake: "Tratar PARE como se fosse apenas reduza.",
+        tip: "PARE é parar, não reduzir.",
+        image_url: "/cenas/cruzamento-pare.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_conversao_esquerda_01",
+        category: "prioridade",
+        group: "cena-conversao-esquerda",
+        statement: "Observe a cena: o veículo A sinaliza conversão à esquerda e o veículo B vem em sentido contrário, seguindo em frente. Quem deve aguardar?",
+        options: [
+            "O veículo B, porque quem vai virar tem preferência sobre quem segue.",
+            "O veículo A, porque a conversão à esquerda cede a quem vem de frente.",
+            "Os dois ao mesmo tempo, cada um ocupando metade da intersecção.",
+            "Quem estiver com o farol alto ligado, pois indica maior urgência."
+        ],
+        correctIndex: 1,
+        explanation: "Quem converte à esquerda aguarda os veículos em sentido contrário que seguem em frente.",
+        legalBase: "CTB, art. 38, parágrafo único",
+        commonMistake: "Achar que ligar a seta dá preferência.",
+        tip: "Seta avisa, não dá preferência.",
+        image_url: "/cenas/conversao-esquerda.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_rotatoria_01",
+        category: "prioridade",
+        group: "cena-rotatoria",
+        statement: "Observe a cena: o veículo A pretende entrar na rotatória e o veículo B já está circulando por ela. Quem tem preferência?",
+        options: [
+            "O veículo A, porque está entrando e precisa ganhar velocidade.",
+            "O veículo B, porque já circula pela rotatória e A deve aguardar.",
+            "Quem vier pela direita de fora, mesmo sem ter entrado na rotatória.",
+            "O veículo maior, porque ocupa mais espaço dentro da rotatória."
+        ],
+        correctIndex: 1,
+        explanation: "Na rotatória, a preferência é de quem já está circulando. Quem vai entrar aguarda uma brecha segura.",
+        legalBase: "CTB, art. 29, III, b",
+        commonMistake: "Entrar cortando quem já circula.",
+        tip: "Dentro da rotatória, preferência total.",
+        image_url: "/cenas/rotatoria-preferencia.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_acostamento_01",
+        category: "legislacao",
+        group: "cena-acostamento",
+        statement: "Na cena, o veículo A parou no acostamento por emergência, com o triângulo posicionado atrás e o tráfego seguindo pelas faixas. Qual conduta está correta?",
+        options: [
+            "Parar sobre a faixa de rolamento e ligar apenas o pisca-alerta.",
+            "Parar no acostamento, ligar o pisca-alerta e sinalizar com o triângulo.",
+            "Parar no acostamento sem sinalizar, por ser área fora da pista.",
+            "Seguir devagar pelo acostamento até encontrar um posto de combustível."
+        ],
+        correctIndex: 1,
+        explanation: "Emergência: acostamento, pisca-alerta ligado e triângulo sinalizando. Acostamento não é faixa de circulação.",
+        legalBase: "CTB, arts. 181, V, e 225",
+        commonMistake: "Usar acostamento para circular ou parar sem sinalizar.",
+        tip: "Acostamento é refúgio, não pista.",
+        image_url: "/cenas/acostamento-emergencia.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_acostamento_02",
+        category: "legislacao",
+        group: "cena-acostamento",
+        statement: "Ainda na cena do acostamento, um condutor sem emergência quer usar o acostamento para ultrapassar o trânsito lento das faixas. Essa conduta é:",
+        options: [
+            "Permitida, desde que ligue o pisca-alerta durante toda a ultrapassagem.",
+            "Permitida em congestionamento, porque o acostamento fica livre nesses casos.",
+            "Proibida, porque o acostamento não serve para circulação nem ultrapassagem.",
+            "Permitida somente para motocicletas, que ocupam pouco espaço na via."
+        ],
+        correctIndex: 2,
+        explanation: "Transitar pelo acostamento é infração. Ele serve para emergência e parada regulamentada, não para furar o trânsito.",
+        legalBase: "CTB, art. 193",
+        commonMistake: "Achar que pisca-alerta libera o acostamento.",
+        tip: "Pisca-alerta não libera nada.",
+        image_url: "/cenas/acostamento-emergencia.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_faixa_pedestres_01",
+        category: "prioridade",
+        group: "cena-faixa-pedestres",
+        statement: "Observe a cena: o pedestre já iniciou a travessia na faixa e o veículo A se aproxima. Qual deve ser a conduta do condutor de A?",
+        options: [
+            "Buzinar para o pedestre apressar o passo e liberar a faixa de rolamento.",
+            "Desviar pela contramão, contornando o pedestre sem precisar parar.",
+            "Parar antes da faixa e aguardar o pedestre concluir a travessia.",
+            "Acelerar para passar antes, pois o pedestre ainda está longe da faixa."
+        ],
+        correctIndex: 2,
+        explanation: "Pedestre na faixa tem preferência. O condutor para antes da faixa e espera a travessia terminar.",
+        legalBase: "CTB, art. 70",
+        commonMistake: "Tentar passar antes do pedestre.",
+        tip: "Faixa é do pedestre.",
+        image_url: "/cenas/faixa-pedestres.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_ultrapassagem_01",
+        category: "legislacao",
+        group: "cena-ultrapassagem",
+        statement: "Observe a cena: pista de mão dupla com faixa amarela contínua, o veículo A atrás do veículo B e o veículo C vindo em sentido contrário. A pode ultrapassar B?",
+        options: [
+            "Pode, desde que acelere forte e conclua antes de C se aproximar.",
+            "Pode, porque a faixa contínua só proíbe parar sobre a sinalização.",
+            "Não pode, porque a faixa amarela contínua proíbe a ultrapassagem.",
+            "Pode somente à noite, quando o farol de C estiver visível de longe."
+        ],
+        correctIndex: 2,
+        explanation: "Faixa amarela contínua significa proibido ultrapassar. A aguarda um trecho com faixa seccionada e visibilidade.",
+        legalBase: "CTB, art. 203, V",
+        commonMistake: "Confundir faixa contínua com permissão com cuidado.",
+        tip: "Contínua é muro pintado.",
+        image_url: "/cenas/ultrapassagem-continua.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "cena_conversao_direita_01",
+        category: "prioridade",
+        group: "cena-conversao-direita",
+        statement: "Observe a cena: o veículo A vai converter à direita e um ciclista segue pelo bordo da via, no mesmo sentido. Qual conduta está correta para A?",
+        options: [
+            "Converter de imediato, porque o ciclista deve frear para o veículo maior.",
+            "Aguardar o ciclista passar ou ceder-lhe a passagem antes de converter.",
+            "Buzinar e fechar o ciclista contra o meio-fio para concluir a conversão.",
+            "Converter pela esquerda, contornando o ciclista pelo lado da contramão."
+        ],
+        correctIndex: 1,
+        explanation: "Na conversão, o condutor cede passagem a pedestres e ciclistas que seguem pela via.",
+        legalBase: "CTB, art. 38, parágrafo único",
+        commonMistake: "Achar que veículo maior tem preferência sobre a bicicleta.",
+        tip: "Virou, cedeu para quem segue.",
+        image_url: "/cenas/conversao-direita-ciclista.svg",
+        incidence: "alta",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
     }
 ];
 
@@ -30274,6 +30494,10 @@ export const REAL_EXAM_IDS = [
 // Pré-teste por link (91 questões fixas: 61 da lista da usuária + vias
 // terrestres + 28 extras no mesmo nível + 1 vaga de idoso sem credencial). Cada tentativa sorteia 30 delas.
 export const PRE_TESTE_IDS = [
+    "cena_cruzamento_prioridade_01",
+    "cena_acostamento_01",
+    "cena_rotatoria_01",
+    "cena_conversao_esquerda_01",
     "legislacao_especie_motocicleta_01",
     "mecanica_travamento_traseiras_01",
     "mecanica_travamento_dianteiras_01",
