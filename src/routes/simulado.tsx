@@ -748,7 +748,7 @@ function SimuladoPage() {
 
   return (
     <div
-      className={`mx-auto w-full max-w-[1440px] bg-black text-white px-3 md:px-4 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
+      className={`mx-auto w-full max-w-[1440px] bg-[#0a1730] text-white px-3 md:px-4 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
           : "min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)]"
@@ -759,7 +759,7 @@ function SimuladoPage() {
         <button
           onClick={() => navigate({ to: "/app" })}
           aria-label="Voltar"
-          className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-white/40 bg-black text-white hover:text-pink-300 transition-colors shrink-0"
+          className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-white/40 bg-[#0d1f42] text-white hover:text-pink-300 transition-colors shrink-0"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -798,7 +798,7 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className="rounded-2xl md:rounded-3xl border-2 border-white/25 bg-black p-3 md:p-8 mt-2 flex flex-col shadow-none"
+                className="rounded-2xl md:rounded-3xl border-2 border-white/20 bg-[#0d1f42] p-3 md:p-8 mt-2 flex flex-col shadow-none"
               >
                 {/* Barra fina de progresso no topo do cartão */}
                 <div className="h-1.5 -mx-3 md:-mx-8 -mt-3 md:-mt-8 mb-3 md:mb-4 bg-white/20 shrink-0">
@@ -813,8 +813,16 @@ function SimuladoPage() {
                 <div className="flex-1 pr-0.5 pb-3 md:pb-4">
                   {/* Topo do cartão: selo da categoria à esquerda, contador à direita */}
                   <div className="mb-3 flex shrink-0 items-center justify-between gap-2 md:mb-4">
-                    <span className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">
-                      {CATEGORY_LABELS[q.category]}
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">
+                        {CATEGORY_LABELS[q.category]}
+                      </span>
+                      {selected !== null && (
+                        <button type="button" onClick={() => setShowExplanation(true)} aria-label="Entenda essa questão" title="Entenda essa questão"
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-pink-400/60 bg-pink-500/15 text-pink-300 transition hover:bg-pink-500/30">
+                          <Lightbulb className="h-5 w-5" />
+                        </button>
+                      )}
                     </span>
                     <span className="text-sm font-bold text-white tabular-nums shrink-0">
                       Questão {Math.min(index + 1, questions.length)} de {questions.length}
@@ -828,7 +836,7 @@ function SimuladoPage() {
                   {/* Placa visual oficial */}
                   {q.image_url ? (
                     <div className="mt-3 md:mt-5 flex justify-center shrink-0">
-                      <img src={q.image_url} alt="placa de advertência" className="max-w-[96px] md:max-w-[130px]" />
+                      <img src={q.image_url} alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa de advertência"} className={q.image_url.includes("/cenas/") ? "w-full max-w-[420px] rounded-xl" : "max-w-[96px] md:max-w-[130px]"} />
                     </div>
                   ) : q.placa ? (
                     <div className="mt-3 md:mt-5 flex justify-center shrink-0">
@@ -870,7 +878,7 @@ function SimuladoPage() {
                             className={`shrink-0 w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center font-bold text-base border ${
                               state === "correct" || state === "wrong"
                                 ? "bg-white text-black border-white"
-                                : "bg-black border-black text-white"
+                                : "bg-pink-600 border-pink-600 text-white"
                             }`}
                           >
                             {LETTERS[i]}
@@ -1154,13 +1162,13 @@ function Confetes() {
 
 function ComentarioModal({ q, selected, onClose }: { q: Question; selected: number; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label="Questão comentada" onClick={onClose}>
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label="Entenda essa questão" onClick={onClose}>
       <motion.div initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-lg rounded-3xl border border-pink-accent/30 bg-background p-4 shadow-2xl sm:p-5"
+        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-pink-400/30 bg-[#0d1f42] p-4 text-white shadow-2xl sm:p-5"
         onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 flex items-center justify-between gap-3">
-          <p className="flex items-center gap-2 text-base font-black"><span className="text-2xl" aria-hidden="true">🧑‍🏫</span> Questão comentada</p>
-          <button type="button" onClick={onClose} aria-label="Fechar comentário" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-secondary/60 hover:bg-secondary"><X className="h-4 w-4" /></button>
+          <p className="flex items-center gap-2 text-base font-black text-white"><Lightbulb className="h-5 w-5 text-pink-400" /> Entenda essa questão</p>
+          <button type="button" onClick={onClose} aria-label="Fechar comentário" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20"><X className="h-4 w-4" /></button>
         </div>
         <DetailedFeedback q={q} selected={selected} />
         <button type="button" onClick={onClose} className="mt-4 w-full rounded-xl gradient-primary py-2.5 text-sm font-bold text-primary-foreground shadow-glow">Entendi, voltar para a questão</button>
@@ -1189,7 +1197,7 @@ function DetailedFeedback({
     >
       <p className="text-sm font-semibold mb-2 flex items-center gap-2">
         <Lightbulb className="h-4 w-4 text-warning" />
-        {correct ? "Você acertou. Vou te mostrar o porquê, bem devagar:" : "Você errou, sem problema. Vou te mostrar o porquê, bem devagar:"}
+        {correct ? "Vamos simplificar? Você acertou — vou te mostrar o porquê, bem devagar:" : "Vamos simplificar? Você errou, sem problema — vou te mostrar o porquê, bem devagar:"}
       </p>
 
       <p className="text-sm font-medium mb-2">
@@ -1197,7 +1205,7 @@ function DetailedFeedback({
         <span className="text-success">{q.options[q.correctIndex]}</span>
       </p>
 
-      <p className="text-sm text-foreground/90 leading-relaxed">
+      <p className="text-[15px] text-white/95 leading-relaxed">
         {q.detailedExplanation ?? q.explanation}
       </p>
       <div className="mt-3">
@@ -1226,9 +1234,9 @@ function DetailedFeedback({
 
       <div className="mt-3 rounded-xl border border-pink-accent/30 bg-pink-accent/10 p-3">
         <p className="text-[11px] uppercase tracking-widest text-pink-accent font-bold flex items-center gap-1.5 mb-1">
-          <Brain className="h-3.5 w-3.5" /> Guarde assim, para não esquecer
+          <Brain className="h-3.5 w-3.5" /> Macete para memorizar
         </p>
-        <p className="text-sm text-foreground/90 leading-relaxed">
+        <p className="text-[15px] text-white/95 leading-relaxed">
           {getMemoryHook(q)}
         </p>
       </div>
@@ -1749,7 +1757,7 @@ function ReviewCard({
             <div className="px-4 pb-4 space-y-3 border-t border-border/50 pt-3">
               {q.image_url ? (
               <div className="flex justify-center pt-2">
-                <img src={q.image_url} alt="placa de advertência" className="max-w-[120px]" />
+                <img src={q.image_url} alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa de advertência"} className={q.image_url.includes("/cenas/") ? "w-full max-w-[420px] rounded-xl" : "max-w-[120px]"} />
               </div>
             ) : q.placa ? (
               <div className="flex justify-center pt-2">
@@ -1776,7 +1784,7 @@ function ReviewCard({
                 <p className="text-xs uppercase tracking-wide text-primary-glow font-semibold mb-1 flex items-center gap-1.5">
                   <BookOpen className="h-3.5 w-3.5" /> Explicação detalhada
                 </p>
-                <p className="text-sm text-foreground/90 leading-relaxed">
+                <p className="text-[15px] text-white/95 leading-relaxed">
                   {q.detailedExplanation ?? q.explanation}
                 </p>
                 <div className="mt-3">
@@ -1806,9 +1814,9 @@ function ReviewCard({
 
               <div className="rounded-xl border border-pink-accent/30 bg-pink-accent/10 p-3">
                 <p className="text-[11px] uppercase tracking-widest text-pink-accent font-bold flex items-center gap-1.5 mb-1">
-                  <Brain className="h-3.5 w-3.5" /> Guarde assim, para não esquecer
+                  <Brain className="h-3.5 w-3.5" /> Macete para memorizar
                 </p>
-                <p className="text-sm text-foreground/90 leading-relaxed">
+                <p className="text-[15px] text-white/95 leading-relaxed">
                   {getMemoryHook(q)}
                 </p>
               </div>
