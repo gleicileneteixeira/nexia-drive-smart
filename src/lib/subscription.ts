@@ -34,8 +34,11 @@ export function getTrialExpiryDate(): Date {
   return expires;
 }
 
-export function isProfileExpired(profile: { status: string; expires_at: string | null; is_migrated?: boolean | null } | null): boolean {
+export function isProfileExpired(profile: { status: string; expires_at: string | null; is_migrated?: boolean | null; access_reason?: string | null } | null): boolean {
   if (!profile) return true;
+  // Quem já pagou tem acesso vitalício: nunca cai no painel da oferta,
+  // mesmo se o status ficou pendente ou a validade antiga venceu no banco.
+  if (profile.access_reason === "pago") return false;
   if (profile.status !== "ativo") return true;
   if (!profile.expires_at) return false;
   return new Date(profile.expires_at) < new Date();
