@@ -45,6 +45,7 @@ import { triggerRatingPrompt } from "@/components/RatingPrompt";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { registrarSimuladoConcluido, registrarSimuladoIniciado } from "@/lib/simulados-concluidos";
+import { analogiaDoDiaADia, explicacaoPopular, paragrafosPopulares } from "@/lib/explicacao-popular";
 import { registrarNotaSimulado, prontidaoDoAluno } from "@/lib/prontidao";
 import { ScoreProntidaoCard } from "@/components/ScoreProntidao";
 import { PreTesteConvitePopup } from "@/components/PreTesteConvitePopup";
@@ -294,15 +295,15 @@ function clearPersisted() {
 
 // ---------- Guarde assim, para não esquecer: fallback automático quando a questão não traz um pronto ----------
 const CATEGORY_HOOKS: Record<Category, string> = {
-  legislacao: "Pense na sigla CTB → Código de Trânsito Brasileiro: toda regra nasce de um artigo. Ligue a resposta a uma imagem de placa + número do artigo.",
-  placas: "Formato + cor = função. Triângulo amarelo → advertência (avisa). Círculo vermelho → proibição (proíbe). Retângulo azul → indicação (informa).",
-  "direcao-defensiva": "Regra do 3S: Ver, Prever, Rever. Antes de agir, olhe, imagine o pior cenário e confira de novo. A resposta certa quase sempre é a mais cautelosa.",
-  "primeiros-socorros": "Prioridade PAS: Proteger, Avisar, Socorrer — nessa ordem. Nunca movimente vítima com suspeita de fratura na coluna.",
-  infracoes: "Ligue à mão: 3 pontos (leve), 4 (média), 5 (grave), 7 (gravíssima). Multiplicador só aparece em gravíssimas 'especiais' (álcool, racha, celular).",
-  "meio-ambiente": "Poluir = punir. Fumaça preta, buzina desnecessária e descarte irregular caem como infração ambiental. Associe à imagem de um cano soltando fumaça.",
-  mecanica: "Antes de girar a chave, faça o 'ABC': Água (radiador), Bateria e Combustível. Pneu e óleo entram no check semanal.",
-  prioridade: "Ordem de prioridade em cruzamento sem sinalização: 1) veículo na rotatória; 2) trilhos (trem/VLT); 3) quem vem pela direita.",
-  cidadania: "Cidadania no trânsito: respeite vagas reservadas, pedestres e o direito de todos — quem autoriza é a credencial, não a pressa nem a vaga livre.",
+  legislacao: "Pensa no CTB como o livro de regras do jogo: toda regra nasce de um artigo. Guarda assim: regra do jogo não se discute, se cumpre.",
+  placas: "Formato e cor já contam metade do recado, igual a placa na porta de uma loja: triângulo amarelo avisa, círculo vermelho proíbe, retângulo azul informa.",
+  "direcao-defensiva": "É igual a atravessar a rua segurando a mão de uma criança: olha, imagina o que pode dar errado e confere de novo. A resposta certa quase sempre é a mais cuidadosa.",
+  "primeiros-socorros": "Guarda a palavrinha PAS: Proteger, Avisar, Socorrer, nessa ordem, igual a panela pegando fogo: primeiro se protege e chama ajuda, só depois mexe.",
+  infracoes: "Conta nos dedos: 3 pontos a leve, 4 a média, 5 a grave e 7 a gravíssima. O multiplicador, que multiplica o valor da multa, só aparece nas gravíssimas especiais, como álcool, racha e celular.",
+  "meio-ambiente": "Poluir é igual a jogar lixo no quintal do vizinho: fumaça preta, buzina sem necessidade e lixo na via voltam para você em forma de multa.",
+  mecanica: "Antes de girar a chave, lembra do ABC: Água do radiador, Bateria e Combustível. Pneu e óleo você confere uma vez por semana, igual a conferir a geladeira antes da feira.",
+  prioridade: "Cruzamento sem sinal é igual a porta estreita: primeiro quem já está na rotatória, depois o trem no trilho, e depois quem vem pela sua direita.",
+  cidadania: "Boa vizinhança no trânsito: vaga reservada é igual a cadeira guardada para quem precisa. Quem autoriza é a credencial, o cartãozinho no painel, não a pressa.",
 };
 
 function getMemoryHook(q: Question): string {
@@ -325,7 +326,7 @@ function SimuladoPage() {
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   // Explicação recolhida por padrão (um toque expande) — economiza espaço na tela
-  const [showExplanation, setShowExplanation] = useState(false);
+  const [explanationStage, setExplanationStage] = useState<"hidden" | "prompt" | "open">("hidden");
   const [answers, setAnswers] = useState<(number | null)[]>([]);
   const [showResult, setShowResult] = useState(false);
   const [resumed, setResumed] = useState(false);
@@ -455,7 +456,7 @@ function SimuladoPage() {
 
   // Explicação recolhida por padrão: ao trocar de questão, começa fechada
   useEffect(() => {
-    setShowExplanation(false);
+    setExplanationStage("hidden");
   }, [index]);
 
   // Auto-início via query param (usado pelo banner "Ir p/ Simulado"):
@@ -643,8 +644,8 @@ function SimuladoPage() {
 
   function pick(i: number) {
     if (selected !== null) return;
-    setShowExplanation(false);
     setSelected(i);
+    setExplanationStage("prompt");
   }
 
   function next() {
@@ -798,7 +799,7 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className="rounded-2xl md:rounded-3xl border-2 border-[rgba(255,255,255,0.2)] bg-[#0d1f42] p-3 md:p-8 mt-2 flex flex-col shadow-none"
+                className="relative rounded-2xl md:rounded-3xl border-2 border-[rgba(255,255,255,0.2)] bg-[#0d1f42] p-3 md:p-8 mt-2 flex flex-col shadow-none"
               >
                 {/* Barra fina de progresso no topo do cartão */}
                 <div className="h-1.5 -mx-3 md:-mx-8 -mt-3 md:-mt-8 mb-3 md:mb-4 bg-[rgba(255,255,255,0.2)] shrink-0">
@@ -818,7 +819,7 @@ function SimuladoPage() {
                         {CATEGORY_LABELS[q.category]}
                       </span>
                       {selected !== null && (
-                        <button type="button" onClick={() => setShowExplanation(true)} aria-label="Entenda essa questão" title="Entenda essa questão"
+                        <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
                           className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-pink-400/60 bg-pink-500/15 text-pink-300 transition hover:bg-pink-500/30">
                           <Lightbulb className="h-5 w-5" />
                         </button>
@@ -896,12 +897,18 @@ function SimuladoPage() {
 
                 </div>
 
-                {/* DICA / FEEDBACK — só no mobile; no desktop o gabarito vive na lateral.
-                    Recolhido por padrão para economizar espaço: um toque expande no lugar. */}
-                {selected !== null && (
-                  <div className="mt-3 shrink-0 lg:hidden">
-                    <BonequinhoComentario correct={selected === q.correctIndex} onClick={() => setShowExplanation(true)} />
-                  </div>
+
+                {/* Explicação flutuante NO MEIO do cartão, sobre as alternativas
+                    A-D, sem ultrapassar as bordas (recorte da live). X fecha e
+                    revela o verde/vermelho; o botão abre o porquê ali mesmo. */}
+                {selected !== null && explanationStage !== "hidden" && (
+                  <ExplicacaoFlutuante
+                    q={q}
+                    selected={selected}
+                    stage={explanationStage}
+                    onOpen={() => setExplanationStage("open")}
+                    onClose={() => setExplanationStage("hidden")}
+                  />
                 )}
 
                 {/* Ações da questão — logo abaixo da opção D */}
@@ -945,11 +952,6 @@ function SimuladoPage() {
               onNavigate={goToQuestion}
               showGabaritoHover={user?.email === SUPER_ADMIN_EMAIL}
             />
-            {selected !== null && (
-              <div className="shrink-0">
-                <BonequinhoComentario correct={selected === q.correctIndex} onClick={() => setShowExplanation(true)} />
-              </div>
-            )}
           </aside>
         </div>
       ) : (
@@ -972,9 +974,6 @@ function SimuladoPage() {
           <PreTesteConvitePopup score={score} total={questions.length} />
         )}
       {selected !== null && selected === q.correctIndex && !showResult && <Confetes key={`confetes-${index}`} />}
-      {showExplanation && selected !== null && !showResult && (
-        <ComentarioModal q={q} selected={selected} onClose={() => setShowExplanation(false)} />
-      )}
       <SwitchSimuladoDialog
         open={switchOpen}
         pendingLabel={simModeLabel(pendingMode)}
@@ -1093,11 +1092,11 @@ function QuestionNavigation({
                     {question.options[question.correctIndex]}
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-foreground/90">
-                    {question.tip ?? question.explanation}
+                    {explicacaoPopular(question.tip ?? question.explanation)}
                   </p>
                   {question.memoryHook && (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      🧠 {question.memoryHook}
+                      🧠 {explicacaoPopular(question.memoryHook)}
                     </p>
                   )}
                 </div>
@@ -1126,20 +1125,64 @@ function QuestionNavigation({
 }
 
 
-function BonequinhoComentario({ correct, onClick }: { correct: boolean; onClick: () => void }) {
+function ExplicacaoFlutuante({ q, selected, stage, onOpen, onClose }: {
+  q: Question;
+  selected: number;
+  stage: "prompt" | "open";
+  onOpen: () => void;
+  onClose: () => void;
+}) {
+  const correct = selected === q.correctIndex;
   return (
-    <button type="button" onClick={onClick} aria-label="Abrir questão comentada"
-      className="group flex w-full items-center gap-3 rounded-2xl border border-pink-accent/40 bg-pink-accent/10 px-3 py-2 text-left transition hover:bg-pink-accent/20">
-      <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-pink-400 to-fuchsia-600 text-2xl shadow-glow animate-bounce" aria-hidden="true">
-        {correct ? "🥳" : "😢"}
-        <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-warning text-[11px] font-black text-black">?</span>
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold text-[#ffffff]">{correct ? "Acertou! 🎉 Ver comentário" : "Você errou 😢 Ver por que você errou"}</span>
-        <span className="block text-xs text-[rgba(255,255,255,0.75)]">Toca aqui e eu explico bem simples, como um professor paciente.</span>
-      </span>
-      <ChevronDown className="h-5 w-5 shrink-0 -rotate-90 text-pink-accent transition group-hover:translate-x-0.5" />
-    </button>
+    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-3 md:p-6">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        role="dialog"
+        aria-label={correct ? "Parabéns, você acertou" : "Você errou"}
+        className="pointer-events-auto max-h-full w-full max-w-md overflow-y-auto rounded-3xl border-2 border-pink-400/50 bg-[#0a1730] p-4 text-center text-[#ffffff] shadow-2xl md:p-5"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-pink-400 to-fuchsia-600 text-2xl shadow-glow" aria-hidden="true">
+            {correct ? "🥳" : "😢"}
+            <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-warning text-[11px] font-black text-black">?</span>
+          </span>
+          <p className="min-w-0 flex-1 pt-2 text-base font-black leading-snug text-[#ffffff] md:text-lg">
+            {correct ? "Parabéns, você acertou! 🎉" : "Você errou 😢"}
+          </p>
+          <button type="button" onClick={onClose} aria-label="Fechar explicação"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[rgba(255,255,255,0.25)] bg-[rgba(255,255,255,0.1)] text-[#ffffff] transition hover:bg-[rgba(255,255,255,0.2)]">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {stage === "prompt" ? (
+          <>
+            <p className="mt-2 text-sm text-[rgba(255,255,255,0.8)]">
+              {correct
+                ? "Quer ver por que você acertou, bem simples?"
+                : "Quer ver por que você errou, bem simples?"}
+            </p>
+            <button type="button" onClick={onOpen}
+              className="mt-3 w-full rounded-xl gradient-primary py-2.5 text-sm font-bold text-primary-foreground shadow-glow">
+              {correct ? "Veja por que você acertou" : "Veja por que você errou"}
+            </button>
+          </>
+        ) : (
+          <div className="mt-3 text-left">
+            <p className="mb-2 flex items-center gap-2 text-base font-black text-[#ffffff]">
+              <Lightbulb className="h-5 w-5 shrink-0 text-pink-400" /> Entenda essa questão
+            </p>
+            <DetailedFeedback q={q} selected={selected} />
+            <button type="button" onClick={onClose}
+              className="mt-4 w-full rounded-xl gradient-primary py-2.5 text-sm font-bold text-primary-foreground shadow-glow">
+              Entendi, voltar para a questão
+            </button>
+          </div>
+        )}
+      </motion.div>
+    </div>
   );
 }
 
@@ -1160,19 +1203,28 @@ function Confetes() {
   );
 }
 
-function ComentarioModal({ q, selected, onClose }: { q: Question; selected: number; onClose: () => void }) {
+// Explicação em linguagem popular: termo difícil do CTB com o significado
+// entre parênteses e parágrafos curtos, para a leitura fluir.
+function TextoPopular({ texto, className }: { texto: string | null | undefined; className?: string }) {
+  const paragrafos = paragrafosPopulares(texto);
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label="Entenda essa questão" onClick={onClose}>
-      <motion.div initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-pink-400/30 bg-[#0d1f42] p-4 text-[#ffffff] shadow-2xl sm:p-5"
-        onClick={(e) => e.stopPropagation()}>
-        <div className="mb-1 flex items-center justify-between gap-3">
-          <p className="flex items-center gap-2 text-base font-black text-[#ffffff]"><Lightbulb className="h-5 w-5 text-pink-400" /> Entenda essa questão</p>
-          <button type="button" onClick={onClose} aria-label="Fechar comentário" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[rgba(255,255,255,0.25)] bg-[rgba(255,255,255,0.1)] text-[#ffffff] hover:bg-[rgba(255,255,255,0.2)]"><X className="h-4 w-4" /></button>
-        </div>
-        <DetailedFeedback q={q} selected={selected} />
-        <button type="button" onClick={onClose} className="mt-4 w-full rounded-xl gradient-primary py-2.5 text-sm font-bold text-primary-foreground shadow-glow">Entendi, voltar para a questão</button>
-      </motion.div>
+    <div className={className}>
+      {paragrafos.map((paragrafo, i) => (
+        <p key={i} className={i > 0 ? "mt-2" : undefined}>{paragrafo}</p>
+      ))}
+    </div>
+  );
+}
+
+function PensaAssim({ q, escuro = false }: { q: Question; escuro?: boolean }) {
+  return (
+    <div className={`mt-3 rounded-xl border p-3 ${escuro ? "border-[rgba(255,255,255,0.2)] bg-[rgba(255,255,255,0.06)]" : "border-border/60 bg-background/40"}`}>
+      <p className={`text-[11px] uppercase tracking-widest font-bold mb-1 ${escuro ? "text-pink-300" : "text-primary-glow"}`}>
+        🏠 Pensa assim, no dia a dia
+      </p>
+      <p className={`text-[15px] leading-relaxed ${escuro ? "text-[rgba(255,255,255,0.95)]" : "text-foreground"}`}>
+        {analogiaDoDiaADia(q)}
+      </p>
     </div>
   );
 }
@@ -1205,9 +1257,11 @@ function DetailedFeedback({
         <span className="text-[#4ade80] font-bold">{q.options[q.correctIndex]}</span>
       </p>
 
-      <p className="text-[15px] text-[rgba(255,255,255,0.95)] leading-relaxed">
-        {q.detailedExplanation ?? q.explanation}
-      </p>
+      <TextoPopular
+        texto={q.detailedExplanation ?? q.explanation}
+        className="text-[15px] text-[rgba(255,255,255,0.95)] leading-relaxed"
+      />
+      <PensaAssim q={q} escuro />
       <div className="mt-3">
         <VideoExplainerButton url={q.video_url} />
       </div>
@@ -1216,8 +1270,8 @@ function DetailedFeedback({
         <p className="text-xs mt-3 flex items-start gap-2 text-[rgba(255,255,255,0.75)]">
           <Scale className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>
-            <span className="font-semibold text-[rgba(255,255,255,0.92)]">Base legal: </span>
-            {q.legalBase}
+            <span className="font-semibold text-[rgba(255,255,255,0.92)]">Onde está na lei: </span>
+            {explicacaoPopular(q.legalBase)}
           </span>
         </p>
       )}
@@ -1227,7 +1281,7 @@ function DetailedFeedback({
           <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>
             <span className="font-semibold">Cuidado com a pegadinha: </span>
-            {q.commonMistake}
+            {explicacaoPopular(q.commonMistake)}
           </span>
         </p>
       )}
@@ -1237,7 +1291,7 @@ function DetailedFeedback({
           <Brain className="h-3.5 w-3.5" /> Macete para memorizar
         </p>
         <p className="text-[15px] text-[rgba(255,255,255,0.95)] leading-relaxed">
-          {getMemoryHook(q)}
+          {explicacaoPopular(getMemoryHook(q))}
         </p>
       </div>
     </motion.div>
@@ -1784,9 +1838,11 @@ function ReviewCard({
                 <p className="text-xs uppercase tracking-wide text-primary-glow font-semibold mb-1 flex items-center gap-1.5">
                   <BookOpen className="h-3.5 w-3.5" /> Explicação detalhada
                 </p>
-                <p className="text-[15px] text-foreground leading-relaxed">
-                  {q.detailedExplanation ?? q.explanation}
-                </p>
+                <TextoPopular
+                  texto={q.detailedExplanation ?? q.explanation}
+                  className="text-[15px] text-foreground leading-relaxed"
+                />
+                <PensaAssim q={q} />
                 <div className="mt-3">
                   <VideoExplainerButton url={q.video_url} />
                 </div>
@@ -1796,8 +1852,8 @@ function ReviewCard({
                 <p className="text-xs flex items-start gap-2 text-muted-foreground">
                   <Scale className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                   <span>
-                    <span className="font-semibold text-foreground/80">Base legal: </span>
-                    {q.legalBase}
+                    <span className="font-semibold text-foreground/80">Onde está na lei: </span>
+                    {explicacaoPopular(q.legalBase)}
                   </span>
                 </p>
               )}
@@ -1807,7 +1863,7 @@ function ReviewCard({
                   <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                   <span>
                     <span className="font-semibold">Cuidado com a pegadinha: </span>
-                    {q.commonMistake}
+                    {explicacaoPopular(q.commonMistake)}
                   </span>
                 </p>
               )}
@@ -1817,7 +1873,7 @@ function ReviewCard({
                   <Brain className="h-3.5 w-3.5" /> Macete para memorizar
                 </p>
                 <p className="text-[15px] text-foreground leading-relaxed">
-                  {getMemoryHook(q)}
+                  {explicacaoPopular(getMemoryHook(q))}
                 </p>
               </div>
             </div>

@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 
 import { AppShell } from "@/components/AppShell";
+import { InstalarAppPopup } from "@/components/InstalarAppPopup";
 import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
@@ -75,7 +76,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" },
-      { name: "theme-color", content: "#1a2540" },
+      { name: "theme-color", content: "#0d1f42" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "apple-mobile-web-app-title", content: "CNH Fora da Caixinha" },
       { title: "CNH Fora da Caixinha — As questões que realmente caem" },
       {
         name: "description",
@@ -100,7 +105,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:image", content: "https://nexia-drive-simulado.vercel.app/api/og-image" },
     ],
     links: [
-      { rel: "icon", type: "image/png", href: "/mascote-carrinho.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", type: "image/svg+xml", href: "/icons/icon.svg" },
+      { rel: "apple-touch-icon", href: "/icons/icon.svg" },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       {
@@ -141,6 +148,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <AppShell />
+        <InstalarAppPopup />
         {/* Sem este componente nenhum toast.success/toast.error aparecia na tela:
             o app inteiro ficava "mudo" quando algo dava certo ou errado. */}
         <Toaster position="top-center" richColors closeButton duration={6000} />

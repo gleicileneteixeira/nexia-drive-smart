@@ -197,13 +197,17 @@ function CheckoutPage() {
     }, 600);
   };
 
+  // Quem já pagou nunca vê o painel da oferta: entra direto na plataforma,
+  // mesmo se o status ficou pendente ou a validade venceu no banco.
+  const jaPagou = Boolean(profile && (
+    profile.access_reason === "pago" ||
+    (profile.status === "ativo" && !isProfileExpired(profile))));
+
   useEffect(() => {
-    if (!authLoading && user && profile && !paymentConfirmed) {
-      if (profile.status === "ativo" && !isProfileExpired(profile)) {
-        navigate({ to: "/app", replace: true });
-      }
+    if (!authLoading && user && profile && !paymentConfirmed && jaPagou) {
+      navigate({ to: "/app", replace: true });
     }
-  }, [user, profile, authLoading, navigate, paymentConfirmed]);
+  }, [user, profile, authLoading, navigate, paymentConfirmed, jaPagou]);
 
   // Reconciliação automática: se o perfil ainda está pendente/expirado mas a
   // pessoa já pagou (webhook pode não ter chegado), confirmamos de novo e
@@ -527,7 +531,7 @@ function CheckoutPage() {
       <div className="max-w-4xl mx-auto">
 
       {/* GIFT BOX DIALOG — centered modal with glassmorphism */}
-      <Dialog open={showGiftDialog && !isGiftOpened && !ofertaAtiva} onOpenChange={(open) => {
+      <Dialog open={showGiftDialog && !isGiftOpened && !ofertaAtiva && !jaPagou} onOpenChange={(open) => {
         if (!open && !isGiftOpened) {
           return;
         }
@@ -599,7 +603,7 @@ function CheckoutPage() {
 
  
       {/* TRIAL ONBOARDING DIALOG */}
-      <Dialog open={showTrialDialog && !ofertaAtiva} onOpenChange={(open) => {
+      <Dialog open={showTrialDialog && !ofertaAtiva && !jaPagou} onOpenChange={(open) => {
         setShowTrialDialog(open);
       }}>
         <DialogContent className="sm:max-w-md glass border-border/40">
@@ -645,12 +649,17 @@ function CheckoutPage() {
         </DialogContent>
       </Dialog>
  
-        {ofertaAtiva && profile && !paymentConfirmed && (
+        {jaPagou && !paymentConfirmed && (
+          <div className="max-w-md mx-auto rounded-xl border border-success/40 bg-success/10 px-4 py-6 text-center font-bold">
+            ✅ Pagamento confirmado! Entrando na plataforma…
+          </div>
+        )}
+        {ofertaAtiva && profile && !paymentConfirmed && !jaPagou && (
           <OfertaCheckout cfg={ofertaCfg} cadastroEm={profile.created_at}
             loading={pixLoading} onPagar={handlePagarOferta} />
         )}
         {/* Plans grid (venda simples, oferta desligada) */}
-        {!ofertaAtiva && (
+        {!ofertaAtiva && !jaPagou && (
         <div className="grid grid-cols-1 gap-6 max-w-md mx-auto">
           {plans.map((plan) => (
             <Card

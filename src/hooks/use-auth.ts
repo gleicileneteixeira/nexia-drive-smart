@@ -52,6 +52,23 @@ export function useAuth() {
   return context;
 }
 
+// Quem já pagou (access_reason = 'pago') tem acesso vitalício e entra
+// direto na plataforma: mesmo se o banco ficou com status pendente ou
+// validade vencida (ativação parcial), a tela nunca mostra o painel da
+// oferta nem trava o acesso de quem pagou.
+function normalizarPago(p: Profile | null): Profile | null {
+  if (!p || p.access_reason !== "pago") return p;
+  const vencido = !p.expires_at || new Date(p.expires_at).getTime() <= Date.now();
+  if (p.status === "ativo" && !vencido) return p;
+  return {
+    ...p,
+    status: "ativo",
+    expires_at: vencido
+      ? new Date(Date.now() + 36500 * 24 * 60 * 60 * 1000).toISOString()
+      : p.expires_at,
+  };
+}
+
 function useAuthInternal() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -94,10 +111,10 @@ function useAuthInternal() {
           .eq("id", userId)
           .single();
         if (!retryError) {
-          setProfile(retryData as Profile);
+          setProfile(normalizarPago(retryData as Profile));
         }
       } else {
-        setProfile(profileData as Profile);
+        setProfile(normalizarPago(profileData as Profile));
       }
 
       // Fetch admin role
