@@ -1,8 +1,8 @@
-// Follow-up da oferta 24h — servidor (painel + execução automática).
+// Follow-up da oferta 3h — servidor (painel + execução automática).
 // DESLIGADO por padrão (config.followupAtivo). Agendador externo chama
 // runFollowupOferta a cada 10–15min (mesmo do follow-up Pix).
-// Retroativo: cadastrados nos últimos cfg.followup.retroativoDias (2)
-// sem comprar entram no fluxo; unique user+marco = nunca duplicar;
+// Duas chamadas: 15min após o cadastro e faltando 1h15 para acabar.
+// Unique user+marco = nunca duplicar;
 // janela de envio 08h–20h Brasília; para ao comprar.
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -53,7 +53,7 @@ export async function runFollowupOferta(agora = new Date()) {
   if (!cfg.followupAtivo) return { enviados: 0, motivo: "desligado" };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { sendWhatsAppSequence } = await import("@/lib/viperconnect");
-  const desde = new Date(agora.getTime() - Math.max(cfg.janelaHoras, cfg.followup.retroativoDias * 24) * 3600_000).toISOString();
+  const desde = new Date(agora.getTime() - cfg.janelaHoras * 3600_000).toISOString();
   const { data: profiles, error } = await supabaseAdmin
     .from("profiles")
     .select("id, display_name, phone, access_reason, status, created_at")

@@ -334,6 +334,7 @@ type CreateUserInput = {
   employment_other: string | null;
   uf?: string | null;
   etapa_atual?: string | null;
+  como_conheceu?: string | null;
 };
 
 export const createUserWithoutConfirmation = createServerFn({ method: "POST" })
@@ -366,6 +367,7 @@ export const createUserWithoutConfirmation = createServerFn({ method: "POST" })
         employment_other: data.employment_other,
         uf: data.uf ?? null,
         etapa_atual: data.etapa_atual ?? null,
+        como_conheceu: data.como_conheceu ?? null,
         status: "pendente_pagamento",
       },
     });
@@ -405,6 +407,13 @@ export const createUserWithoutConfirmation = createServerFn({ method: "POST" })
         const { error: etapaErr } = await supabaseAdmin
           .from("profiles").update({ etapa_atual: data.etapa_atual }).eq("id", userId);
         if (etapaErr) console.warn("etapa_atual não salva (migration?):", etapaErr.message);
+      }
+      // Como conheceu: update separado, coluna ausente não quebra cadastro.
+      const comoOk = ["indicacao","live","tiktok","instagram","google","outro"].includes(data.como_conheceu ?? "");
+      if (comoOk) {
+        const { error: comoErr } = await supabaseAdmin
+          .from("profiles").update({ como_conheceu: data.como_conheceu }).eq("id", userId);
+        if (comoErr) console.warn("como_conheceu não salvo (migration?):", comoErr.message);
       }
     }
 

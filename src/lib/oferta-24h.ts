@@ -1,5 +1,5 @@
-// Oferta 24h (pedido dela 2026-12-16) — DESLIGADA por padrão.
-// Cadastro novo: 24h para Kit completo R$29,90 vitalício (tudo).
+// Oferta 3h (pedido dela 2026-12-16: janela menor p/ urgência).
+// Cadastro novo: 3 horas para Kit completo R$29,90 vitalício (tudo).
 // Depois: simulado R$29,90 + order bump um por vez:
 // material de apoio+pré-teste R$14,90 no carrinho;
 // grupo R$9,90 dentro do pedido (sem oferta de grupo sozinho). Total R$54,70.
@@ -8,8 +8,8 @@ export type ItemOferta = "kit" | "simulado" | "material" | "grupo";
 export interface ConfigOferta {
   ativa: boolean; // chave geral; desligada = venda simples atual
   // Liga/desliga cada oferta separadamente (admin super):
-  // oferta1 = cadastro aprovado, oferta2 = Kit 24h,
-  // oferta3 = pedido depois das 24h (grupo DENTRO do pedido,
+  // oferta1 = cadastro aprovado, oferta2 = Kit 3h,
+  // oferta3 = pedido depois das 3h (grupo DENTRO do pedido,
   // sem oferta 4 de grupo sozinho).
   ofertas: { oferta1: boolean; oferta2: boolean; oferta3: boolean };
   janelaHoras: number;
@@ -22,28 +22,27 @@ export interface ConfigOferta {
 }
 export interface MarcoFollowup {
   marco: string; label: string; ativo: boolean;
-  aposMin?: number; faltamHoras?: number; texto: string;
+  aposMin?: number; faltamHoras?: number; faltamMin?: number; texto: string;
 }
 export interface ConfigFollowup {
   retroativoDias: number; // cadastrados nos últimos N dias entram (padrão 2)
   horaInicio: number; horaFim: number; // janela de envio Brasília (8–20)
   marcos: MarcoFollowup[];
 }
-const TXT = "Oi {nome}! Sua oferta do Kit CNH Fora da Caixinha por R$ 29,90 (tudo vitalício) acaba em {horas}h. Depois disso o simulado continua R$ 29,90, mas material, pré-teste e grupo são vendidos separados. Garante o seu: {link}";
+const TXT = "Oi {nome}! Sua oferta do Kit CNH Fora da Caixinha por R$ 29,90 (tudo vitalício) acaba em {tempo}. Depois disso o simulado continua R$ 29,90, mas material, pré-teste e grupo são vendidos separados. Garante o seu: {link}";
 export const FOLLOWUP_PADRAO: ConfigFollowup = {
   retroativoDias: 2, horaInicio: 8, horaFim: 20,
   marcos: [
+    // Duas chamadas, fechado por ela em 2026-12-16: 15 minutos depois
+    // do cadastro e faltando 1h15 para a oferta de 3h acabar. Sem
+    // terceira chamada (sem retroativo).
     { marco: "15min", label: "15 min após cadastro", ativo: true, aposMin: 15, texto: TXT },
-    { marco: "faltam-12h", label: "Faltam 12h", ativo: true, faltamHoras: 12, texto: TXT },
-    { marco: "faltam-3h", label: "Faltam 3h", ativo: true, faltamHoras: 3, texto: TXT },
-    { marco: "faltam-1h", label: "Falta 1h", ativo: true, faltamHoras: 1, texto: TXT },
-    { marco: "retroativo", label: "Retroativo (cadastro últimos 2 dias, oferta já venceu)", ativo: true,
-      texto: "Oi {nome}! Vi que você se cadastrou e ainda não garantiu seu acesso. O Kit CNH Fora da Caixinha com simulado, material, pré-teste e grupo está R$ 29,90 vitalício. Garante o seu: {link}" },
+    { marco: "faltam-1h15", label: "Faltando 1h15 para acabar", ativo: true, faltamMin: 75, texto: TXT },
   ],
 };
 export const CONFIG_PADRAO: ConfigOferta = {
   ativa: true, ofertas: { oferta1: true, oferta2: true, oferta3: true },
-  followupAtivo: false, followup: FOLLOWUP_PADRAO, janelaHoras: 24, precoKit: 29.9, precoSimulado: 29.9, precoAncora: 89.9,
+  followupAtivo: false, followup: FOLLOWUP_PADRAO, janelaHoras: 3, precoKit: 29.9, precoSimulado: 29.9, precoAncora: 89.9,
   adicionais: {
     material: { ativo: true, preco: 14.9 },
     grupo: { ativo: true, preco: 9.9 },
@@ -73,20 +72,52 @@ export function proximoBump(decididos: ItemOferta[], cfg: ConfigOferta): "materi
   return ORDEM_BUMPS.find((b) => !decididos.includes(b) && precoServidor(b, cfg) !== null) ?? null;
 }
 export function parseConfig(raw: unknown): ConfigOferta {
-  const c = { ...CONFIG_PADRAO, ...(raw as object ?? {}) } as ConfigOferta;
-  c.ofertas = { ...CONFIG_PADRAO.ofertas, ...((raw as any)?.ofertas ?? {}) };
-  c.adicionais = {
-    material: { ...CONFIG_PADRAO.adicionais.material, ...((raw as any)?.adicionais?.material ?? {}) },
-    grupo: { ...CONFIG_PADRAO.adicionais.grupo, ...((raw as any)?.adicionais?.grupo ?? {}) },
+  const bruto = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as any;
+  const c = { ...CONFIG_PADRAO, ...bruto } as ConfigOferta;
+  // Config salva antiga/corrompida nunca vira preço zero, negativo ou
+  // NaN no servidor: valor inválido volta ao preço fechado por ela.
+  const precoOk = (v: unknown, padrao: number) =>
+    typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : padrao;
+  c.ativa = typeof bruto.ativa === "boolean" ? bruto.ativa : CONFIG_PADRAO.ativa;
+  c.followupAtivo = bruto.followupAtivo === true;
+  c.precoKit = precoOk(bruto.precoKit, CONFIG_PADRAO.precoKit);
+  c.precoSimulado = precoOk(bruto.precoSimulado, CONFIG_PADRAO.precoSimulado);
+  c.precoAncora = Math.max(c.precoKit, precoOk(bruto.precoAncora, CONFIG_PADRAO.precoAncora));
+  const ofertasBrutas = bruto.ofertas ?? {};
+  c.ofertas = {
+    oferta1: typeof ofertasBrutas.oferta1 === "boolean" ? ofertasBrutas.oferta1 : true,
+    oferta2: typeof ofertasBrutas.oferta2 === "boolean" ? ofertasBrutas.oferta2 : true,
+    oferta3: typeof ofertasBrutas.oferta3 === "boolean" ? ofertasBrutas.oferta3 : true,
   };
-  const f = (raw as any)?.followup ?? {};
+  const adicional = (v: any, padrao: { ativo: boolean; preco: number | null }) => ({
+    ativo: typeof v?.ativo === "boolean" ? v.ativo : padrao.ativo,
+    // preco null = sem preço, não vende; inválido também não vende.
+    preco: v && "preco" in v
+      ? (typeof v.preco === "number" && Number.isFinite(v.preco) && v.preco > 0
+          ? Math.round(v.preco * 100) / 100 : null)
+      : padrao.preco,
+  });
+  c.adicionais = {
+    material: adicional(bruto.adicionais?.material, CONFIG_PADRAO.adicionais.material),
+    grupo: adicional(bruto.adicionais?.grupo, CONFIG_PADRAO.adicionais.grupo),
+  };
+  const f = bruto.followup ?? {};
   c.followup = { ...FOLLOWUP_PADRAO, ...f,
-    marcos: FOLLOWUP_PADRAO.marcos.map((m) => ({ ...m, ...((f.marcos ?? []).find((x: any) => x.marco === m.marco) ?? {}) })) };
+    // Tempos são os fechados por ela (15min / faltando 1h15): config
+    // salva antiga só reaproveita liga/desliga e texto de cada marco.
+    marcos: FOLLOWUP_PADRAO.marcos.map((m) => {
+      const salvo = (f.marcos ?? []).find((x: any) => x.marco === m.marco) ?? {};
+      const texto = String(salvo.texto ?? m.texto).replaceAll("{horas}h", "{tempo}").replaceAll("{horas}", "{tempo}");
+      return { ...m, ativo: salvo.ativo ?? m.ativo, texto };
+    }) };
+  c.janelaHoras = 3; // janela fechada por ela em 2026-12-16 (era 24h)
   return c;
 }
 export function dentroDaJanela(cadastroEm: string | Date, cfg: ConfigOferta, agora = new Date()): boolean {
   const inicio = new Date(cadastroEm).getTime();
-  return Number.isFinite(inicio) && agora.getTime() - inicio <= cfg.janelaHoras * 3600_000;
+  const diff = agora.getTime() - inicio;
+  // Tolerância de 5 min p/ relógio; cadastro no futuro não estica a janela.
+  return Number.isFinite(inicio) && diff >= -5 * 60_000 && diff <= cfg.janelaHoras * 3600_000;
 }
 export function itensPermitidos(dentro: boolean, cfg: ConfigOferta): ItemOferta[] {
   if (!cfg.ativa) return ["kit"]; // venda simples atual
@@ -109,8 +140,8 @@ export const LISTA_KIT = [
 ];
 // Preço SEMPRE no servidor; valor do navegador é ignorado.
 export function precoServidor(item: ItemOferta, cfg: ConfigOferta): number | null {
-  if (item === "kit") return cfg.precoKit;
-  if (item === "simulado") return cfg.precoSimulado;
+  if (item === "kit") return cfg.precoKit > 0 ? cfg.precoKit : null;
+  if (item === "simulado") return cfg.precoSimulado > 0 ? cfg.precoSimulado : null;
   const a = cfg.adicionais[item];
   return a.ativo && a.preco && a.preco > 0 ? a.preco : null; // sem preço = não vende
 }
@@ -134,9 +165,10 @@ export function temAcesso(entitlements: string[], recurso: string, legadoPago: b
   return entitlements.includes(recurso);
 }
 
-// ── Cupom da live ──────────────────────────────────────────────────
-// Ela abre o cupom ao entrar na live e fecha ao sair: só vale com
-// ativo=true (validação SEMPRE no servidor; uso registrado por txid).
+// ── Código da live ─────────────────────────────────────────────────
+// Ligar gera código NOVO aleatório (letras+números); desligar apaga
+// e invalida na hora, sem guardar histórico. Com código válido o
+// Kit volta a R$29,90 mesmo depois da janela de 3h.
 export interface Cupom {
   codigo: string; tipo: "percentual" | "fixo"; valor: number;
   ativo: boolean; maxUsos: number | null; usos: number;
@@ -144,20 +176,29 @@ export interface Cupom {
 export function normalizarCodigo(c: string): string {
   return c.trim().toUpperCase().replace(/\s+/g, "");
 }
+export function gerarCodigoLive(): string {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sem 0/O/1/I/L p/ ditar na live
+  const buf = new Uint32Array(6);
+  (globalThis.crypto ?? { getRandomValues: (a: Uint32Array) => a.map(() => Math.floor(Math.random() * 2 ** 32)) }).getRandomValues(buf);
+  return [...buf].map((n) => chars[n % chars.length]).join("");
+}
 export function cupomValido(cupom: Cupom | null, codigoDigitado: string): boolean {
-  if (!cupom || !cupom.ativo || cupom.valor <= 0) return false;
+  if (!cupom || cupom.ativo !== true || typeof cupom.codigo !== "string" || !cupom.codigo) return false;
+  if (typeof codigoDigitado !== "string" || !codigoDigitado.trim()) return false;
   if (normalizarCodigo(codigoDigitado) !== normalizarCodigo(cupom.codigo)) return false;
-  if (cupom.maxUsos !== null && cupom.usos >= cupom.maxUsos) return false;
+  if (typeof cupom.maxUsos === "number" && Number.isFinite(cupom.maxUsos)
+      && typeof cupom.usos === "number" && cupom.usos >= cupom.maxUsos) return false;
   return true;
 }
 // Desconto sobre o total do servidor; nunca abaixo de R$0,01.
 export function totalComCupom(total: number, cupom: Cupom | null, codigo: string): number {
-  if (!cupomValido(cupom, codigo)) return total;
+  if (!cupomValido(cupom, codigo) || cupom!.valor <= 0) return total;
   const desc = cupom!.tipo === "percentual" ? total * (cupom!.valor / 100) : cupom!.valor;
   return Math.max(0.01, Math.round((total - desc) * 100) / 100);
 }
-// ── Follow-up de vendas da oferta 24h ─────────────────────────────
-// Cadastro sem comprar: 15min, depois lembretes com tempo restante.
+// ── Follow-up de vendas da oferta 3h ──────────────────────────────
+// Cadastro sem comprar: duas chamadas — 15min após o cadastro e
+// faltando 1h15 para acabar (fechado por ela em 2026-12-16).
 // Para ao comprar ou expirar a janela. Desligado por padrão
 // (config.followupAtivo); envio reaproveita WhatsApp/follow-up Pix
 // existente (08h–20h Brasília), com log por marco (unique user+marco).
@@ -177,22 +218,21 @@ export function marcoDevido(cadastroEm: string | Date, cfg: ConfigOferta, jaEnvi
   const idadeH = (agora.getTime() - new Date(cadastroEm).getTime()) / 3600_000;
   if (!Number.isFinite(idadeH) || idadeH < 0) return null;
   const restam = horasRestantes(cadastroEm, cfg, agora);
-  // Retroativo: cadastrou nos últimos N dias e não comprou — entra no
-  // fluxo mesmo se a janela de 24h já venceu (marco único, sem duplicar).
-  if (restam <= 0) {
-    const r = cfg.followup.marcos.find((m) => m.marco === "retroativo");
-    return r?.ativo && idadeH <= cfg.followup.retroativoDias * 24 && !jaEnviados.includes("retroativo") ? "retroativo" : null;
-  }
+  if (restam <= 0) return null; // janela acabou: sem chamada extra
   for (const m of cfg.followup.marcos) {
-    if (!m.ativo || m.marco === "retroativo" || jaEnviados.includes(m.marco)) continue;
+    if (!m.ativo || jaEnviados.includes(m.marco)) continue;
     if (m.aposMin !== undefined && idadeH * 60 >= m.aposMin) return m.marco;
     if (m.faltamHoras !== undefined && restam <= m.faltamHoras) return m.marco;
+    if (m.faltamMin !== undefined && restam * 60 <= m.faltamMin) return m.marco;
   }
   return null;
 }
 export function textoFollowup(nome: string, restamHoras: number, cfg: ConfigOferta = CONFIG_PADRAO, marco?: string): string {
   const tpl = cfg.followup.marcos.find((m) => m.marco === marco)?.texto ?? FOLLOWUP_PADRAO.marcos[0].texto;
+  const mins = Math.max(1, Math.round(restamHoras * 60));
+  const tempo = mins >= 60 ? `${Math.floor(mins / 60)}h${mins % 60 ? String(mins % 60).padStart(2, "0") : ""}` : `${mins} minutos`;
   return tpl.replaceAll("{nome}", nome || "")
+    .replaceAll("{tempo}", tempo)
     .replaceAll("{horas}", String(Math.max(1, Math.round(restamHoras))))
     .replaceAll("{link}", "https://nexia-drive-simulado.vercel.app");
 }

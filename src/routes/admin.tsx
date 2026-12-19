@@ -37,6 +37,7 @@ import { AdminMigPreview } from "@/components/AdminMigPreview";
 import { AdminMaisErradas } from "@/components/AdminMaisErradas";
 import { AdminCopiarR2 } from "@/components/AdminCopiarR2";
 import { AdminOferta24h } from "@/components/AdminOferta24h";
+import { comoConheceuLabel } from "@/lib/perfil";
 import { AdminWhatsAppFila } from "@/components/AdminWhatsAppFila";
 import { AdminPreTesteConvites } from "@/components/AdminPreTesteConvites";
 import { Button } from "@/components/ui/button";
@@ -260,7 +261,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "mig", label: "Teste MIG (Preview Admin)", icon: Brain },
     { id: "maiserradas", label: "Mais erradas", icon: TrendingDown },
     { id: "copiarr2", label: "Copiar para o R2", icon: Copy },
-    { id: "oferta", label: "Oferta 24h", icon: Sparkles },
+    { id: "oferta", label: "Oferta 3h", icon: Sparkles },
     { id: "whatsappfila", label: "Fila WhatsApp", icon: Sparkles },
     { id: "espelho", label: "Simulado p/ divulgação", icon: Video },
   ];
@@ -982,6 +983,7 @@ type ProfileRow = {
   access_status: string | null;
   access_reason: string | null;
   free_trial_enabled: boolean | null;
+  como_conheceu?: string | null;
 };
 
 function StatusSelect({ user, isPaid, onRefresh }: { user: ProfileRow; isPaid: boolean; onRefresh: () => void }) {
@@ -1067,6 +1069,86 @@ function StatusSelect({ user, isPaid, onRefresh }: { user: ProfileRow; isPaid: b
         <option value="pendente_pagamento">Pendente</option>
       </select>
     </div>
+  );
+}
+
+// Caixa suspensa do pacote comprado (super admin): Kit completo,
+// só simulador etc. Ela altera na mão quando a pessoa faz um Pix
+// separado; item adicionado dispara WhatsApp de parabéns no servidor.
+const PACOTE_OPCOES = [
+  { value: "kit", label: "🏆 Kit completo" },
+  { value: "simulado", label: "Só Simulador" },
+  { value: "simulado+material", label: "Simulador + Material" },
+  { value: "simulado+grupo", label: "Simulador + Grupo" },
+  { value: "simulado+material+grupo", label: "Simulador + Material + Grupo" },
+];
+
+function pacoteDosRecursos(recursos: string[] | undefined, isPaid: boolean): string {
+  if (!recursos || recursos.length === 0) return isPaid ? "kit" : "";
+  const tem = (r: string) => recursos.includes(r);
+  const material = tem("material") || tem("feed") || tem("pre-teste");
+  if (tem("simulado") && material && tem("grupo")) return "kit";
+  if (tem("simulado") && material) return "simulado+material";
+  if (tem("simulado") && tem("grupo")) return "simulado+grupo";
+  if (tem("simulado")) return "simulado";
+  return "";
+}
+
+function PacoteSelect({ user, recursos, isPaid, onRefresh }: {
+  user: ProfileRow; recursos: string[] | undefined; isPaid: boolean; onRefresh: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [localValue, setLocalValue] = useState<string | null>(null);
+  const currentValue = localValue ?? pacoteDosRecursos(recursos, isPaid);
+
+  async function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
+    const newValue = e.target.value;
+    if (!newValue || newValue === currentValue) return;
+    const label = PACOTE_OPCOES.find((o) => o.value === newValue)?.label ?? newValue;
+    if (!window.confirm(
+      `Alterar o pacote de "${user.display_name ?? user.email}" para "${label}"?\n\n` +
+      `Use depois de conferir o Pix separado. Se entrar item novo, a pessoa recebe ` +
+      `WhatsApp automático de parabéns e o acesso libera na hora.`,
+    )) return;
+    setSaving(true);
+    try {
+      const ops = await import("@/lib/admin-pacote.server");
+      const res = await ops.alterarPacoteUsuario({ data: { userId: user.id, pacote: newValue } });
+      setLocalValue(newValue);
+      if (res.whatsapp === "enviado") {
+        toast.success(`Pacote atualizado: ${res.label}. WhatsApp de parabéns enviado ✅`);
+      } else if (res.whatsapp === "sem-telefone") {
+        toast.warning(`Pacote atualizado: ${res.label}. Sem telefone cadastrado — WhatsApp de parabéns NÃO foi enviado.`);
+      } else if (res.whatsapp === "falhou") {
+        toast.warning(`Pacote atualizado: ${res.label}. WhatsApp de parabéns FALHOU: ${res.whatsappErro ?? "erro desconhecido"}`);
+      } else {
+        toast.success(`Pacote atualizado: ${res.label}.`);
+      }
+      if (res.grupo && !["added", "already", "invite_sent"].includes(res.grupo)) {
+        toast.warning(`Grupo Mão na Roda: ${res.grupo} — confira a Fila WhatsApp.`);
+      }
+      onRefresh();
+    } catch (err) {
+      setLocalValue(null);
+      toast.error(err instanceof Error ? err.message : "Erro ao alterar o pacote");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <select
+      value={currentValue}
+      onChange={handleChange}
+      disabled={saving}
+      title="Pacote comprado — altere na mão após conferir um Pix separado"
+      className={`text-[11px] font-bold px-2 py-0.5 rounded-full border cursor-pointer bg-card text-foreground border-border/60 ${saving ? "opacity-50" : ""}`}
+    >
+      <option value="">— sem pacote —</option>
+      {PACOTE_OPCOES.map((o) => (
+        <option key={o.value} value={o.value}>{o.label}</option>
+      ))}
+    </select>
   );
 }
 
@@ -2485,11 +2567,16 @@ export function UsersPanel() {
       let hasMore = true;
 
       while (hasMore) {
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("id, display_name, email, cpf, phone, employment_status, employment_other, status, expires_at, created_at, needs_new_password, access_status, access_reason, free_trial_enabled")
+        const cols = "id, display_name, email, cpf, phone, employment_status, employment_other, status, expires_at, created_at, needs_new_password, access_status, access_reason, free_trial_enabled";
+        let { data, error } = await supabase.from("profiles")
+          .select(`${cols}, como_conheceu`)
           .order("created_at", { ascending: false })
           .range(from, from + batchSize - 1);
+        if (error && /como_conheceu|column/i.test(error.message)) {
+          ({ data, error } = await supabase.from("profiles").select(cols)
+            .order("created_at", { ascending: false })
+            .range(from, from + batchSize - 1));
+        }
         if (error) throw error;
         if (data && data.length > 0) {
           allProfiles.push(...(data as ProfileRow[]));
@@ -2527,6 +2614,15 @@ export function UsersPanel() {
         }
       }
       return allTx;
+    },
+  });
+
+  const { data: pacotesUsuarios = {} } = useQuery({
+    queryKey: ["admin", "pacotes"],
+    queryFn: async () => {
+      const ops = await import("@/lib/admin-pacote.server");
+      const res = await ops.listarPacotesUsuarios();
+      return res.pacotes as Record<string, string[]>;
     },
   });
 
@@ -2661,6 +2757,7 @@ export function UsersPanel() {
         u.employment_status === "outro"
           ? `Outros: ${u.employment_other ?? ""}`
           : EMPLOYMENT_LABELS[u.employment_status ?? ""] ?? (u.employment_status ?? ""),
+      "Como conheceu": comoConheceuLabel(u.como_conheceu),
       "Data de cadastro": new Date(u.created_at).toLocaleString("pt-BR"),
       "Data de expiração": u.expires_at ? new Date(u.expires_at).toLocaleString("pt-BR") : "",
     }));
@@ -2919,12 +3016,14 @@ export function UsersPanel() {
               <SortableTh field="name" label="Nome" />
               <SortableTh field="email" label="E-mail" />
               <th className="text-left px-3 py-2">Plano</th>
+              <th className="text-left px-3 py-2">Pacote comprado</th>
               <th className="text-left px-3 py-2">CPF</th>
               <th className="text-left px-3 py-2">Telefone</th>
               <SortableTh field="status" label="Motivo" />
               <SortableTh field="password" label="Senha" />
               <SortableTh field="block" label="Situação" />
               <th className="text-left px-3 py-2">Ocupação</th>
+              <th className="text-left px-3 py-2">Como conheceu</th>
               <SortableTh field="created" label="Cadastro" />
               <SortableTh field="expires" label="Expiração" />
               <th className="text-right px-3 py-2">Ações</th>
@@ -2948,6 +3047,17 @@ export function UsersPanel() {
                       </span>
                     );
                   })()}
+                </td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <PacoteSelect
+                    user={u}
+                    recursos={pacotesUsuarios[u.id]}
+                    isPaid={isPaid(u)}
+                    onRefresh={() => {
+                      qc.invalidateQueries({ queryKey: ["admin", "pacotes"] });
+                      qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
+                    }}
+                  />
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{u.cpf ?? "—"}</td>
                 <td className="px-3 py-2">{u.phone ?? "—"}</td>
@@ -2975,6 +3085,7 @@ export function UsersPanel() {
                     ? `Outro: ${u.employment_other ?? ""}`
                     : EMPLOYMENT_LABELS[u.employment_status ?? ""] ?? (u.employment_status ?? "—")}
                 </td>
+                <td className="px-3 py-2 whitespace-nowrap">{comoConheceuLabel(u.como_conheceu)}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{new Date(u.created_at).toLocaleDateString("pt-BR")}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{u.expires_at ? new Date(u.expires_at).toLocaleDateString("pt-BR") : "—"}</td>
                 <td className="px-3 py-2 text-right whitespace-nowrap">
@@ -3078,7 +3189,7 @@ export function UsersPanel() {
               </tr>
             ))}
             {!isLoading && filtered.length === 0 && (
-              <tr><td colSpan={13} className="text-center text-muted-foreground py-6">Nenhum usuário encontrado.</td></tr>
+              <tr><td colSpan={15} className="text-center text-muted-foreground py-6">Nenhum usuário encontrado.</td></tr>
             )}
           </tbody>
         </table>

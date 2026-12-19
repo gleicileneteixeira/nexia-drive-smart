@@ -15,6 +15,8 @@ import {
   adaptiveTopicOf,
   getQuestionBank,
   chaveSorteio,
+  identidadePlaca,
+  ehPlacaComImagem,
   eixoDeCategoria,
   OFFICIAL_EXAM_PASS_SCORE,
   CATEGORY_LABELS,
@@ -39,6 +41,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { Placa } from "@/components/Placa";
+import { ImagemPlacaSemNome, ehPlacaSemNome } from "@/components/ImagemPlacaSemNome";
 import { OptionImage } from "@/components/OptionImage";
 import { VideoExplainerButton } from "@/components/VideoExplainerButton";
 import { triggerRatingPrompt } from "@/components/RatingPrompt";
@@ -49,6 +52,8 @@ import { analogiaDoDiaADia, explicacaoPopular, paragrafosPopulares } from "@/lib
 import { registrarNotaSimulado, prontidaoDoAluno } from "@/lib/prontidao";
 import { ScoreProntidaoCard } from "@/components/ScoreProntidao";
 import { PreTesteConvitePopup } from "@/components/PreTesteConvitePopup";
+import { GateAcesso } from "@/components/GateAcesso";
+import { useAcessoOferta } from "@/lib/entitlements";
 import {
   Dialog,
   DialogContent,
@@ -58,14 +63,14 @@ import {
 } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/simulado")({
-  component: SimuladoPage,
+  component: () => (<GateAcesso recurso="simulado" titulo="Simulado"><SimuladoPage /></GateAcesso>),
   validateSearch: (search: Record<string, unknown>) => ({
     categoria: typeof search.categoria === "string" ? (search.categoria as string) : undefined,
     modo: typeof search.modo === "string" ? (search.modo as string) : undefined,
   }),
   head: () => ({
     meta: [
-      { title: "Simulado Inteligente — Nexia DETRAN" },
+      { title: "Simulado Inteligente — CNH Fora da Caixinha" },
       {
         name: "description",
         content:
@@ -77,7 +82,14 @@ export const Route = createFileRoute("/simulado")({
 
 const TOTAL = 30;
 const STORAGE_KEY = "nexia:simulado:v3";
-const SEEN_KEY = "nexia:simulado:seen:v1";
+const SEEN_KEY = "nexia:simulado:seen:v1"; // legado (global do aparelho)
+// Histórico POR USUÁRIA: questões vistas e placas que já caíram. Placa não
+// repete para a mesma aluna até caírem todas as outras do tipo (rotação no
+// sorteio); outra conta no mesmo aparelho tem o histórico dela.
+const seenKey = (userId?: string) =>
+  userId ? `nexia:simulado:seen:v2:${userId}` : SEEN_KEY;
+const placasVistasKey = (userId?: string) =>
+  `nexia:simulado:placas-vistas:v1:${userId ?? "anon"}`;
 const SESSION_SEEN_KEY = "nexia:simulado:session:v1";
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -87,51 +99,112 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 type EstadoSimulado = `estado-${string}`;
 type SimMode = "completo" | "adaptativo" | Category | "prova-real" | EstadoSimulado;
 
-function loadSeen(): string[] {
+function loadSeen(userId?: string): string[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(SEEN_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
+    const raw = window.localStorage.getItem(seenKey(userId));
+    if (raw) return JSON.parse(raw) as string[];
+    // Migração: o histórico antigo era global do aparelho; a primeira conta
+    // que entra herda (é quem vinha fazendo os simulados nele).
+    if (userId) {
+      const legado = window.localStorage.getItem(SEEN_KEY);
+      if (legado) {
+        window.localStorage.setItem(seenKey(userId), legado);
+        return JSON.parse(legado) as string[];
+      }
+    }
+    return [];
   } catch {
     return [];
   }
 }
-function saveSeen(ids: string[]) {
+function saveSeen(ids: string[], userId?: string) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(SEEN_KEY, JSON.stringify(ids));
+    window.localStorage.setItem(seenKey(userId), JSON.stringify(ids));
   } catch {}
 }
-function loadSessionSeen(category?: string): string[] {
+/** Placas que já caíram para esta usuária (identidades, antiga -> recente). */
+function loadPlacasVistas(userId?: string, seenIds: string[] = []): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(placasVistasKey(userId));
+    if (raw) return JSON.parse(raw) as string[];
+    // Semeia do histórico de questões já vistas: placa que já caiu (ex.:
+    // duplo sentido) entra como vista e não volta de cara no próximo.
+    const byId = new Map(getQuestionBank().map((q) => [q.id, q]));
+    const vistas: string[] = [];
+    for (const id of seenIds) {
+      const q = byId.get(id);
+      const identidade = q && ehPlacaComImagem(q) ? identidadePlaca(q) : null;
+      if (!identidade) continue;
+      const i = vistas.indexOf(identidade);
+      if (i >= 0) vistas.splice(i, 1);
+      vistas.push(identidade);
+    }
+    window.localStorage.setItem(placasVistasKey(userId), JSON.stringify(vistas));
+    return vistas;
+  } catch {
+    return [];
+  }
+}
+function savePlacasVistas(userId: string | undefined, anteriores: string[], fresh: Question[]) {
+  if (typeof window === "undefined") return;
+  try {
+    const vistas = [...anteriores];
+    for (const q of fresh) {
+      const identidade = ehPlacaComImagem(q) ? identidadePlaca(q) : null;
+      if (!identidade) continue;
+      const i = vistas.indexOf(identidade);
+      if (i >= 0) vistas.splice(i, 1);
+      vistas.push(identidade);
+    }
+    window.localStorage.setItem(placasVistasKey(userId), JSON.stringify(vistas));
+  } catch {}
+}
+function loadSessionSeen(category?: string, userId?: string): string[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.sessionStorage.getItem(SESSION_SEEN_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Record<string, string[]>;
-    return parsed[category ?? "all"] ?? [];
+    return parsed[`${userId ?? "anon"}:${category ?? "all"}`] ?? [];
   } catch {
     return [];
   }
 }
-function saveSessionSeen(ids: string[], category?: string) {
+function saveSessionSeen(ids: string[], category?: string, userId?: string) {
   if (typeof window === "undefined") return;
   try {
-    const key = category ?? "all";
+    const key = `${userId ?? "anon"}:${category ?? "all"}`;
     const raw = window.sessionStorage.getItem(SESSION_SEEN_KEY);
     const existing: Record<string, string[]> = raw ? JSON.parse(raw) : {};
     existing[key] = Array.from(new Set([...(existing[key] ?? []), ...ids]));
     window.sessionStorage.setItem(SESSION_SEEN_KEY, JSON.stringify(existing));
   } catch {}
 }
-function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimulado): Question[] {
-  const seen = loadSeen();
-  const sessionSeen = loadSessionSeen(mode);
+function buildFresh(
+  mode?: Category | "prova-real" | "adaptativo" | EstadoSimulado,
+  userId?: string,
+): Question[] {
+  const seen = loadSeen(userId);
+  const sessionSeen = loadSessionSeen(mode, userId);
+  const placasVistas = loadPlacasVistas(userId, seen);
+  // Fill/retry enxerga também as placas do lote já sorteado: a mesma placa
+  // não volta por outra questão dentro da mesma prova.
+  const vistasCom = (qs: Question[]): string[] => [
+    ...placasVistas,
+    ...qs.map((q) => identidadePlaca(q)).filter((i): i is string => !!i),
+  ];
   const allExcluded = [...seen, ...sessionSeen];
   // Groups das perguntas já escolhidas: o fill/retry não pode trazer o
   // mesmo fato com outro enunciado (mesmo group) para a mesma prova.
   const groupsOf = (qs: Question[]): string[] => [
     ...new Set(qs.map((q) => q.group).filter((g): g is string => !!g)),
   ];
+  // Placas com imagem já sorteadas: o fill/retry desconta do teto de 3 da
+  // prova inteira — sem isso o complemento podia trazer mais 3 placas.
+  const placasImgOf = (qs: Question[]): number => qs.filter((q) => ehPlacaComImagem(q)).length;
 
   let fresh: Question[];
   if (!mode || mode === "adaptativo") {
@@ -140,7 +213,7 @@ function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimula
     // varia a cada sorteio), mix típico de ~15 fáceis / 11 médias /
     // 4 difíceis, 5 a 8 do lote oficial (detran_*) e 20 acertos para passar.
     // A diferença está DURANTE a prova: só o Inteligente adapta (ver next()).
-    fresh = getEspelhoSimuladoQuestions({ exclude: allExcluded });
+    fresh = getEspelhoSimuladoQuestions({ exclude: allExcluded, placasVistas });
   } else if (mode === "prova-real") {
     // Pool validado (bônus "caiu na prova"): só validadas, sem repetir.
     // Como o pool é limitado, ao esgotar permite repetir SÓ reais da sessão
@@ -149,6 +222,7 @@ function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimula
     fresh = getRandomizedQuestions(TOTAL, {
       questionsList: realPool,
       exclude: allExcluded,
+      placasVistas,
     });
     if (fresh.length < TOTAL) {
       // Fill do modo prova-real: o segundo sorteio não pode devolver um
@@ -160,6 +234,8 @@ function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimula
         exclude: sessionSeen,
         excludeStatements: [...freshKeys],
         excludeGroups: groupsOf(fresh),
+        placasVistas: vistasCom(fresh),
+        placasComImagemJaSorteadas: placasImgOf(fresh),
       });
       const ids = new Set(fresh.map((q) => q.id));
       for (const q of retry) {
@@ -178,13 +254,14 @@ function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimula
     // tem exatamente 30, ao esgotar as não vistas reusa só do mesmo estado
     // — nunca mistura com o banco geral (senão quebra a promessa do modo).
     const uf = mode.slice("estado-".length);
-    fresh = getStateSimuladoQuestions(uf, { exclude: allExcluded });
+    fresh = getStateSimuladoQuestions(uf, { exclude: allExcluded, placasVistas });
     if (fresh.length < TOTAL) {
       const picked = new Set(fresh.map((q) => q.id));
       const reuse = getStateSimuladoQuestions(uf, {
         exclude: sessionSeen,
         excludeStatements: fresh.map((q) => chaveSorteio(q)),
         excludeGroups: groupsOf(fresh),
+        placasVistas: vistasCom(fresh),
       });
       for (const q of reuse) {
         if (fresh.length >= TOTAL) break;
@@ -201,6 +278,7 @@ function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimula
     fresh = getRandomizedQuestions(TOTAL, {
       exclude: allExcluded,
       categories: [mode],
+      placasVistas,
     });
     if (fresh.length < TOTAL) {
       const picked = new Set(fresh.map((q) => q.id));
@@ -212,6 +290,7 @@ function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimula
         categories: [mode],
         excludeStatements: fresh.map((q) => chaveSorteio(q)),
         excludeGroups: groupsOf(fresh),
+        placasVistas: vistasCom(fresh),
       });
       fresh = [...fresh, ...reuse].slice(0, TOTAL);
     }
@@ -230,6 +309,8 @@ function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimula
         questionsList: remainingPool,
         excludeStatements: fresh.map((q) => chaveSorteio(q)),
         excludeGroups: groupsOf(fresh),
+        placasVistas: vistasCom(fresh),
+        placasComImagemJaSorteadas: placasImgOf(fresh),
       });
       fresh = [...fresh, ...fillQuestions].slice(0, TOTAL);
     }
@@ -240,6 +321,8 @@ function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimula
         questionsList: anyPool,
         excludeStatements: fresh.map((q) => chaveSorteio(q)),
         excludeGroups: groupsOf(fresh),
+        placasVistas: vistasCom(fresh),
+        placasComImagemJaSorteadas: placasImgOf(fresh),
       });
       fresh = [...fresh, ...fillSeen].slice(0, TOTAL);
     }
@@ -247,8 +330,9 @@ function buildFresh(mode?: Category | "prova-real" | "adaptativo" | EstadoSimula
 
   // Salva IDs na memória global e na sessão
   const newSeen = Array.from(new Set([...seen, ...fresh.map((q) => q.id)]));
-  saveSeen(newSeen);
-  saveSessionSeen(fresh.map((q) => q.id), mode);
+  saveSeen(newSeen, userId);
+  saveSessionSeen(fresh.map((q) => q.id), mode, userId);
+  savePlacasVistas(userId, placasVistas, fresh);
   return fresh;
 }
 
@@ -319,7 +403,8 @@ function fmtTime(s: number): string {
 }
 
 function SimuladoPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
+  const acesso = useAcessoOferta(user?.id, profile?.access_reason, user?.email === SUPER_ADMIN_EMAIL);
   const navigate = useNavigate();
   const [hydrated, setHydrated] = useState(false);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -465,7 +550,7 @@ function SimuladoPage() {
   const search = Route.useSearch();
   const autoStartedRef = useRef(false);
   useEffect(() => {
-    if (!hydrated || autoStartedRef.current) return;
+    if (!hydrated || authLoading || autoStartedRef.current) return;
     const wanted: SimMode | null =
       search.modo === "completo"
         ? "completo"
@@ -491,7 +576,7 @@ function SimuladoPage() {
     }
     if (inProgress) return;
     startWithMode(wanted);
-  }, [hydrated, search.modo, search.categoria]);
+  }, [hydrated, authLoading, search.modo, search.categoria]);
 
   function simModeLabel(m: SimMode | null): string {
     if (!m || m === "completo") return "Simulado completo (Prova Oficial)";
@@ -543,7 +628,7 @@ function SimuladoPage() {
 
   function startWithMode(mode: SimMode) {
     clearPersisted();
-    const fresh = buildFresh(mode === "completo" ? undefined : mode);
+    const fresh = buildFresh(mode === "completo" ? undefined : mode, user?.id);
     if (!fresh.length) return;
     reviewDoneRef.current = false; // nova prova: libera o registro de revisão
     prontidaoSavedRef.current = false; // e a gravação da nota no score de prontidão
@@ -680,12 +765,17 @@ function SimuladoPage() {
           }
         }
         if (swapAt !== -1) {
+          const seenAtual = loadSeen(user?.id);
+          const placasVistasAtual = loadPlacasVistas(user?.id, seenAtual);
           const replacement = getAdaptiveReplacement(current, {
-            excludeIds: [...questions.map((q) => q.id), ...loadSeen()],
+            excludeIds: [...questions.map((q) => q.id), ...seenAtual],
             examQuestions: questions,
             replace: questions[swapAt],
+            placasVistas: placasVistasAtual,
           });
           if (replacement) {
+            saveSeen(Array.from(new Set([...seenAtual, replacement.id])), user?.id);
+            savePlacasVistas(user?.id, placasVistasAtual, [replacement]);
             const updated = [...questions];
             updated[swapAt] = replacement;
             setQuestions(updated);
@@ -837,7 +927,7 @@ function SimuladoPage() {
                   {/* Placa visual oficial */}
                   {q.image_url ? (
                     <div className="mt-3 md:mt-5 flex justify-center shrink-0">
-                      <img src={q.image_url} alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa de advertência"} className={q.image_url.includes("/cenas/") ? "w-full max-w-[420px] rounded-xl" : "max-w-[96px] md:max-w-[130px]"} />
+                      {ehPlacaSemNome(q.image_url) ? (<ImagemPlacaSemNome src={q.image_url} alt="placa de atrativo turístico" className="max-w-[96px] md:max-w-[130px]" />) : (<img src={q.image_url} alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa de advertência"} className={q.image_url.includes("/cenas/") ? "w-full max-w-[420px] rounded-xl" : "max-w-[96px] md:max-w-[130px]"} />)}
                     </div>
                   ) : q.placa ? (
                     <div className="mt-3 md:mt-5 flex justify-center shrink-0">
@@ -968,6 +1058,7 @@ function SimuladoPage() {
       )}
       {/* Convite ao pré-teste: simulado geral de 30 com 25+ acertos */}
       {showResult &&
+        !acesso.carregando && acesso.preTeste &&
         questions.length === 30 &&
         score >= 25 &&
         (!mode || mode === "completo" || mode === "prova-real") && (
@@ -1374,7 +1465,7 @@ function ModePicker({ onPick, onBack }: { onPick: (m: SimMode) => void; onBack?:
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[10px] uppercase tracking-widest text-primary-glow font-bold">
-              Treino · Diferencial Nexia
+              Treino · Diferencial CNH Fora da Caixinha
             </p>
             <p className="font-display font-bold text-lg">Simulado Inteligente (Adaptativo)</p>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -1811,7 +1902,7 @@ function ReviewCard({
             <div className="px-4 pb-4 space-y-3 border-t border-border/50 pt-3">
               {q.image_url ? (
               <div className="flex justify-center pt-2">
-                <img src={q.image_url} alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa de advertência"} className={q.image_url.includes("/cenas/") ? "w-full max-w-[420px] rounded-xl" : "max-w-[120px]"} />
+                {ehPlacaSemNome(q.image_url) ? (<ImagemPlacaSemNome src={q.image_url} alt="placa de atrativo turístico" className="max-w-[120px]" />) : (<img src={q.image_url} alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa de advertência"} className={q.image_url.includes("/cenas/") ? "w-full max-w-[420px] rounded-xl" : "max-w-[120px]"} />)}
               </div>
             ) : q.placa ? (
               <div className="flex justify-center pt-2">

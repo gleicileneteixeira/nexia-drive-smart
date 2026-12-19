@@ -8,6 +8,8 @@ import {
   type Question,
 } from "@/data/questions";
 import { Placa, type PlacaId } from "@/components/Placa";
+import { GateAcesso } from "@/components/GateAcesso";
+import { ImagemPlacaSemNome, ehPlacaSemNome } from "@/components/ImagemPlacaSemNome";
 import {
   CATALOGO,
   CATEGORIA_META,
@@ -34,7 +36,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/placas")({
-  component: PlacasTrainerPage,
+  component: () => (<GateAcesso recurso="simulado" titulo="Placas de Trânsito"><PlacasTrainerPage /></GateAcesso>),
   // O menu separa "Guia de placas" (conteúdo) de "Treino de placas" (simulado)
   // — os dois apontam para esta rota e escolhem o modo por query param.
   validateSearch: (search: Record<string, unknown>): { ver?: ModoPlacas } => {
@@ -45,7 +47,7 @@ export const Route = createFileRoute("/placas")({
   },
   head: () => ({
     meta: [
-      { title: "Placas de Trânsito — Catálogo + Quiz das Placas · Nexia DETRAN" },
+      { title: "Placas de Trânsito — Catálogo + Quiz das Placas · CNH Fora da Caixinha" },
       {
         name: "description",
         content:
@@ -501,7 +503,11 @@ function PlacasTrainerPage() {
                 {/* Placa centralizada e grande */}
                 <div className="flex justify-center my-4">
                   {q.image_url ? (
-                    <img src={q.image_url} alt="placa de trânsito" className="max-h-[200px] max-w-[200px] object-contain" />
+                    ehPlacaSemNome(q.image_url) ? (
+                      <ImagemPlacaSemNome src={q.image_url} alt="placa de trânsito" className="max-h-[200px] max-w-[200px] object-contain" />
+                    ) : (
+                      <img src={q.image_url} alt="placa de trânsito" className="max-h-[200px] max-w-[200px] object-contain" />
+                    )
                   ) : q.placa ? (
                     <Placa id={q.placa} size={200} />
                   ) : null}
@@ -704,6 +710,25 @@ function PlacasTrainerPage() {
 
 const QUIZ_SIZE = 15;
 
+// Nome do catálogo vem sujo ("Curva em &quot;S&quot;", "fiscalização 10",
+// "esportes esportes golfe"): limpa entidade, número solto no fim e palavra
+// repetida seguida, para alternativa não entregar nem confundir.
+function nomeLimpoPlaca(nome: string): string {
+  const limpo = nome
+    .replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'")
+    .replace(/\s+[—-]\s+\d+$/,"").replace(/\s+\d+$/,"").trim();
+  return limpo.split(/\s+/).filter((w,i,a)=>i===0||w.toLowerCase()!==a[i-1].toLowerCase()).join(" ");
+}
+// Placa turística/serviço traz o nome escrito embaixo (Golfe, Mirante):
+// na pergunta uma tarja na cor da placa cobre o nome (ImagemPlacaSemNome).
+// O arquivo e o catálogo ficam intactos, com o nome.
+function imagemPlacaQuiz(p: PlacaCatalogo): { src: string; cor: string | null } {
+  const src = p.file ? `https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/${p.file}` : (p.public_url ?? "");
+  const cat = categoriaDe(p);
+  const cor = cat === "turisticas" ? "#8a4a21" : cat === "servicos" ? "#005ca9" : null;
+  return { src, cor };
+}
+
 interface QuizPlaca {
   placa: PlacaCatalogo;
   correta: string;
@@ -717,24 +742,25 @@ function montarRodada(categoria: FiltroCategoria): QuizPlaca[] {
   const sorteadas = embaralhar(pool).slice(0, QUIZ_SIZE);
 
   return sorteadas.map((p) => {
-    const nome = p.name as string;
+    const nome = nomeLimpoPlaca(p.name as string);
     // Distratores preferem a MESMA categoria da placa exibida (mais difícil,
     // como a prova — "Curva à esquerda" x "Curva acentuada à esquerda");
     // se faltar, completa com o resto do catálogo. Sempre nomes diferentes.
     const mesmaCat = embaralhar(
       CATALOGO.filter(
-        (o) => o !== p && !!o.name && o.name !== nome && categoriaDe(o) === categoriaDe(p),
+        (o) => o !== p && !!o.name && nomeLimpoPlaca(o.name) !== nome && categoriaDe(o) === categoriaDe(p),
       ),
     );
     const resto = embaralhar(
       CATALOGO.filter(
-        (o) => o !== p && !!o.name && o.name !== nome && !mesmaCat.includes(o),
+        (o) => o !== p && !!o.name && nomeLimpoPlaca(o.name) !== nome && !mesmaCat.includes(o),
       ),
     );
-    const distratores = [...mesmaCat, ...resto].slice(0, 3);
+    const vistos = new Set([nome]);
+    const distratores = [...mesmaCat, ...resto].filter((d)=>{const n=nomeLimpoPlaca(d.name as string); if(vistos.has(n)) return false; vistos.add(n); return true;}).slice(0, 3);
     const alternativas = embaralhar([
       nome,
-      ...distratores.map((d) => d.name as string),
+      ...distratores.map((d) => nomeLimpoPlaca(d.name as string)),
     ]);
     return { placa: p, correta: nome, alternativas };
   });
@@ -851,7 +877,7 @@ function QuizDasPlacas({
                 >
                   <div className="w-11 h-11 shrink-0 rounded-lg bg-white p-1 flex items-center justify-center">
                     <img
-                      src={e.placa.public_url ?? ""}
+                      src={imagemPlacaQuiz(e.placa).src}
                       alt={e.placa.name ?? ""}
                       loading="lazy"
                       className="max-h-full max-w-full object-contain"
@@ -937,11 +963,14 @@ function QuizDasPlacas({
         {/* Imagem da placa (fundo branco, como no manual) */}
         <div className="flex justify-center my-5">
           <div className="w-44 h-44 md:w-56 md:h-56 rounded-2xl bg-white p-4 shadow-card flex items-center justify-center">
-            <img
-              src={q.placa.public_url ?? ""}
-              alt="Placa de trânsito — qual o significado?"
-              className="max-h-full max-w-full object-contain"
-            />
+            {(() => {
+              const img = imagemPlacaQuiz(q.placa);
+              return img.cor ? (
+                <ImagemPlacaSemNome src={img.src} cor={img.cor} preencher alt="Placa de trânsito — qual o significado?" />
+              ) : (
+                <img src={img.src} alt="Placa de trânsito — qual o significado?" className="max-h-full max-w-full object-contain" />
+              );
+            })()}
           </div>
         </div>
 

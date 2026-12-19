@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { GateAcesso } from "@/components/GateAcesso";
 import { triggerRatingPrompt } from "@/components/RatingPrompt";
 import { useEffect, useRef, useState, useCallback, useMemo, Fragment } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -35,10 +36,10 @@ export const Route = createFileRoute("/psicotecnico")({
     const test = typeof search.test === "string" ? search.test : undefined;
     return { test };
   },
-  component: PsicoPage,
+  component: () => (<GateAcesso recurso="material" titulo="Psicotécnico"><PsicoPage /></GateAcesso>),
   head: () => ({
     meta: [
-      { title: "Simulador Psicotécnico DETRAN — Nexia" },
+      { title: "Simulador Psicotécnico DETRAN — CNH Fora da Caixinha" },
       {
         name: "description",
         content:
@@ -88,7 +89,7 @@ export function useSpeech() {
       window.speechSynthesis.cancel();
     } catch {}
   }, []);
-  return { enabled, setEnabled, speak, stop };
+  return useMemo(() => ({ enabled, setEnabled, speak, stop }), [enabled, speak, stop]);
 }
 
 // ===================== HUB =====================

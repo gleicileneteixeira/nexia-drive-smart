@@ -11,6 +11,7 @@ import { getExpiryDate, isProfileExpired } from "@/lib/subscription";
 import { GroupPopups } from "@/components/WhatsAppGroupPopup";
 import { OfertaCheckout } from "@/components/OfertaCheckout";
 import { CompletarPerfil } from "@/components/CompletarPerfil";
+import { InstalarAppPrimeiroAcesso } from "@/components/InstalarAppPopup";
 import { parseConfig, CONFIG_PADRAO, dentroDaJanela, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
 
 export const Route = createFileRoute("/checkout")({
@@ -98,6 +99,9 @@ function CheckoutPage() {
   const [copied, setCopied] = useState(false);
   const [timeLeft, setTimeLeft] = useState(3600);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  // Pós-pagamento, nesta ordem: baixar app (1º acesso) -> grupo -> dados.
+  const [appDecidido, setAppDecidido] = useState(false);
+  const [grupoDecidido, setGrupoDecidido] = useState(false);
   const [isGiftOpened, setIsGiftOpened] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
   const [flashCards, setFlashCards] = useState(false);
@@ -198,7 +202,8 @@ function CheckoutPage() {
   };
 
   // Quem já pagou nunca vê o painel da oferta: entra direto na plataforma,
-  // mesmo se o status ficou pendente ou a validade venceu no banco.
+  // mesmo se o status ficou pendente ou a validade venceu no banco
+  // (restaurado da main 17cce0a/PR #63 — a base do pacote único era anterior).
   const jaPagou = Boolean(profile && (
     profile.access_reason === "pago" ||
     (profile.status === "ativo" && !isProfileExpired(profile))));
@@ -273,12 +278,10 @@ function CheckoutPage() {
         if (data.status === "CONCLUIDA" || data.status === "paid") {
           // Confirma a tela ANTES de atualizar o perfil: se o refresh
           // travar, a pessoa não fica presa no QR já tendo pago.
-          stopPolling(); stopTimer(); setPaymentConfirmed(true);
+          stopPolling(); stopTimer(); setPaymentConfirmed(true); setModalOpen(false);
           toast.success("Pagamento confirmado com sucesso!");
           void refreshProfile().catch(() => {});
-          if (!groupVisibleRef.current && !ofertaAtivaRef.current) {
-            setTimeout(() => { navigate({ to: "/app", replace: true }); }, 1500);
-          }
+          // Sem navegar sozinho: primeiro baixar app, depois grupo.
         }
       } catch (err) { console.error("Erro no polling:", err); }
       finally { checking = false; }
@@ -348,14 +351,14 @@ function CheckoutPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Cartão recusado. Confira os dados.");
       if (data.status === "CONCLUIDA") {
-        await refreshProfile(); setPaymentConfirmed(true);
+        await refreshProfile(); setPaymentConfirmed(true); setModalOpen(false);
         toast.success("Pagamento confirmado com sucesso!");
       } else {
         toast.info("Pagamento em análise. Aguardando confirmação...");
         const poll = setInterval(async () => {
           const r = await fetch(`/api/cartao/status?txid=${data.txid}`);
           const d = await r.json();
-          if (d.status === "CONCLUIDA") { clearInterval(poll); await refreshProfile(); setPaymentConfirmed(true); }
+          if (d.status === "CONCLUIDA") { clearInterval(poll); await refreshProfile(); setPaymentConfirmed(true); setModalOpen(false); }
           if (d.status === "CANCELADA") { clearInterval(poll); toast.error("Pagamento não aprovado. Tente outro cartão ou Pix."); }
         }, 4000);
         setTimeout(() => clearInterval(poll), 5 * 60 * 1000);
@@ -402,10 +405,25 @@ function CheckoutPage() {
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
+  // Ordem pós-pago: baixar app -> grupo -> completar cadastro.
+  // Sem grupo para mostrar, libera o completar (oferta) ou entra no
+  // /app (venda simples) após uma espera curta p/ o pop-up montar.
+  // (Hook ANTES de qualquer return condicional.)
+  useEffect(() => {
+    if (!paymentConfirmed || !appDecidido || grupoDecidido) return;
+    const t = setTimeout(() => {
+      if (!groupVisibleRef.current) {
+        setGrupoDecidido(true);
+        if (!ofertaAtivaRef.current) navigate({ to: "/app", replace: true });
+      }
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [paymentConfirmed, appDecidido, grupoDecidido, navigate]);
+
   if (authLoading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <Loader2 className="h-6 w-6 animate-spin text-pink-500" />
       </div>
     );
   }
@@ -449,10 +467,10 @@ function CheckoutPage() {
     <div className="mx-auto max-w-4xl px-4 py-10 md:py-16 space-y-8">
       <style>{`
         @keyframes flash-reveal {
-          0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(34,197,94,0); }
-          30% { transform: scale(1.03); box-shadow: 0 0 20px 4px rgba(34,197,94,0.3); }
-          60% { transform: scale(0.99); box-shadow: 0 0 10px 2px rgba(34,197,94,0.15); }
-          100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+          0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(236,72,153,0); }
+          30% { transform: scale(1.03); box-shadow: 0 0 20px 4px rgba(236,72,153,0.3); }
+          60% { transform: scale(0.99); box-shadow: 0 0 10px 2px rgba(236,72,153,0.15); }
+          100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(236,72,153,0); }
         }
         .flash-card { animation: flash-reveal 0.7s ease-out; }
         @keyframes slide-down-fade {
@@ -487,14 +505,14 @@ function CheckoutPage() {
 
       {/* Top banner — ONLY after gift reveal */}
       {isGiftOpened && (
-        <div className="animate-slide-down glass rounded-2xl p-5 border-primary/20 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="animate-slide-down rounded-2xl p-5 border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)] flex flex-col md:flex-row items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-primary-glow">Cadastro Realizado com Sucesso!</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Conta criada para <strong className="text-foreground">{user?.email}</strong>. Falta apenas liberar seu acesso para usar o simulador.
+            <h2 className="text-lg font-bold text-pink-400">Cadastro Realizado com Sucesso!</h2>
+            <p className="text-sm text-white/70 mt-1">
+              Conta criada para <strong className="text-white">{user?.email}</strong>. Falta apenas liberar seu acesso para usar o simulador.
             </p>
           </div>
-          <div className="px-3 py-1.5 rounded-full bg-primary/10 border border-primary/30 text-xs font-semibold text-primary">
+          <div className="px-3 py-1.5 rounded-full bg-pink-600 text-white text-xs font-semibold">
             Aguardando Pagamento
           </div>
         </div>
@@ -509,18 +527,18 @@ function CheckoutPage() {
 
       {/* Gift activation banner — ONLY after reveal and while timer is active */}
       {isGiftOpened && discountTimeLeft > 0 && (
-        <div className="animate-slide-down max-w-2xl mx-auto p-4 rounded-2xl border border-success/30 bg-success/5 text-center space-y-2">
-          <p className="text-sm font-semibold text-success flex items-center justify-center gap-2">
-            <Sparkles className="h-4 w-4 text-warning fill-warning" />
+        <div className="animate-slide-down max-w-2xl mx-auto p-4 rounded-2xl border border-amber-500/50 bg-[#3a2410] text-white text-center space-y-2">
+          <p className="text-sm font-semibold text-amber-400 flex items-center justify-center gap-2">
+            <Sparkles className="h-4 w-4 text-amber-400 fill-amber-400" />
             ⚡ Oferta Relâmpago: Super Desconto Ativado! ⚡
-            <Sparkles className="h-4 w-4 text-warning fill-warning" />
+            <Sparkles className="h-4 w-4 text-amber-400 fill-amber-400" />
           </p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            O plano anual saiu de <strong className="text-success">R$ 59,90 por R$ 29,90</strong> (50% OFF). Aproveite!
+          <p className="text-xs text-white/85 leading-relaxed">
+            O plano anual saiu de <strong className="text-pink-400">R$ 59,90 por R$ 29,90</strong> (50% OFF). Aproveite!
           </p>
-          <p className="text-[10px] text-warning font-semibold flex items-center justify-center gap-1.5 animate-pulse">
+          <p className="text-[10px] text-amber-400 font-semibold flex items-center justify-center gap-1.5 animate-pulse">
             <Clock className="h-3.5 w-3.5" />
-            Esta oferta especial expira em: <span className="font-mono text-xs bg-warning/20 border border-warning/40 px-2 py-0.5 rounded font-bold">{formatTime(discountTimeLeft)}</span>
+            Esta oferta especial expira em: <span className="font-mono text-xs bg-black/60 border border-white/15 text-white px-2 py-0.5 rounded font-bold">{formatTime(discountTimeLeft)}</span>
           </p>
         </div>
       )}
@@ -541,8 +559,8 @@ function CheckoutPage() {
           hideClose
           className="sm:max-w-sm p-0 border-0 bg-transparent shadow-none"
         >
-          <div className={`glass p-8 md:p-10 rounded-3xl border border-primary/30 max-w-sm w-full mx-auto space-y-5 text-center bg-gradient-to-b from-primary/10 to-background/5 shadow-glow ${isOpening ? "" : "animate-gift-entrance"}`}>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warning/10 border border-warning/20 text-[10px] font-bold text-warning animate-pulse">
+          <div className={`p-8 md:p-10 rounded-3xl border border-pink-500/40 max-w-sm w-full mx-auto space-y-5 text-center text-white bg-gradient-to-b from-[#17102e] to-[#0d0a1f] shadow-[0_0_40px_rgba(236,72,153,0.25)] ${isOpening ? "" : "animate-gift-entrance"}`}>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-[10px] font-bold text-white animate-pulse">
               <Sparkles className="h-3 w-3" /> Presente de Boas-Vindas!
             </span>
 
@@ -550,49 +568,49 @@ function CheckoutPage() {
             <div className="py-2">
               <div className="relative mx-auto w-28 h-28 flex items-center justify-center">
                 <div className={`relative w-24 h-24 animate-float ${isOpening ? "animate-gift-open" : ""}`}>
-                  <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_10px_20px_rgba(37,99,235,0.35)]">
+                  <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_10px_20px_rgba(236,72,153,0.35)]">
                     <g>
-                      <rect x="22" y="32" width="56" height="12" rx="3" fill="url(#gLid)" stroke="#2563eb" strokeWidth="1.5" />
-                      <rect x="45" y="32" width="10" height="12" fill="#eab308" />
-                      <path d="M50 32 C38 20, 36 28, 48 32 Z" fill="#eab308" stroke="#ca8a04" strokeWidth="1" />
-                      <path d="M50 32 C62 20, 64 28, 52 32 Z" fill="#eab308" stroke="#ca8a04" strokeWidth="1" />
+                      <rect x="22" y="32" width="56" height="12" rx="3" fill="url(#gLid)" stroke="#ec4899" strokeWidth="1.5" />
+                      <rect x="45" y="32" width="10" height="12" fill="#f59e0b" />
+                      <path d="M50 32 C38 20, 36 28, 48 32 Z" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
+                      <path d="M50 32 C62 20, 64 28, 52 32 Z" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
                     </g>
                     <g>
-                      <rect x="25" y="44" width="50" height="42" rx="5" fill="url(#gBody)" stroke="#2563eb" strokeWidth="1.5" />
-                      <rect x="45" y="44" width="10" height="42" fill="#eab308" />
-                      <rect x="25" y="60" width="50" height="6" fill="#eab308" />
-                      <circle cx="50" cy="63" r="7" fill="#eab308" stroke="#ca8a04" strokeWidth="1" />
+                      <rect x="25" y="44" width="50" height="42" rx="5" fill="url(#gBody)" stroke="#ec4899" strokeWidth="1.5" />
+                      <rect x="45" y="44" width="10" height="42" fill="#f59e0b" />
+                      <rect x="25" y="60" width="50" height="6" fill="#f59e0b" />
+                      <circle cx="50" cy="63" r="7" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
                       <path d="M50 59 L52 62 L55 63 L53 65 L54 68 L50 66 L46 68 L47 65 L45 63 L48 62 Z" fill="#ffffff" />
                     </g>
                     <defs>
                       <linearGradient id="gLid" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#3b82f6" />
-                        <stop offset="100%" stopColor="#1d4ed8" />
+                        <stop offset="0%" stopColor="#ec4899" />
+                        <stop offset="100%" stopColor="#be185d" />
                       </linearGradient>
                       <linearGradient id="gBody" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#60a5fa" />
-                        <stop offset="100%" stopColor="#2563eb" />
+                        <stop offset="0%" stopColor="#f472b6" />
+                        <stop offset="100%" stopColor="#db2777" />
                       </linearGradient>
                     </defs>
                   </svg>
                   <div className="absolute inset-0 pointer-events-none">
-                    <Sparkles className="absolute -top-2 left-0 h-4 w-4 text-warning animate-bounce" />
-                    <Sparkles className="absolute -bottom-1 right-0 h-3.5 w-3.5 text-warning animate-ping" />
-                    <Sparkles className="absolute top-5 -right-3 h-4 w-4 text-warning animate-pulse" />
+                    <Sparkles className="absolute -top-2 left-0 h-4 w-4 text-amber-400 animate-bounce" />
+                    <Sparkles className="absolute -bottom-1 right-0 h-3.5 w-3.5 text-amber-400 animate-ping" />
+                    <Sparkles className="absolute top-5 -right-3 h-4 w-4 text-amber-400 animate-pulse" />
                   </div>
                 </div>
               </div>
             </div>
 
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Clique no presente para destravar seu <strong className="text-success">Super Desconto</strong> nos planos!
+            <p className="text-xs text-white/70 leading-relaxed">
+              Clique no presente para destravar seu <strong className="text-pink-400">Super Desconto</strong> nos planos!
             </p>
-            <p className="text-[10px] text-warning font-semibold">⚠️ Oferta especial expira em 24 horas.</p>
+            <p className="text-[10px] text-amber-400 font-semibold">⚠️ Oferta especial expira em 3 horas.</p>
  
             <Button
               onClick={handleOpenGift}
               disabled={isOpening}
-              className="w-full h-11 rounded-xl font-bold gradient-primary text-primary-foreground shadow-glow cursor-pointer"
+              className="w-full h-11 rounded-xl font-bold bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_24px_rgba(236,72,153,0.55)] cursor-pointer"
             >
               {isOpening ? "Abrindo..." : "Abrir"}
             </Button>
@@ -606,15 +624,15 @@ function CheckoutPage() {
       <Dialog open={showTrialDialog && !ofertaAtiva && !jaPagou} onOpenChange={(open) => {
         setShowTrialDialog(open);
       }}>
-        <DialogContent className="sm:max-w-md glass border-border/40">
+        <DialogContent className="sm:max-w-md border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white">
           <DialogHeader className="space-y-3 text-center">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary-glow animate-bounce mt-2">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-pink-600/20 border border-pink-500/40 flex items-center justify-center text-pink-400 animate-bounce mt-2">
               <BookOpen className="h-6 w-6" />
             </div>
-            <DialogTitle className="font-display text-xl text-primary-glow font-bold text-center">
+            <DialogTitle className="font-display text-xl text-white font-bold text-center">
               Teste Grátis Liberado! 🚦
             </DialogTitle>
-            <DialogDescription className="text-sm text-muted-foreground leading-relaxed text-center">
+            <DialogDescription className="text-sm text-white/70 leading-relaxed text-center">
               Adoramos ter você aqui! Liberamos um **mini-simulado gratuito com {freeTrialQuestions} questões** para você testar seus conhecimentos e experimentar a nossa plataforma agora mesmo.
             </DialogDescription>
           </DialogHeader>
@@ -625,7 +643,7 @@ function CheckoutPage() {
                 setShowTrialDialog(false);
                 navigate({ to: "/simulado-demo" });
               }}
-              className="w-full h-11 rounded-xl font-bold gradient-primary text-primary-foreground shadow-glow cursor-pointer flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-xl font-bold bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_24px_rgba(236,72,153,0.55)] cursor-pointer flex items-center justify-center gap-2"
             >
               <Sparkles className="h-4 w-4" />
               Fazer Teste Grátis
@@ -641,7 +659,7 @@ function CheckoutPage() {
                 setIsGiftOpened(false);
                 setTimeout(() => setShowGiftDialog(true), 2000);
               }}
-              className="w-full h-11 rounded-xl font-medium text-xs text-muted-foreground hover:text-foreground cursor-pointer hover:bg-secondary/40"
+              className="w-full h-11 rounded-xl font-medium text-xs text-white/70 hover:text-white cursor-pointer hover:bg-white/10"
             >
               Pular e Ver Planos
             </Button>
@@ -674,20 +692,20 @@ function CheckoutPage() {
                   selectPlanSafe(plan.id, 29.90, plan.name);
                 }
               }}
-              className={`glass relative overflow-hidden flex flex-col justify-between transition-all duration-300 cursor-pointer hover:-translate-y-1 hover:shadow-glow ${
+              className={`relative overflow-hidden bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white flex flex-col justify-between transition-all duration-300 cursor-pointer hover:-translate-y-1 hover:shadow-[0_0_40px_rgba(236,72,153,0.25)] ${
                 flashCards ? "flash-card" : ""
               } ${
                 plan.id === "6_months"
-                  ? "border-primary/50 shadow-glow scale-[1.01]"
-                  : "border-border/40 hover:border-primary/20"
+                  ? "border-pink-500/40 shadow-[0_0_40px_rgba(236,72,153,0.25)] scale-[1.01]"
+                  : "border-pink-500/40"
               }`}
             >
               <CardHeader className="pb-4 pt-6">
                 {plan.badge && (
                   <div className={`self-start inline-block mb-3 border text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider max-w-full truncate ${
                     giftOfferActive
-                      ? "bg-success/20 border-success/40 text-success"
-                      : "bg-primary/10 border-primary/20 text-primary-glow"
+                      ? "bg-pink-600 border-pink-500 text-white"
+                      : "bg-pink-600 border-pink-500 text-white"
                   }`}>
                     {plan.badge}
                   </div>
@@ -695,51 +713,51 @@ function CheckoutPage() {
                 <CardTitle className="text-xl flex items-center gap-1.5">
                   {plan.name}
                   {giftOfferActive && (
-                    <Sparkles className="h-4 w-4 text-warning fill-warning" />
+                    <Sparkles className="h-4 w-4 text-amber-400 fill-amber-400" />
                   )}
                 </CardTitle>
-                <CardDescription>{plan.description}</CardDescription>
+                <CardDescription className="text-white/70">{plan.description}</CardDescription>
               </CardHeader>
  
               <CardContent className="space-y-4">
                 <div className="space-y-1">
                   {giftOfferActive ? (
                   <div className="flex flex-col">
-                    <span className="text-[11px] text-muted-foreground line-through">
+                    <span className="text-[11px] text-white/50 line-through">
                       De R$ {plan.oldPrice.toFixed(2).replace(".", ",")}
                     </span>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-4xl font-bold font-display text-primary-glow">
+                      <span className="text-4xl font-bold font-display text-pink-500">
                         R$ {plan.price.toFixed(2).replace(".", ",")}
                       </span>
-                      <span className="inline-block text-[10px] font-bold text-success bg-success/15 border border-success/30 px-1.5 py-0.5 rounded">
+                      <span className="inline-block text-[10px] font-bold text-amber-400 bg-[#3a2410] border border-amber-500/50 px-1.5 py-0.5 rounded">
                         {plan.discount}
                       </span>
                     </div>
                     <div className="mt-1.5 mb-1">
-                      <span className="inline-block bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full font-bold text-sm">
+                      <span className="inline-block bg-pink-600 text-white border border-pink-500 px-3 py-1 rounded-full font-bold text-sm">
                         🔥 Menos de R$ 2,50 por mês
                       </span>
                     </div>
-                    <span className="text-xs text-muted-foreground block">
+                    <span className="text-xs text-white/70 block">
                       {plan.priceLegend}
                     </span>
                   </div>
                   ) : (
                     <div className="flex flex-col">
-                      <span className="text-4xl font-bold font-display text-muted-foreground">
+                      <span className="text-4xl font-bold font-display text-white">
                         R$ {plan.oldPrice.toFixed(2).replace(".", ",")}
                       </span>
-                      <span className="text-xs text-muted-foreground block mt-1">
+                      <span className="text-xs text-white/70 block mt-1">
                         {plan.priceLegend}
                       </span>
                     </div>
                   )}
                 </div>
-                <ul className="text-sm text-muted-foreground space-y-2 pt-2 border-t border-border/10">
+                <ul className="text-sm text-white/85 space-y-2 pt-2 border-t border-white/10">
                   {plan.bulletPoints.map((bp, index) => (
                       <li key={index} className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-pink-400 shrink-0" />
                         {bp}
                       </li>
                   ))}
@@ -749,7 +767,7 @@ function CheckoutPage() {
               <CardFooter className="pt-4">
                 <Button
                   onClick={(e) => { e.stopPropagation(); selectPlanSafe(plan.id, 29.90, plan.name); }}
-                  className="w-full h-11 rounded-xl font-bold cursor-pointer gradient-primary text-primary-foreground shadow-glow"
+                  className="w-full h-11 rounded-xl font-bold cursor-pointer bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_24px_rgba(236,72,153,0.55)]"
                 >
                   {plan.buttonText}
                 </Button>
@@ -761,9 +779,9 @@ function CheckoutPage() {
       </div>
 
       {/* Complete seu cadastro para continuar (pós-pagamento) */}
-      {paymentConfirmed && ofertaAtiva && profile && (
+      {paymentConfirmed && appDecidido && grupoDecidido && ofertaAtiva && profile && (
         <div className="max-w-md mx-auto space-y-3">
-          <div className="rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-center font-bold">
+          <div className="rounded-xl border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white px-4 py-3 text-center font-bold">
             ✅ Pix confirmado! Acesso liberado.</div>
           <CompletarPerfil perfil={profile as any} email={user?.email ?? ""}
             onPronto={() => navigate({ to: "/app", replace: true })} />
@@ -775,12 +793,12 @@ function CheckoutPage() {
         setModalOpen(open);
         if (!open) { stopTimer(); stopPolling(); }
       }}>
-        <DialogContent className="sm:max-w-md glass border-border/40">
+        <DialogContent className="sm:max-w-md border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white">
           <DialogHeader>
             <DialogTitle className="text-center font-display text-xl">
               {CARD_ENABLED && payMethod === "cartao" ? "Pagamento com cartão" : "Pagamento via Pix"}
             </DialogTitle>
-            <DialogDescription className="text-center">
+            <DialogDescription className="text-center text-white/70">
               {CARD_ENABLED && payMethod === "cartao"
                 ? "R$ 29,90 em 1x no cartão de crédito. Dados criptografados pela Efí."
                 : "Acesse o app do seu banco e escaneie o QR Code ou copie a chave abaixo."}
@@ -805,7 +823,7 @@ function CheckoutPage() {
               ] as const).map(([key, label]) => (
                 <input key={key} placeholder={label} value={(card as any)[key]}
                   onChange={(e) => setCard((c) => ({ ...c, [key]: e.target.value }))}
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-background/50 border border-border/20" />
+                  className="w-full px-3 py-2 text-sm rounded-xl bg-black/60 border border-white/15 text-white placeholder:text-white/50" />
               ))}
               <Button onClick={handlePayCard} disabled={cardLoading} className="w-full">
                 {cardLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Pagar R$ 29,90 no cartão"}
@@ -813,16 +831,16 @@ function CheckoutPage() {
             </div>
           ) : pixLoading ? (
             <div className="py-12 flex flex-col items-center justify-center space-y-4">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <p className="text-sm text-muted-foreground">Gerando cobrança Pix...</p>
+              <Loader2 className="h-8 w-8 animate-spin text-pink-500" />
+              <p className="text-sm text-white/70">Gerando cobrança Pix...</p>
             </div>
           ) : paymentConfirmed ? (
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-4">
-              <div className="w-16 h-16 rounded-full bg-success/15 border border-success/40 flex items-center justify-center text-success animate-bounce">
+              <div className="w-16 h-16 rounded-full bg-pink-600/20 border border-pink-500/40 flex items-center justify-center text-pink-400 animate-bounce">
                 <CheckCircle2 className="h-10 w-10" />
               </div>
               <h3 className="text-lg font-bold">Pagamento Confirmado!</h3>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-white/70">
                 Liberando seu acesso e redirecionando para a plataforma...
               </p>
             </div>
@@ -840,35 +858,40 @@ function CheckoutPage() {
                     </div>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-4 font-mono">
+                <div className="flex items-center gap-1.5 text-xs text-white/70 mt-4 font-mono">
                   <Clock className="h-3.5 w-3.5" />
                   <span>Código expira em: </span>
-                  <span className="font-semibold text-foreground">{formatTime(timeLeft)}</span>
+                  <span className="font-semibold text-white">{formatTime(timeLeft)}</span>
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-xs text-muted-foreground block font-medium">Chave Pix Copia e Cola:</label>
+                <label className="text-xs text-white/70 block font-medium">Chave Pix Copia e Cola:</label>
                 <div className="flex gap-2">
                   <input
                     type="text" readOnly value={pixData.pixCopiaECola}
-                    className="flex-1 px-3 py-2 text-xs rounded-xl bg-background/50 border border-border/20 text-muted-foreground font-mono truncate"
+                    className="flex-1 px-3 py-2 text-xs rounded-xl bg-black/60 border border-white/15 text-white/80 font-mono truncate"
                   />
-                  <Button onClick={copyToClipboard} className="shrink-0 h-9 px-3 rounded-xl cursor-pointer">
+                  <Button onClick={copyToClipboard} className="shrink-0 h-9 px-3 rounded-xl cursor-pointer bg-pink-600 hover:bg-pink-500 text-white">
                     <Copy className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-primary/5 border border-primary/10 flex items-center gap-3">
-                <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
-                <span className="text-xs text-muted-foreground">Aguardando confirmação de pagamento do Pix...</span>
+              <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center gap-3">
+                <Loader2 className="h-4 w-4 animate-spin text-pink-500 shrink-0" />
+                <span className="text-xs text-white/70">Aguardando confirmação de pagamento do Pix...</span>
               </div>
             </div>
           ) : null}
         </DialogContent>
       </Dialog>
 
-      {/* Caixinha surpresa do grupo — aparece logo após o pagamento confirmar */}
-      {paymentConfirmed && (
+      {/* 1º acesso pago: baixar o aplicativo ANTES do grupo */}
+      {paymentConfirmed && user && !appDecidido && (
+        <InstalarAppPrimeiroAcesso userId={user.id} onDecidido={() => setAppDecidido(true)} />
+      )}
+
+      {/* Caixinha surpresa do grupo — só depois de decidir o aplicativo */}
+      {paymentConfirmed && appDecidido && (
         <GroupPopups
           userId={user?.id ?? ""}
           whatsappInviteStatus={profile?.whatsapp_invite_status ?? null}
@@ -877,7 +900,7 @@ function CheckoutPage() {
           groupStatus={profile?.group_status ?? null}
           canInviteWhatsappGroup={itensComprados.includes("kit") || itensComprados.includes("grupo")}
           onVisibleChange={(v) => { groupVisibleRef.current = v; }}
-          onDone={() => { if (!ofertaAtiva) navigate({ to: "/app", replace: true }); }}
+          onDone={() => { setGrupoDecidido(true); if (!ofertaAtiva) navigate({ to: "/app", replace: true }); }}
         />
       )}
     </div>

@@ -7,6 +7,7 @@ import { isProfileExpired } from "@/lib/subscription";
 import { fetchLibraryItems } from "@/lib/library";
 import { CATEGORY_LABELS, ESTADOS_UF, ESTADO_NOME, type Category, type EstadoUF } from "@/data/questions";
 import { GroupPopups } from "@/components/WhatsAppGroupPopup";
+import { InstalarAppPrimeiroAcesso, BotaoBaixarApp } from "@/components/InstalarAppPopup";
 import { useAcessoOferta } from "@/lib/entitlements";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { NativePdfModal } from "@/components/NativePdfModal";
@@ -58,6 +59,8 @@ export const Route = createFileRoute("/app")({
 
 function DashboardGate() {
   const { user, profile, isAdmin, loading } = useAuth();
+  // 1º acesso pago: baixar app antes do grupo (grupo só após decidir).
+  const [appDecidido, setAppDecidido] = useState(false);
   const acesso = useAcessoOferta(user?.id, profile?.access_reason, user?.email === SUPER_ADMIN_EMAIL);
   const navigate = useNavigate();
 
@@ -97,8 +100,11 @@ function DashboardGate() {
 
   return (
     <>
-      <DashboardController />
-      {user && profile && profile.status === "ativo" && (
+      <DashboardController temMaterial={!acesso.carregando && acesso.material} />
+      {user && profile && profile.status === "ativo" && profile.access_reason === "pago" && !appDecidido && (
+        <InstalarAppPrimeiroAcesso userId={user.id} onDecidido={() => setAppDecidido(true)} />
+      )}
+      {user && profile && profile.status === "ativo" && (profile.access_reason !== "pago" || appDecidido) && (
         <>
           <GroupPopups
             userId={user.id}
@@ -114,7 +120,7 @@ function DashboardGate() {
   );
 }
 
-function DashboardController() {
+function DashboardController({ temMaterial }: { temMaterial: boolean }) {
   const [activeModule, setActiveModule] = useState<"hub" | "teorico" | "psicotecnico" | "direcao">(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("nexia:active_module");
@@ -142,13 +148,16 @@ function DashboardController() {
     window.dispatchEvent(new Event("nexia:active_module:change"));
   };
 
+  const moduloVisivel = temMaterial || activeModule === "hub" || activeModule === "teorico"
+    ? activeModule
+    : "teorico";
   return (
     <AnimatePresence mode="wait">
-      {activeModule === "hub" ? (
-        <ModuleHub key="hub" onSelect={selectModule} />
-      ) : activeModule === "teorico" ? (
+      {moduloVisivel === "hub" ? (
+        <ModuleHub key="hub" onSelect={selectModule} temMaterial={temMaterial} />
+      ) : moduloVisivel === "teorico" ? (
         <TeoricoDashboard key="teorico" />
-      ) : activeModule === "psicotecnico" ? (
+      ) : moduloVisivel === "psicotecnico" ? (
         <PsicotecnicoDashboard key="psico" />
       ) : (
         <DirecaoDashboard key="direcao" />
@@ -163,8 +172,10 @@ function DashboardController() {
 
 function ModuleHub({
   onSelect,
+  temMaterial,
 }: {
   onSelect: (mod: "teorico" | "psicotecnico" | "direcao") => void;
+  temMaterial: boolean;
 }) {
   const { profile } = useAuth();
 
@@ -189,6 +200,7 @@ function ModuleHub({
       </motion.header>
 
       <div className="flex flex-wrap justify-center gap-3 sm:gap-5">
+        {temMaterial && (
         <motion.button
           type="button"
           initial={{ opacity: 0, scale: 0.85 }}
@@ -201,6 +213,7 @@ function ModuleHub({
           <Brain className="h-7 w-7 transition-transform group-hover:scale-110" />
           <span className="text-xs font-bold sm:text-sm">Psicotécnico</span>
         </motion.button>
+        )}
 
         <motion.button
           type="button"
@@ -215,6 +228,7 @@ function ModuleHub({
           <span className="text-xs font-bold sm:text-sm">Teórico</span>
         </motion.button>
 
+        {temMaterial && (
         <motion.button
           type="button"
           initial={{ opacity: 0, scale: 0.85 }}
@@ -228,6 +242,7 @@ function ModuleHub({
           <span className="text-xs font-bold sm:text-sm">Direção Prática</span>
           <span className="text-[9px] font-semibold uppercase tracking-wide text-primary-glow">Acessar</span>
         </motion.button>
+        )}
       </div>
 
       <div className="mx-auto max-w-4xl">
@@ -335,6 +350,10 @@ function TeoricoDashboard() {
               <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
+        </div>
+
+        <div className="mt-6">
+          <BotaoBaixarApp />
         </div>
 
         <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold mt-5 mb-2">

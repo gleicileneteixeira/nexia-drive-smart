@@ -1,5 +1,5 @@
-// Oferta 24h no servidor: config/cupom do app_settings, total só aqui.
-import { parseConfig, totalServidor, totalComCupom, cupomValido, dentroDaJanela, itensPermitidos, ENTITLEMENTS, type ConfigOferta, type Cupom, type ItemOferta } from "@/lib/oferta-24h";
+// Oferta 3h no servidor: config/código live do app_settings, total só aqui.
+import { parseConfig, totalServidor, cupomValido, dentroDaJanela, itensPermitidos, ENTITLEMENTS, type ConfigOferta, type Cupom, type ItemOferta } from "@/lib/oferta-24h";
 
 export async function lerOfertaServidor(): Promise<{ cfg: ConfigOferta; cupom: Cupom | null }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -15,22 +15,29 @@ export async function lerOfertaServidor(): Promise<{ cfg: ConfigOferta; cupom: C
 /** Valida itens pela janela/toggles e calcula total (cupom da live). */
 export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: ConfigOferta, cupom: Cupom | null, codigoCupom?: string) {
   const dentro = dentroDaJanela(cadastroEm, cfg);
-  const permitidos = itensPermitidos(dentro, cfg);
+  const codigoLiveOk = Boolean(codigoCupom && cupomValido(cupom, codigoCupom));
+  // Código da live ligado: Kit R$29,90 mesmo depois das 3h.
+  const permitidos = codigoLiveOk && cfg.ativa
+    ? [...new Set<ItemOferta>(["kit", ...itensPermitidos(dentro, cfg)])]
+    : itensPermitidos(dentro, cfg);
+  if (!Array.isArray(itens)) return null;
   const unicos = [...new Set(itens)];
   if (!unicos.length || unicos.some((i) => !permitidos.includes(i))) return null;
   if (unicos.includes("kit") && unicos.length > 1) return null;
   if (!unicos.includes("kit") && !unicos.includes("simulado")) return null;
   const subtotal = totalServidor(unicos, cfg);
-  if (subtotal === null) return null;
-  const total = codigoCupom ? totalComCupom(subtotal, cupom, codigoCupom) : subtotal;
-  return { dentro, itens: unicos, subtotal, total, desconto: Math.round((subtotal - total) * 100) / 100,
-    cupomAplicado: Boolean(codigoCupom && cupomValido(cupom, codigoCupom)) };
+  if (subtotal === null || subtotal <= 0) return null;
+  // Código da live SÓ libera o Kit a R$29,90: nenhum desconto extra,
+  // mesmo se um cupom antigo salvo tiver valor percentual/fixo.
+  return { dentro, itens: unicos, subtotal, total: subtotal, desconto: 0,
+    cupomAplicado: Boolean(codigoLiveOk && unicos.includes("kit")) };
 }
 
 export const planTypeOferta = (itens: ItemOferta[]) => `oferta:${itens.join("+")}`;
 export function itensDoPlanType(planType: string | null | undefined): ItemOferta[] {
   if (!planType?.startsWith("oferta:")) return ["kit"];
-  return planType.slice(7).split("+").filter(Boolean) as ItemOferta[];
+  const validos: ItemOferta[] = ["kit", "simulado", "material", "grupo"];
+  return planType.slice(7).split("+").filter((i): i is ItemOferta => validos.includes(i as ItemOferta));
 }
 
 /** Grava entitlements + uso do cupom; tabela ausente não quebra a liberação. */
@@ -44,10 +51,6 @@ export async function registrarCompraOferta(userId: string, txid: string, planTy
         { onConflict: "user_id,recurso" });
       if (error) console.warn("entitlements não gravados:", error.message);
     }
-    if (cupomCodigo && desconto && desconto > 0) {
-      const { error } = await supabaseAdmin.from("cupom_usos")
-        .insert({ codigo: cupomCodigo.toUpperCase(), user_id: userId, txid, desconto });
-      if (error) console.warn("cupom_usos não gravado:", error.message);
-    }
+    // Código da live NÃO fica armazenado (pedido dela): sem histórico.
   } catch (e) { console.warn("registrarCompraOferta falhou:", e); }
 }

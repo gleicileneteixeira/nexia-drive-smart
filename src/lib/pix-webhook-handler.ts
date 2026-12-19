@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { getPixCharge } from "@/lib/efi-pay.server";
 import { getPlanDays } from "@/lib/subscription";
 import { triggerWebhook } from "@/services/webhookService";
 
@@ -42,8 +43,7 @@ export async function handlePixWebhook(request: Request): Promise<Response> {
           const isApproved =
             rawStatus === "CONCLUIDA" ||
             rawStatus === "REALIZADO" ||
-            rawStatus === "PAID" ||
-            rawStatus === "ATIVA";
+            rawStatus === "PAID";
 
           // Dados do perfil para o webhook e para a mensagem de boas-vindas.
           const { data: profile } = await supabaseAdmin
@@ -75,17 +75,38 @@ export async function handlePixWebhook(request: Request): Promise<Response> {
             continue;
           }
 
+          // SEGURANÇA: nunca ativar só pelo corpo do aviso (qualquer um pode
+          // forjar um POST com um txid real). Confirmar direto na Efí:
+          // cobrança CONCLUIDA e valor pago >= tx.amount (valor definido no
+          // servidor na criação, já com kit/grupo/cupom — sem preço fixo
+          // aqui). Divergência ou erro na verificação = não ativa; o
+          // polling do checkout reconcilia depois se o pagamento for real.
+          try {
+            const cob = await getPixCharge(txid);
+            const esperadoCentavos = Math.round((Number(tx.amount) || 0) * 100);
+            const pagoCentavos = Math.round(cob.valorPago * 100);
+            if (cob.status !== "CONCLUIDA" || esperadoCentavos <= 0 || pagoCentavos < esperadoCentavos) {
+              console.warn(
+                `Webhook Pix NÃO confirmado na Efí para txid ${txid}: ` +
+                  `status=${cob.status} valorPago=${cob.valorPago} ` +
+                  `esperado=${tx.amount}. Acesso NÃO liberado.`
+              );
+              continue;
+            }
+          } catch (verifyErr) {
+            console.error(
+              `Webhook Pix: falha ao verificar txid ${txid} na Efí, ` +
+                `acesso NÃO liberado por este aviso:`,
+              verifyErr
+            );
+            continue;
+          }
+
           // Se o polling do checkout / reconciliação já tinha confirmado esta
           // cobrança, a boas-vindas já foi enviada por lá — não repete.
           const alreadyPaid = tx.status === "CONCLUIDA";
 
-          // 2. Update transaction status
-          await supabaseAdmin
-            .from("pix_transactions")
-            .update({ status: "CONCLUIDA", updated_at: new Date().toISOString() })
-            .eq("txid", txid);
-
-          // 3. Update user status to active, with the period counted from the
+          // 2. Update user status to active, with the period counted from the
           // charge creation date (never from "now"), so a re-delivered or retried
           // webhook cannot grant extra time for free.
           const days = getPlanDays(tx.plan_type, tx.amount);
@@ -93,7 +114,7 @@ export async function handlePixWebhook(request: Request): Promise<Response> {
           const expires = new Date(base);
           expires.setDate(expires.getDate() + days);
 
-          await supabaseAdmin
+          const { data: perfilAtivado, error: perfilErr } = await supabaseAdmin
             .from("profiles")
             .update({
               status: "ativo",
@@ -101,9 +122,23 @@ export async function handlePixWebhook(request: Request): Promise<Response> {
               access_reason: "pago",
               updated_at: new Date().toISOString(),
             })
-            .eq("id", tx.user_id);
-
+            .eq("id", tx.user_id)
+            .select("id");
+          if (perfilErr || !perfilAtivado?.length) {
+            // Pagou mas NÃO liberou (ex.: trigger uf quebrado): erro
+            // visível + 500 para a Efí reenviar; polling também repara.
+            console.error(`Webhook Pix: tx ${txid} paga, perfil ${tx.user_id} NÃO ativado:`, perfilErr ?? "perfil não encontrado");
+            return new Response(JSON.stringify({ error: "perfil_nao_ativado" }), {
+              status: 500, headers: { "Content-Type": "application/json" } });
+          }
           console.log(`Usuário ${tx.user_id} ativado com sucesso.`);
+          // Só agora marca CONCLUIDA: perfil falhando antes mantém a tx
+          // ATIVA p/ reentrega/polling repararem sem perder boas-vindas.
+          const { error: txUpdateErr } = await supabaseAdmin
+            .from("pix_transactions")
+            .update({ status: "CONCLUIDA", updated_at: new Date().toISOString() })
+            .eq("txid", txid);
+          if (txUpdateErr) console.error(`Webhook Pix: perfil ativado, tx ${txid} não marcada:`, txUpdateErr);
 
           // Disparo do webhook global de pagamento aprovado (não bloqueia).
           triggerWebhook("PAYMENT_APPROVED", userData, {
@@ -112,11 +147,16 @@ export async function handlePixWebhook(request: Request): Promise<Response> {
           });
 
           // Disparo automático da mensagem de boas-vindas via ViperConnect (não bloqueia o webhook)
-          if (!alreadyPaid) {
-            const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
-            { const { registrarCompraOferta } = await import("@/lib/oferta-servidor.server");
+          { const { registrarCompraOferta } = await import("@/lib/oferta-servidor.server");
             await registrarCompraOferta(tx.user_id, txid, tx.plan_type); }
-            await sendPixWelcomeForUser(tx.user_id);
+          if (!alreadyPaid) {
+            try {
+              const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
+              await sendPixWelcomeForUser(tx.user_id);
+            } catch (err) {
+              // Falha de WhatsApp não bloqueia grupo nem vira 500.
+              console.error("Boas-vindas Pix falhou (webhook segue):", err);
+            }
           }
 
           // Adição automática ao grupo "Mão na Roda" (só quem pagou). Também

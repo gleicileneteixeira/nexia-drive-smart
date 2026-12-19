@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { isProfileExpired } from "@/lib/subscription";
 import { triggerWebhook } from "@/services/webhookService";
 import { CADASTRO_IMAGEM } from "@/lib/cadastro-imagem";
+import { COMO_CONHECEU } from "@/lib/perfil";
 
 export const Route = createFileRoute("/cadastro")({
   component: CadastroPage,
@@ -79,6 +80,7 @@ function CadastroPage() {
   
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [comoConheceu, setComoConheceu] = useState("");
   
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
@@ -178,6 +180,7 @@ function CadastroPage() {
               employment_other: null,
               uf: null,
               etapa_atual: null,
+              como_conheceu: comoConheceu || null,
             },
           });
 
@@ -242,6 +245,7 @@ function CadastroPage() {
                   employment_other: null,
                   uf: null,
                   etapa_atual: null,
+                  como_conheceu: comoConheceu || null,
                 },
               });
               if (retryCreate.success && retryCreate.userId) {
@@ -722,6 +726,17 @@ function CadastroPage() {
                 </p>
               </div>
             </>
+          )}
+
+          {mode === "signup" && (
+            <div>
+              <Label htmlFor="como-conheceu">Como você conheceu a gente?<Ajuda texto="Ajuda a gente a saber onde você nos encontrou." /></Label>
+              <select id="como-conheceu" value={comoConheceu} onChange={(e) => setComoConheceu(e.target.value)}
+                className="w-full rounded-md border border-border/30 bg-background/40 px-3 py-2 text-sm">
+                <option value="">Selecione (opcional)</option>
+                {COMO_CONHECEU.map((o) => <option key={o.valor} value={o.valor}>{o.label}</option>)}
+              </select>
+            </div>
           )}
 
           <div>

@@ -62,10 +62,10 @@ export function GlassTopbar({
         <Link
           to={logoHref}
           onClick={onLogoClick}
-          className="gradient-primary w-9 h-9 shrink-0 flex items-center justify-center text-primary-foreground font-black shadow-glow rounded-xl"
+          className="w-9 h-9 shrink-0 flex items-center justify-center"
           aria-label="CNH Fora da Caixinha — início"
         >
-          <span aria-hidden="true">🚗</span>
+          <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-full w-full object-contain drop-shadow-[0_0_8px_rgba(236,72,153,0.55)]" />
         </Link>
 
         {/* Contexto da página */}
