@@ -80,10 +80,10 @@ export function GlassSidebar({
       <div className={cn("flex items-center gap-2.5 px-3 pt-3.5 pb-2", collapsed && "justify-center px-2")}>
         <Link
           to={logoHref}
-          className="gradient-primary w-10 h-10 shrink-0 flex items-center justify-center text-primary-foreground font-black shadow-glow rounded-2xl"
+          className="w-10 h-10 shrink-0 flex items-center justify-center"
           aria-label="CNH Fora da Caixinha — início"
         >
-          <span aria-hidden="true">🚗</span>
+          <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-full w-full object-contain drop-shadow-[0_0_8px_rgba(236,72,153,0.55)]" />
         </Link>
         {!collapsed && (
           <div className="min-w-0 flex-1">

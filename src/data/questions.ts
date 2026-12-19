@@ -1483,11 +1483,11 @@ const QUESTIONS_A: Question[] = [
         id: "q27",
         category: "legislacao",
         statement: "Para habilitar-se na categoria D, quais idade, tempo de habilitação e histórico são exigidos?",
-        options: ["Dezoito anos e um ano de categoria B, sem verificar pontos ou infrações anteriores no prontuário do condutor.", "Vinte e um anos, dois anos de B ou um de C e não ter cometido infração grave ou gravíssima nos últimos doze meses.", "Vinte e um anos, um ano de categoria B e curso especializado aprovado, sem exigência de histórico de infrações no prontuário.", "Vinte e um anos, dois anos de categoria B, dispensado o exame toxicológico previsto na regulamentação do CONTRAN."],
+        options: ["Dezoito anos e um ano de categoria B, sem verificar pontos ou infrações anteriores no prontuário do condutor.", "Vinte e um anos, dois anos de B ou um de C e no máximo uma infração gravíssima em doze meses.", "Vinte e um anos, um ano de categoria B e curso especializado aprovado, sem exigência de histórico de infrações no prontuário.", "Vinte e um anos, dois anos de categoria B, dispensado o exame toxicológico previsto na regulamentação do CONTRAN."],
         correctIndex: 1,
-        explanation: "Correta letra B: para D, vinte e um anos, dois de B ou um de C e não ter infração grave ou gravíssima nem ser reincidente em médias nos últimos 12 meses (art. 145 do CTB). A habilitação na categoria D exige idade mínima, tempo anterior de habilitação e histórico sem infrações graves nos últimos 12 meses. Condutor com categoria B quer passar para D para dirigir ônibus e van escolar.",
-        detailedExplanation: "Para habilitar-se na categoria D (ônibus, vans e transporte de passageiros com mais de 8 lugares), o condutor deve ter no mínimo 21 anos, estar habilitado há pelo menos 2 anos na categoria B ou há 1 ano na C, e não ter cometido NENHUMA infração grave ou gravíssima, nem ser reincidente em infrações médias nos últimos 12 meses.",
-        legalBase: "Art. 145 do CTB",
+        explanation: "Correta letra B: para a D são 21 anos, dois anos de B ou um de C e, no histórico, no máximo uma infração gravíssima nos últimos 12 meses. Repara na casca: não é \"nenhuma grave ou gravíssima\" — a lei só limita a gravíssima, e permite uma.",
+        detailedExplanation: "Para habilitar-se na categoria D (ônibus, vans e transporte de passageiros com mais de 8 lugares), o condutor deve ter no mínimo 21 anos, estar habilitado há pelo menos 2 anos na categoria B ou há 1 ano na C, e não ter cometido mais de uma infração gravíssima nos últimos 12 meses. Uma gravíssima ainda passa; duas, não — é como ter uma única ficha de tolerância.",
+        legalBase: "CTB, art. 145, I a III",
         incidence: "media",
         difficulty: 2
     },
@@ -2456,13 +2456,13 @@ const QUESTIONS_A: Question[] = [
         id: "qp50",
         category: "direcao-defensiva",
         statement: "Em rodovia de pista dupla, como usar os faróis durante o dia e durante a noite?",
-        options: ["Manter farol alto sempre aceso em rodovia para ampliar a visibilidade, com ou sem outros veículos à frente.", "Usar farol baixo em rodovia mesmo de dia e, à noite, farol alto, reduzindo ao cruzar outro veículo.", "Usar farol baixo à noite e farol alto apenas durante o dia em rodovia.", "Substituir o farol baixo pela luz de neblina à noite, por ser eficiente e econômica."],
+        options: ["Manter farol alto sempre aceso na pista dupla, de dia e de noite, mesmo cruzando outros veículos.", "De dia, o farol baixo não é obrigatório na pista dupla; à noite, usar o farol baixo.", "Usar farol baixo apenas durante o dia e apagar os faróis ao anoitecer na pista dupla.", "Substituir o farol baixo pela luz de neblina à noite, por ser eficiente e econômica na via."],
         correctIndex: 1,
-        explanation: "Correta letra B: farol baixo aceso de dia em rodovia; à noite, alto com redução ao cruzar ou seguir. Arts. 40 e 250 do CTB. A iluminação em rodovia precisa garantir visibilidade do condutor sem ofuscar os veículos em sentido contrário, de dia e de noite.",
-        detailedExplanation: "O CTB manda usar farol baixo durante o dia em rodovias, isso é obrigatório desde 2016. À noite, o farol alto ajuda a ver melhor, mas deve ser reduzido ao cruzar com outro carro ou ao seguir um, pra não ofuscar a visão de quem vem. Lembre-se, a luz de neblina não substitui o farol baixo e só deve ser usada em situações de muita chuva ou neblina.",
-        legalBase: "Art. 40, II e III / Art. 250 do CTB",
-        commonMistake: "Muita gente pensa que pode deixar o farol alto ligado sempre, mas tem que saber quando reduzir.",
-        tip: "Farol baixo em rodovias (dia). Farol alto à noite, reduzindo ao cruzar/seguir.",
+        explanation: "Correta letra B: na pista dupla, de dia o farol baixo não é obrigatório; à noite, farol baixo aceso. A obrigação de dia vale para pista simples fora do perímetro urbano (fora da cidade), quando o carro não tem DRL (luz de condução diurna, aquela luzinha que acende sozinha).",
+        detailedExplanation: "Muita gente decora \"rodovia de dia = farol baixo\" e erra na pista dupla. A regra de hoje só obriga de dia na pista simples, fora do perímetro urbano e sem DRL. Na pista dupla, de dia é facultativo; à noite, o farol baixo é obrigatório, e o alto só onde não há iluminação, reduzindo ao cruzar ou seguir outro veículo, para não ofuscar (cegar) quem vem.",
+        legalBase: "CTB, art. 40, I e II, e § 2º",
+        commonMistake: "Achar que farol baixo de dia é obrigatório em toda rodovia; na pista dupla, não é.",
+        tip: "Pista dupla de dia: facultativo. Pista simples fora da cidade: farol baixo ou DRL.",
         incidence: "alta",
         difficulty: 2
     },
@@ -4172,11 +4172,11 @@ const QUESTIONS_A: Question[] = [
         id: "nova_exame_pratico_velocidade_inadequada_04",
         category: "legislacao",
         statement: "Durante o exame prático, um candidato mantém velocidade inadequada sob chuva intensa e pista escorregadia. Como essa falta é classificada?",
-        options: ["Falta eliminatória, com reprovação imediata do candidato no exame prático.", "Falta grave, com perda de 3 pontos na ficha de avaliação do exame prático.", "Falta média, com perda de 2 pontos na nota atribuída ao candidato avaliado.", "Falta leve, com perda de 1 ponto na pontuação registrada na ficha de avaliação."],
+        options: ["Falta eliminatória, com reprovação imediata do candidato no exame prático.", "Falta grave, com perda de 4 pontos na ficha de avaliação do exame prático.", "Falta média, com perda de 2 pontos na nota atribuída ao candidato avaliado.", "Falta leve, com perda de 1 ponto na pontuação registrada na ficha de avaliação."],
         correctIndex: 1,
-        explanation: "Correta letra B: Correta: velocidade inadequada em condição adversa é falta grave, conforme Resolução Contran nº 789/2020.",
-        detailedExplanation: "Quando a pista tá escorregadia e a chuva tá forte, acelerar demais é uma falta grave. Isso vale 3 pontos a menos na sua avaliação do exame prático.",
-        legalBase: "Resolução CONTRAN nº 789/2020, Anexo (Tabela de Faltas no Exame Prático)",
+        explanation: "Correta letra B: velocidade inadequada em condição adversa (chuva, pista escorregadia) é falta grave no exame prático, e falta grave vale 4 pontos.",
+        detailedExplanation: "Quando a pista tá escorregadia e a chuva tá forte, manter velocidade inadequada é falta grave. Na regra atual do exame, falta grave desconta 4 pontos — o 3 pontos era da tabela antiga. Pensa numa conta de padaria: mudou a tabela de preços, não adianta pagar pelo preço velho.",
+        legalBase: "Resolução CONTRAN nº 1.020/2025 (faltas no exame prático)",
         commonMistake: "Muita gente acha que velocidade inadequada é eliminação direta, mas não é bem assim.",
         tip: "Condições ruins = Velocidade baixa.",
         incidence: "alta",
@@ -4279,13 +4279,13 @@ const QUESTIONS_A: Question[] = [
         id: "nova_exame_pratico_preferencia_pedestre_11",
         category: "legislacao",
         statement: "No exame prático, um candidato converte à direita sem ceder preferência ao pedestre que atravessa na faixa. Quantos pontos essa falta gera na avaliação?",
-        options: ["Falta eliminatória, com reprovação imediata do candidato no exame de direção.", "Perda de 3 pontos na ficha, por se tratar de falta grave no exame prático.", "Perda de 2 pontos na ficha, por se tratar de falta média no exame prático.", "Perda de 1 ponto na ficha, por se tratar de falta leve no exame prático."],
+        options: ["Falta eliminatória, com reprovação imediata do candidato no exame de direção.", "Perda de 4 pontos na ficha, por se tratar de falta grave no exame prático.", "Perda de 2 pontos na ficha, por se tratar de falta média no exame prático.", "Perda de 1 ponto na ficha, por se tratar de falta leve no exame prático."],
         correctIndex: 1,
-        explanation: "Correta letra B: Correta: não ceder ao pedestre na conversão é falta grave, conforme Resolução Contran nº 789/2020.",
-        detailedExplanation: "Se você não parar para deixar o pedestre passar na conversão, isso conta como uma falta GRAVE. Isso significa que você vai perder 3 pontos na sua avaliação.",
-        legalBase: "Resolução CONTRAN nº 789/2020 (Anexo V - Faltas no Exame de Direção)",
-        commonMistake: "Muita gente pensa que não dar preferência ao pedestre na conversão é motivo de eliminação direta, mas é só uma falta grave.",
-        tip: "Não parar para o pedestre na conversão = Falta Grave (Perde 3 pontos).",
+        explanation: "Correta letra B: não ceder preferência ao pedestre na faixa, ao converter, é falta grave no exame prático, e falta grave vale 4 pontos.",
+        detailedExplanation: "Se você não parar para deixar o pedestre passar na faixa durante a conversão, isso conta como falta GRAVE e desconta 4 pontos na avaliação atual — o 3 pontos era da tabela antiga. É como atravessar na frente de quem já está na faixa: a preferência é de quem está a pé.",
+        legalBase: "Resolução CONTRAN nº 1.020/2025 (faltas no exame prático); CTB, art. 214",
+        commonMistake: "Muita gente pensa que não dar preferência ao pedestre na conversão é eliminação direta, ou que vale 3 pontos da tabela antiga.",
+        tip: "Não parar para o pedestre na conversão = falta grave (perde 4 pontos).",
         incidence: "alta",
         trap: true,
         difficulty: 3
@@ -7860,12 +7860,12 @@ const QUESTIONS_A: Question[] = [
     {
         id: "yt_legtransito_aula035_placa_sau3_01",
         category: "placas",
-        statement: "Durante viagem longa por rodovia, o condutor procura local para pernoitar e encontra a placa de serviços auxiliares SAU-3. A informação transmitida por essa sinalização de indicação é a existência de:",
+        statement: "Durante viagem longa por rodovia, o condutor procura local para pernoitar e encontra a placa de serviços auxiliares SAU-13. A informação transmitida por essa sinalização de indicação é a existência de:",
         options: ["área de descanso, destinada apenas à parada breve de veículos.", "ponto de parada, destinado ao embarque de passageiros de ônibus urbano.", "local de hospedagem, destinado ao repouso e pernoite noturno.", "posto de socorro médico, destinado ao atendimento de emergência."],
         correctIndex: 2,
-        explanation: "Correta letra C: o símbolo da cama indica local com hospedagem — hotel ou pousada. A placa azul não obriga nada (quem obriga é a placa de regulamentação, circular); não é ponto de ônibus; e não é hospital, que teria a cruz vermelha.",
-        legalBase: "Anexo II do CTB — SAU-3",
-        commonMistake: "Ver a cama e pensar em descanso de doente — a cruz vermelha é que indica hospital; cama azul é hotel ou pousada.",
+        explanation: "Correta letra C: a SAU-13, com o símbolo da cama, indica local com hospedagem — hotel ou pousada para pernoitar. A placa azul não obriga nada (quem obriga é a placa de regulamentação, a circular vermelha); não é ponto de ônibus, nem hospital, que teria a cruz vermelha.",
+        legalBase: "Anexo II do CTB — SAU-13 (hospedagem)",
+        commonMistake: "Confundir os códigos: SAU-3 é câmbio (troca de marchas no trecho); cama azul de hotel é SAU-13.",
         incidence: "media",
         trap: true,
         difficulty: 2
@@ -8033,7 +8033,7 @@ const QUESTIONS_A: Question[] = [
     {
         id: "yt_legtransito_aula015_placa_a31_01",
         category: "placas",
-        statement: "A placa de advertência A-31 alerta para trânsito de animais na pista, típico de trecho sem cercamento da faixa de domínio. Onde essa sinalização é mais comum?",
+        statement: "A placa de advertência A-31 alerta para trânsito de tratores e máquinas agrícolas na pista, típico de trecho rural. Onde essa sinalização é mais comum?",
         options: ["Em estradas rurais, nas proximidades de fazendas e pastagens.", "Em vias arteriais urbanas, junto a terminais de passageiros e cargas.", "Em rodovias duplicadas, próximo a praças de pedágio lateral.", "Em vias coletoras urbanas, junto a centros comerciais locais."],
         correctIndex: 0,
         explanation: "Correta letra A: a A-31 mostra um trator, uma máquina agrícola — ela alerta para veículos agrícolas, mais comuns em estradas rurais, próximo a fazendas. Trator não circula em estacionamento, túnel ou viaduto.",
@@ -9119,12 +9119,12 @@ const QUESTIONS_A: Question[] = [
     {
         id: "yt_legtransito_aula033_placa_frente_esquerda_01",
         category: "placas",
-        statement: "A placa R-25a está à frente. O que o motorista pode fazer?",
+        statement: "A placa R-25c está à frente. O que o motorista pode fazer?",
         options: ["Virar à direita.", "Virar à esquerda apenas se não houver veículos atrás.", "Escolher entre seguir em frente ou virar à direita.", "Seguir em frente ou virar à esquerda."],
         correctIndex: 3,
-        explanation: "Correta letra D: a placa diz em frente ou à esquerda — siga em frente ou vire à esquerda. Não pode virar à direita, não fala nada de estacionar e esperar, e não fala nada de retorno.",
-        legalBase: "Anexo II do CTB — R-25a",
-        commonMistake: "Achar que pode virar à direita — a placa só permite em frente ou à esquerda.",
+        explanation: "Correta letra D: a R-25c diz em frente ou à esquerda — siga em frente ou vire à esquerda. Não pode virar à direita. Pensa nas setinhas da placa: só valem os caminhos que a seta desenha.",
+        legalBase: "Anexo II do CTB — R-25c (siga em frente ou à esquerda)",
+        commonMistake: "Confundir os códigos: R-25a é só \"vire à esquerda\"; em frente ou à esquerda é R-25c.",
         incidence: "media",
         trap: true,
         difficulty: 2
@@ -13546,11 +13546,11 @@ const QUESTIONS_B: Question[] = [
     {
         id: "l05_210",
         category: "legislacao",
-        statement: "A renovação automática da habilitação NÃO se aplica nas hipóteses abaixo, EXCETO a:",
-        options: ["Condutores com idade a partir de 70 anos.", "Condutores cujo prazo de validade tenha sido reduzido por recomendação do médico (art. 147, § 4º).", "Condutores a partir de 50 anos, para mais de uma renovação.", "Condutor de 45 anos, cadastrado no RNPC e sem redução de prazo recomendada pelo médico."],
+        statement: "Sobre a renovação automática da habilitação de quem está no RNPC, todas estão corretas, EXCETO:",
+        options: ["Vale para o condutor cadastrado no RNPC ao término da validade da CNH ou da ACC.", "Dispensa os procedimentos do art. 147, salvo os exames de aptidão física e mental.", "A idade de 70 anos, por si só, não impede o condutor cadastrado de renovar assim.", "Dispensa também o exame de aptidão física e mental, por ser tudo automático."],
         correctIndex: 3,
-        explanation: "Correta letra D: O § 8º exclui os de 70 anos ou mais, os que têm prazo reduzido e as renovações adicionais para quem tem 50 anos ou mais. A D descreve quem pode usar a renovação automática, e por isso é a exceção. A \"dupla negativa\" (NÃO. EXCETO) é o que confunde. A renovação automática da CNH tem hipóteses e exceções definidas na lei de trânsito, conforme a idade do condutor e o prazo do exame.",
-        legalBase: "Art. 268-A, §§ 7º e 8º, do CTB",
+        explanation: "Correta letra D: ela é a exceção porque exagera no \"automático\". Renova sozinho o papel, mas o exame de aptidão física e mental (o exame médico) continua. É como renovar a assinatura sem ir à loja: o cadastro renova, mas a conferência de saúde não some. As travas de idade de 50/70 anos eram de regra que não entrou na lei vigente.",
+        legalBase: "CTB, art. 268-A, § 7º (redação da Lei 15.428/2026)",
         incidence: "alta",
         trap: true,
         difficulty: 3,
@@ -17472,9 +17472,10 @@ const QUESTIONS_B: Question[] = [
         category: "legislacao",
         statement: "Ao estacionar paralelamente à guia da calçada, o afastamento máximo permitido é de:",
         options: ["0,5 metro", "0,8 metro", "1 metro", "1,5 metro."],
-        correctIndex: 2,
-        explanation: "Correta letra C: afastado mais de um metro da guia é irregular. O estacionamento paralelo deve respeitar afastamento em relação à guia, para não atrapalhar os pedestres nem a circulação.",
-        commonMistake: "A troca do valor.",
+        correctIndex: 0,
+        explanation: "Correta letra A: coladinho na guia, no máximo meio metro (0,5 m). Passou de 50 cm até 1 m já é infração leve; mais de 1 m, grave. Pensa assim: meio metro é mais ou menos um passo curto — mais que isso, o carro já invade a rua.",
+        legalBase: "CTB, art. 181, II e III",
+        commonMistake: "Achar que só erra depois de 1 metro; o limite permitido é 0,5 metro.",
         incidence: "media",
         trap: true,
         difficulty: 3
@@ -19131,7 +19132,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_04",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Em cruzamento de vias arteriais com grande tráfego e travessia sinalizada, o semáforo alterna os direitos de passagem. A função principal dessa sinalização é:",
         options: ["Advertir sobre obra temporária executada no trecho da via.", "Regular a circulação, alternando a passagem de veículos e pedestres.", "Regulamentar a velocidade máxima permitida no trecho sinalizado.", "Indicar destinos, distâncias percorridas e serviços disponíveis aos usuários."],
         correctIndex: 1,
@@ -19217,7 +19218,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_10",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Durante a recuperação de um trecho de via coletora, a equipe instala placas, cones e cavaletes para orientar o desvio provisório do tráfego local. A cor predominante dessa sinalização temporária de obras e serviços é:",
         options: ["O vermelho, usado nas placas de regulamentação de parada obrigatória.", "O azul, usado nas placas de indicação de serviços auxiliares ao usuário.", "O verde, usado nas placas de orientação de destinos e distâncias na via.", "O laranja, usado para destacar situações temporárias, obras e desvios."],
         correctIndex: 3,
@@ -19274,7 +19275,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_14",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Um motorista vê uma placa que proíbe a mudança de faixa, seguida de uma segunda placa em cinza. O que isso significa?",
         options: ["A mudança de faixa é proibida durante todo o trecho", "A mudança é proibida apenas na primeira placa", "A primeira placa permite e a segunda proíbe", "O condutor pode mudar de faixa a partir da segunda placa"],
         correctIndex: 3,
@@ -19360,7 +19361,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_20",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Na sinalização horizontal, a área destinada à travessia de pedestres é delimitada por marcas longitudinais paralelas ao fluxo de veículos. Essa faixa de travessia é caracterizada:",
         options: ["Por listras brancas largas, dispostas na direção do fluxo de trânsito.", "Por listras amarelas estreitas, dispostas transversalmente à pista de rolamento.", "Por uma linha contínua branca, acompanhada de legenda no pavimento.", "Por uma linha seccionada amarela, com símbolos pintados no asfalto."],
         correctIndex: 0,
@@ -19448,7 +19449,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_26",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Linhas de retenção, faixas de travessia, setas e marcas de canalização orientam os veículos na avenida. Esse conjunto pintado no pavimento é a sinalização:",
         options: ["Vertical, formada pelas placas instaladas nas laterais e sobre a via.", "Horizontal, formada por marcas, linhas e inscrições no pavimento.", "Semafórica, formada pelos focos luminosos de controle do cruzamento.", "Sonora, formada por dispositivos que emitem avisos aos pedestres."],
         correctIndex: 1,
@@ -19504,7 +19505,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_30",
-        category: "sinalizacao",
+        category: "placas",
         statement: "O que indica uma linha tracejada branca no asfalto?",
         options: ["Proibição de mudança de faixa", "Separação de fluxos em sentidos opostos", "Separação de faixas no mesmo sentido, permitindo a ultrapassagem quando seguro", "Área de estacionamento"],
         correctIndex: 2,
@@ -19607,7 +19608,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_37",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Qual é a principal diferença entre placas de regulamentação e placas de advertência?",
         options: ["Regulamentação indica serviços e advertência indica direções", "Regulamentação é amarela e advertência é vermelha", "Ambas têm a mesma função", "A regulamentação impõe regras e obrigações, enquanto a advertência alerta sobre perigos e situações que exigem atenção"],
         correctIndex: 3,
@@ -19648,7 +19649,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_40",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Em pista simples, uma linha contínua amarela separa os fluxos de sentidos opostos ao longo de um trecho de visibilidade reduzida. Essa marca longitudinal indica ao condutor a:",
         options: ["proibição de ultrapassar e de transpor a linha para o outro sentido.", "permissão de ultrapassar, desde que não venha veículo em sentido contrário.", "separação de faixas de mesmo sentido, permitindo a mudança de faixa.", "delimitação de área de estacionamento junto ao bordo da pista."],
         correctIndex: 0,
@@ -19676,7 +19677,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_42",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Qual é a função dos dispositivos auxiliares de sinalização, como tachões e balizadores?",
         options: ["Servir apenas como decoração", "Aumentar a segurança e organizar o trânsito, especialmente à noite", "Substituir as placas de trânsito", "Indicar a velocidade máxima permitida"],
         correctIndex: 1,
@@ -19689,7 +19690,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_43",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Qual é a diferença entre uma linha branca e uma linha amarela na sinalização horizontal?",
         options: ["A linha branca proíbe ultrapassagem e a amarela permite", "Não há diferença entre elas", "A linha branca separa faixas no mesmo sentido e a amarela separa fluxos em sentidos opostos", "A linha branca indica proibição e a amarela indica permissão"],
         correctIndex: 2,
@@ -19833,7 +19834,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "sh_placas_54",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Qual é a diferença entre uma linha contínua e uma linha tracejada na sinalização horizontal?",
         options: ["A linha contínua proíbe a ultrapassagem e a tracejada permite quando seguro", "A linha contínua permite e a tracejada proíbe", "Não há diferença", "A linha contínua indica estacionamento"],
         correctIndex: 0,
@@ -20517,7 +20518,7 @@ const QUESTIONS_B: Question[] = [
         statement: "Ao trocar o óleo lubrificante do motor em casa, o condutor recolhe o óleo usado em um recipiente fechado, sem derramá-lo no solo. A destinação correta desse resíduo é:",
         options: ["Misturá-lo ao lixo doméstico comum, dentro de saco plástico reforçado.", "Entregá-lo em posto de combustível ou local de coleta apropriado.", "Armazená-lo por tempo indeterminado na garagem, em recipiente aberto.", "Despejá-lo na rede de esgoto, diluído em grande volume de água."],
         correctIndex: 1,
-        explanation: "Correta letra C: o óleo usado vai para um posto ou local de coleta apropriado — nunca no solo, na água ou no lixo comum.",
+        explanation: "Correta letra B: o óleo usado vai para um posto ou local de coleta apropriado — nunca no solo, na água ou no lixo comum.",
         commonMistake: "Jogar no bueiro ou no lixo comum.",
         incidence: "alta",
         difficulty: 1,
@@ -21016,7 +21017,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_001_23",
-        category: "sinalizacao",
+        category: "placas",
         statement: "As linhas seccionadas ou contínuas; as faixas de travessia de pedestres; as setas direcionais; os símbolos e as legendas inscritas no pavimento são elementos da sinalização:",
         options: ["Horizontal", "De segurança", "De indicação", "De orientação"],
         correctIndex: 0,
@@ -21408,7 +21409,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_002_05",
-        category: "sinalizacao",
+        category: "placas",
         statement: "A marca transversal que indica ao condutor o local limite em que deve parar o veículo é denominada:",
         options: ["Linha de parada do veículo", "Barra de retenção na pista", "Linha de estímulo à redução", "Linha de retenção do veículo"],
         correctIndex: 3,
@@ -21553,7 +21554,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_002_22",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Quando o policial de trânsito estiver com o braço levantado verticalmente, com a palma da mão para a frente, está indicando ordem de:",
         options: ["Diminuição da velocidade dos veículos", "Parada obrigatória para a faixa da direita", "Aumento da velocidade dos veículos", "Parada obrigatória para todos os veículos"],
         correctIndex: 3,
@@ -21689,10 +21690,11 @@ const QUESTIONS_B: Question[] = [
     {
         id: "st_002_35",
         category: "legislacao",
-        statement: "Nas rodovias sem sinalização de regulamentação, a velocidade máxima permitida é de 110 km/h, 90 km/h e 80 km/h para:",
-        options: ["Automóveis, ônibus e caminhões", "Motocicletas, ônibus e caminhões", "Ônibus, caminhões e automóveis", "Automóveis, caminhões e ônibus"],
+        statement: "Em rodovia de pista dupla sem sinalização de regulamentação, os limites de 110 km/h e 90 km/h valem, respectivamente, para:",
+        options: ["Automóveis, motocicletas e camionetas; e os demais veículos.", "Automóveis, motocicletas e ônibus; e os demais veículos da via.", "Ônibus, caminhões e camionetas; e os demais veículos da via.", "Automóveis, caminhões e ônibus; e os demais veículos da via."],
         correctIndex: 0,
-        explanation: "Correta letra A: Automóveis, ônibus e caminhões.",
+        explanation: "Correta letra A: na pista dupla sem placa, 110 km/h para automóveis, motocicletas e camionetas, e 90 km/h para os demais, como ônibus e caminhão. O 80 km/h do caminhão é regra antiga. Para completar o mapa: pista simples é 100/90 e estrada, 60 km/h.",
+        legalBase: "CTB, art. 61, § 1º, I",
         incidence: "alta",
         trap: true,
         difficulty: 3,
@@ -21724,7 +21726,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_002_39",
-        category: "sinalizacao",
+        category: "placas",
         statement: "As linhas de cor amarela posicionadas no centro da pista de rolamento estabelecem os trechos com:",
         options: ["Limitação de circulação para certos veículos", "Trechos sem regra de circulação", "Somente a proibição de ultrapassagem", "Permissão ou proibição de ultrapassagem"],
         correctIndex: 3,
@@ -22217,7 +22219,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_003_28",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Os cones, os cavaletes e os tapumes são dispositivos:",
         options: ["De regulamentação", "De uso temporário", "De canalização", "De advertência"],
         correctIndex: 1,
@@ -22532,7 +22534,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_004_15",
-        category: "sinalizacao",
+        category: "placas",
         statement: "A sinalização horizontal é classificada, quanto ao padrão de traçado, em linhas contínuas, linhas tracejadas ou seccionadas e um terceiro grupo de marcas no pavimento. Esse terceiro grupo é formado por:",
         options: ["Placas de regulamentação instaladas nas laterais da pista de rolamento.", "Dispositivos auxiliares refletivos instalados ao longo da pista de rolamento.", "Símbolos e legendas inscritos diretamente sobre o pavimento da via.", "Painéis de orientação suspensos sobre as faixas de circulação."],
         correctIndex: 2,
@@ -22618,9 +22620,10 @@ const QUESTIONS_B: Question[] = [
         id: "st_004_26",
         category: "direcao-defensiva",
         statement: "Com chuva forte durante o dia, o condutor aciona o limpador de para-brisa e percebe a visibilidade bastante reduzida pelos respingos. Que iluminação deve acender, no mínimo?",
-        options: ["Pelo menos as luzes de posição, para ser visto pelos demais.", "A luz alta contínua, para enxergar mais longe através da chuva.", "O pisca-alerta, enquanto o veículo estiver em movimento na via.", "Apenas a iluminação interna do painel de instrumentos do veículo."],
+        options: ["Pelo menos o farol baixo, para enxergar e ser visto na via.", "A luz alta contínua, para enxergar mais longe através da chuva.", "O pisca-alerta, enquanto o veículo estiver em movimento na via.", "Apenas a iluminação interna do painel de instrumentos do veículo."],
         correctIndex: 0,
-        explanation: "Correta letra A: Acender pelo menos as luzes de posição.",
+        explanation: "Correta letra A: com chuva forte, de dia ou de noite, acende pelo menos o farol baixo. Luz de posição (a lanterninha) era regra antiga e não basta: é como acender uma vela no temporal — quase ninguém vê você. Pisca-alerta andando também não resolve.",
+        legalBase: "CTB, art. 40, I, \"b\"",
         incidence: "alta",
         trap: true,
         difficulty: 2,
@@ -22640,7 +22643,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_004_28",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Linhas divisórias, faixas de retenção e setas pintadas no asfalto orientam condutores e pedestres. Essas marcas são uma forma de sinalização:",
         options: ["De indicação, como as placas que orientam destinos e distâncias na via.", "Semafórica, como os focos luminosos que controlam a passagem no cruzamento.", "Por gestos do agente, como os sinais manuais feitos na fiscalização.", "Horizontal, aplicada diretamente sobre o pavimento da via pública."],
         correctIndex: 3,
@@ -22761,7 +22764,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_004_42",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Na sinalização de obras, as placas de advertência e as placas de orientação possuem os fundos, respectivamente, nas cores:",
         options: ["Amarela, para os dois tipos", "Laranja, para os dois tipos", "Vermelha, para os dois tipos", "Azul, para os dois tipos"],
         correctIndex: 1,
@@ -22773,7 +22776,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_004_43",
-        category: "sinalizacao",
+        category: "placas",
         statement: "A sinalização horizontal é classificada em marcas longitudinais, marcas transversais, marcas de delimitação e controle de estacionamento e/ou parada, inscrições no pavimento e:",
         options: ["Marcas de canalização", "Dispositivos auxiliares", "Faixas de pedestres", "Hidrantes de emergência"],
         correctIndex: 0,
@@ -23349,7 +23352,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_006_08",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Num trecho de rodovia de pista simples, o condutor observa a linha longitudinal que separa os sentidos de circulação antes de ultrapassar. As marcas de faixa que indicam proibição de ultrapassagem nesse trecho são:",
         options: ["As linhas seccionadas, que permitem a transposição com a devida cautela.", "As linhas amarelas, que apenas separam fluxos de sentidos opostos na via.", "As linhas contínuas, que não devem ser transpostas pelo condutor.", "As linhas brancas, que separam faixas de mesmo sentido de circulação viária."],
         correctIndex: 2,
@@ -23654,7 +23657,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_006_49",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Um silvo longo quer dizer ao condutor:",
         options: ["Parar o veículo", "Diminuir a marcha", "Atenção, pode seguir", "Motoristas a postos"],
         correctIndex: 1,
@@ -23680,7 +23683,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_007_01",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Sobre a linha de bordo, marca longitudinal que acompanha as margens da pista de rolamento nas rodovias, um aluno faz quatro afirmações. Qual delas é FALSA?",
         options: ["A linha de bordo é pintada na cor amarela em toda a sua extensão.", "A linha de bordo é branca e contínua ao longo da margem da pista.", "A linha de bordo delimita lateralmente a pista de rolamento da via.", "A linha de bordo ajuda o condutor a posicionar-se na faixa."],
         correctIndex: 0,
@@ -23826,7 +23829,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_007_21",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Em caso de semáforo com problemas, funcionando somente com a luz amarela piscando, o condutor deve:",
         options: ["Reduzir a velocidade e passar com cuidado", "Aumentar a velocidade para passar logo", "Parar o veículo e aguardar o sinal verde", "Manter a velocidade e buzinar para advertir"],
         correctIndex: 0,
@@ -23958,7 +23961,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_007_42",
-        category: "sinalizacao",
+        category: "placas",
         statement: "A sinalização horizontal que delimita a área de travessia de pedestres precisa ser facilmente reconhecida por condutores e pedestres. A cor regulamentar dessa faixa de travessia é a cor:",
         options: ["branca, aplicada sobre o pavimento na área de travessia.", "amarela, aplicada apenas onde há proibição de estacionamento na via.", "vermelha, aplicada em áreas de circulação exclusiva de ciclistas.", "azul, aplicada em vagas reservadas a pessoas com deficiência."],
         correctIndex: 0,
@@ -24128,7 +24131,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_007_59",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Numa via dividida ao centro por duas linhas pintadas, sendo a da sua esquerda seccionada e a outra contínua, você poderá:",
         options: ["Não ultrapassar em nenhuma hipótese", "Ultrapassar somente pela direita", "Ultrapassar em ambos os sentidos", "Ultrapassar pela esquerda quando for seguro"],
         correctIndex: 3,
@@ -24164,7 +24167,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_009_05",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Em uma via de mão única, na zona de proibição de transposição (movimento de mudança de faixa), usa-se a linha contínua:",
         options: ["Amarela e seccionada", "Branca e contínua", "Amarela e contínua", "Branca e seccionada"],
         correctIndex: 1,
@@ -24335,10 +24338,11 @@ const QUESTIONS_B: Question[] = [
     {
         id: "st_009_28",
         category: "infracoes",
-        statement: "O condutor que transitar com velocidade superior à máxima permitida para a rodovia, medida por instrumento hábil, quando a velocidade for superior à máxima em mais de vinte por cento, será punido com:",
+        statement: "O condutor que transitar com velocidade superior à máxima permitida para a rodovia, medida por instrumento hábil, quando a velocidade for superior à máxima em mais de cinquenta por cento, será punido com:",
         options: ["Somente a multa, sem suspensão", "Somente a suspensão do direito de dirigir", "Multa e suspensão do direito de dirigir", "Multa e retenção do veículo no local"],
         correctIndex: 2,
-        explanation: "Correta letra C: Multa e suspensão do direito de dirigir.",
+        explanation: "Correta letra C: passou de 50% acima do limite, é multa e suspensão do direito de dirigir. Repara nas faixas, como degraus: até 20% acima é uma punição menor; de 20% a 50%, só multa mais pesada; acima de 50%, multa e suspensão juntas.",
+        legalBase: "CTB, art. 218, III",
         incidence: "alta",
         trap: true,
         difficulty: 3,
@@ -24472,7 +24476,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_009_48",
-        category: "sinalizacao",
+        category: "placas",
         statement: "'Tem por finalidade informar aos usuários as condições, proibições, obrigações ou restrições no uso das vias. Suas mensagens são imperativas e o desrespeito a elas constitui infração'. Trata-se de:",
         options: ["Sinalização de advertência", "Sinalização de placas educativas", "Sinalização de indicação", "Sinalização de regulamentação"],
         correctIndex: 3,
@@ -24763,7 +24767,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_010_41",
-        category: "sinalizacao",
+        category: "placas",
         statement: "O desrespeito a que placas constitui infração de trânsito?",
         options: ["Apenas as placas de educação no trânsito", "As placas de educação e de advertência", "As placas de advertência, indicação e regulamentação", "Apenas as placas de regulamentação no trânsito"],
         correctIndex: 3,
@@ -24787,7 +24791,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_010_44",
-        category: "sinalizacao",
+        category: "placas",
         statement: "São sinais que servem para o controle de fluxo de pedestres e de veículos:",
         options: ["Sinais verticais de regulamentação", "Gestos do agente de trânsito", "Sinais sonoros de advertência", "Sinais luminosos do semáforo"],
         correctIndex: 3,
@@ -24991,7 +24995,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_011_16",
-        category: "sinalizacao",
+        category: "placas",
         statement: "O gesto do Agente de Trânsito de erguer, verticalmente, o braço direito significa:",
         options: ["Ordem para todos os motoristas ficarem a postos", "Ordem de parada obrigatória para todos os veículos", "Ordem de manobra à direita para os veículos", "Ordem de diminuir a marcha e seguir em frente"],
         correctIndex: 1,
@@ -25524,7 +25528,7 @@ const QUESTIONS_B: Question[] = [
     },
     {
         id: "st_020_40",
-        category: "sinalizacao",
+        category: "placas",
         statement: "Em trechos sem visibilidade suficiente para ultrapassar, a sinalização horizontal reforça a proibição de transpor o eixo da pista. As marcas separadoras de faixa que indicam proibição de ultrapassagem são as:",
         options: ["linhas seccionadas, interrompidas ao longo do eixo da pista simples.", "linhas contínuas, mantidas sem interrupção ao longo do trecho viário.", "linhas tracejadas brancas, entre faixas de mesmo sentido de circulação.", "linhas de bordo, aplicadas junto aos limites laterais da pista."],
         correctIndex: 1,
@@ -28136,14 +28140,14 @@ const QUESTIONS_B: Question[] = [
         options: [
             "Categoria A habilita conduzir motocicletas e triciclos automotores.",
             "Categoria B habilita automóvel de até 3.500 kg e oito lugares, sem o condutor.",
-            "Categoria C habilita veículo de carga acima de 3.500 kg de peso bruto total.",
+            "Categoria C habilita veículo de carga de até 3.500 kg de peso bruto total.",
             "Categoria D habilita ônibus e veículo com mais de oito lugares, sem o condutor."
         ],
-        correctIndex: 1,
-        explanation: "A casca está no 'sem o condutor': na categoria B são oito lugares ALÉM do condutor. Na D, mais de oito lugares além do condutor está certo.",
-        legalBase: "CTB, art. 143",
-        commonMistake: "Marcar a primeira alternativa verdadeira sem ler o EXCETO/INCORRETA do enunciado.",
-        tip: "B: 8 passageiros + condutor. D: mais de 8 passageiros.",
+        correctIndex: 2,
+        explanation: "Correta letra C: ela é a exceção porque troca \"acima\" por \"até\". Categoria C é para veículo de carga acima de 3.500 kg de peso bruto total (o peso do veículo carregado). Até 3.500 kg é território da categoria B. É como a balança da feira: passou do limite, muda a categoria.",
+        legalBase: "CTB, art. 143, II e III",
+        commonMistake: "Marcar a categoria B achando que \"oito lugares, sem o condutor\" está errado — está certo: são 8 além do condutor.",
+        tip: "B: até 3.500 kg e 8 passageiros. C: carga acima de 3.500 kg. D: mais de 8 passageiros.",
         incidence: "alta",
         trap: true,
         difficulty: 3,
@@ -28265,11 +28269,11 @@ const QUESTIONS_B: Question[] = [
             "Criança de 9 anos com 1,50 m pode ser transportada no banco dianteiro.",
             "Criança com menos de 1,45 m deve usar dispositivo de retenção adequado."
         ],
-        correctIndex: 2,
-        explanation: "A casca é trocar altura por idade: menor de 10 anos vai atrás, mesmo alta. Os 1,45 m valem para o dispositivo de retenção.",
-        legalBase: "CTB, art. 64 e Resolução CONTRAN 819/2021",
-        commonMistake: "Marcar a primeira alternativa verdadeira sem ler o EXCETO/INCORRETA do enunciado.",
-        tip: "Menos de 10 anos: banco traseiro.",
+        correctIndex: 1,
+        explanation: "Correta letra B: ela é a exceção porque esquece a altura. Criança de 9 anos com 1,50 m já passou de 1,45 m e pode ir na frente, com cinto. É como a régua da porta: não é só a idade que manda, a altura também conta.",
+        legalBase: "CTB, art. 64 e Resolução CONTRAN 819/2021, art. 3º, IV",
+        commonMistake: "Marcar a criança de 9 anos achando que menor de 10 nunca vai na frente, sem olhar os 1,45 m.",
+        tip: "Menos de 10 anos e menos de 1,45 m: banco traseiro.",
         incidence: "alta",
         trap: true,
         difficulty: 3,
@@ -29250,10 +29254,10 @@ const QUESTIONS_B: Question[] = [
             "Jogar papel ou lata pela janela é permitido em rodovia pouco movimentada.",
             "Atirar objeto ou substância do veículo na via é infração de natureza média.",
             "Lixo na pista pode causar sinistro com motociclista e ciclista que passem.",
-            "Abandonar objeto na via que ameace a segurança é infração de natureza grave."
+            "Abandonar objeto na via que ameace a segurança é infração de natureza média."
         ],
         correctIndex: 0,
-        explanation: "Não é permitido em via nenhuma: atirar objeto é infração média; abandonar ameaçando a segurança, grave.",
+        explanation: "Correta letra A: ela é a incorreta porque jogar papel ou lata pela janela não é permitido em via nenhuma, movimentada ou não. Atirar objeto do veículo e abandonar objeto na via são infração de natureza média. Lixo na pista é como casca de banana no caminho da moto: quem vem atrás pode cair.",
         legalBase: "CTB, art. 172",
         commonMistake: "Marcar a primeira alternativa verdadeira sem ler o EXCETO/INCORRETA do enunciado.",
         tip: "Lixo na via: infração sempre.",
@@ -30460,15 +30464,15 @@ const QUESTIONS_B: Question[] = [
         statement: "Ainda na passagem de nível da cena, sem trem visível, mas com sinalização da linha férrea, qual conduta está correta para o veículo A?",
         options: [
             "Parar sobre os trilhos para olhar dos dois lados com mais calma.",
-            "Reduzir, olhar dos dois lados e só cruzar com segurança total.",
+            "Parar antes dos trilhos, olhar e só cruzar com segurança total.",
             "Cruzar sem reduzir, porque sem trem visível a preferência é do carro.",
             "Parar somente se houver cancela baixada ou sinal luminoso aceso."
         ],
         correctIndex: 1,
-        explanation: "Em passagem de nível, reduza, observe os dois lados e cruze só com segurança, sem parar sobre os trilhos.",
+        explanation: "Correta letra B: em passagem de nível (cruzamento com a linha do trem), a conduta é parar antes de transpor os trilhos, olhar dos dois lados e só cruzar com segurança — mesmo sem trem visível e sem cancela. Só reduzir não basta, e parar sobre os trilhos é o perigo maior. Trem não freia como carro: quem para é você.",
         legalBase: "CTB, arts. 29, XII, e 212",
-        commonMistake: "Parar sobre os trilhos ou cruzar sem olhar.",
-        tip: "Olha dos dois lados, nunca para no trilho.",
+        commonMistake: "Só reduzir sem parar, parar sobre os trilhos ou cruzar sem olhar.",
+        tip: "Para antes do trilho, olha dos dois lados, nunca para em cima dele.",
         image_url: "/cenas/linha-ferrea-passagem.svg",
         incidence: "alta",
         trap: true,
@@ -30496,6 +30500,80 @@ const QUESTIONS_B: Question[] = [
         difficulty: 2,
         origin: "real"
     }
+    ,{
+        id: "placa_turistica_golfe_01", category: "placas", group: "placa-turistica-golfe",
+        statement: "Qual é o significado desta placa de atrativo turístico?",
+        options: ["Área para prática de esportes — golfe", "Áreas de recreação — mirante", "Atrativos turísticos naturais — praia", "Atrativos históricos e culturais — museu"],
+        correctIndex: 0, explanation: "Correta letra A: placa marrom de atrativo turístico indicando área para prática de esportes, golfe.",
+        legalBase: "Anexo II do CTB — sinalização de indicação", incidence: "media", difficulty: 2,
+        image_url: "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-area-para-pratica-de-esportes-esportes-golfe.png#sem-nome"
+    },{
+        id: "placa_turistica_mirante_01", category: "placas", group: "placa-turistica-mirante",
+        statement: "Qual é o significado desta placa de atrativo turístico?",
+        options: ["Área para prática de esportes — golfe", "Áreas de recreação — mirante", "Atrativos turísticos naturais — cachoeira", "Áreas de recreação — parque urbano"],
+        correctIndex: 1, explanation: "Correta letra B: placa marrom de atrativo turístico indicando áreas de recreação, mirante.",
+        legalBase: "Anexo II do CTB — sinalização de indicação", incidence: "media", difficulty: 2,
+        image_url: "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-areas-de-recreacao-mirante.png#sem-nome"
+    },{
+        id: "placa_turistica_cachoeira_01", category: "placas", group: "placa-turistica-cachoeira",
+        statement: "Qual é o significado desta placa de atrativo turístico?",
+        options: ["Atrativos turísticos naturais — praia", "Áreas de recreação — parque de diversões", "Atrativos turísticos naturais — cachoeira", "Atrativos históricos e culturais — museu"],
+        correctIndex: 2, explanation: "Correta letra C: placa marrom indicando atrativo turístico natural, cachoeira.",
+        legalBase: "Anexo II do CTB — sinalização de indicação", incidence: "media", difficulty: 2,
+        image_url: "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-atrativos-turisticos-naturais-cachoeira.png#sem-nome"
+    },{
+        id: "placa_turistica_praia_01", category: "placas", group: "placa-turistica-praia",
+        statement: "Qual é o significado desta placa de atrativo turístico?",
+        options: ["Áreas de recreação — mirante", "Atrativos históricos e culturais — museu", "Área para prática de esportes — golfe", "Atrativos turísticos naturais — praia"],
+        correctIndex: 3, explanation: "Correta letra D: placa marrom indicando atrativo turístico natural, praia.",
+        legalBase: "Anexo II do CTB — sinalização de indicação", incidence: "media", difficulty: 2,
+        image_url: "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-atrativos-turisticos-naturais-praia.png#sem-nome"
+    },{
+        id: "placa_turistica_museu_01", category: "placas", group: "placa-turistica-museu",
+        statement: "Qual é o significado desta placa de atrativo turístico?",
+        options: ["Atrativos históricos e culturais — museu", "Atrativos turísticos naturais — cachoeira", "Áreas de recreação — mirante", "Área para prática de esportes — golfe"],
+        correctIndex: 0, explanation: "Correta letra A: placa marrom indicando atrativo histórico e cultural, museu.",
+        legalBase: "Anexo II do CTB — sinalização de indicação", incidence: "media", difficulty: 2,
+        image_url: "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-atrativos-historicos-e-culturais-museu.png#sem-nome"
+    },{
+        id: "placa_turistica_parque_01", category: "placas", group: "placa-turistica-parque",
+        statement: "Qual é o significado desta placa de atrativo turístico?",
+        options: ["Atrativos turísticos naturais — praia", "Áreas de recreação — parque urbano", "Atrativos históricos e culturais — museu", "Áreas de recreação — mirante"],
+        correctIndex: 1, explanation: "Correta letra B: placa marrom indicando áreas de recreação, parque urbano.",
+        legalBase: "Anexo II do CTB — sinalização de indicação", incidence: "media", difficulty: 2,
+        image_url: "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-areas-de-recreacao-parque-urbano.png#sem-nome"
+    }
+,{ id:"pm_meioambiente_fumaca_01", category:"meio-ambiente", group:"pm_meioambiente_fumaca_01", statement:"Em fiscalização, o veículo emite fumaça visível acima do limite permitido, embora o motor funcione normalmente. A conduta do condutor é considerada:", options:["Permitida, se o veículo estiver licenciado", "Infração média, com retenção para regularização", "Infração leve, sem qualquer medida no local", "Permitida apenas em rodovias fora da cidade"], correctIndex:1, explanation:"Correta letra B: Emitir fumaça acima do limite é infração média e o veículo fica retido para regularização.", legalBase:"CTB, art. 231, III", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_meioambiente_buzina_01", category:"meio-ambiente", group:"pm_meioambiente_buzina_01", statement:"Às 23h, em área residencial, o condutor usa a buzina de forma prolongada apenas para chamar um conhecido. Essa utilização é:", options:["Permitida, por ser toque de advertência breve", "Permitida, se não houver placa de proibição", "Proibida, por ser desnecessária e em horário vedado", "Proibida somente próximo a hospitais e escolas"], correctIndex:2, explanation:"Correta letra C: Buzina só para advertência necessária; uso prolongado e entre 22h e 6h é infração.", legalBase:"CTB, arts. 41 e 227", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_meioambiente_objeto_01", category:"meio-ambiente", group:"pm_meioambiente_objeto_01", statement:"Da janela do automóvel em movimento, o passageiro arremessa uma garrafa sobre a calçada. Quem responde pela infração de atirar objeto da via é:", options:["Somente o passageiro que arremessou o objeto", "O condutor, ainda que o objeto tenha sido do passageiro", "Ninguém, porque a calçada não é pista de rolamento", "Somente o proprietário, se ele estiver no veículo"], correctIndex:1, explanation:"Correta letra B: Atirar ou abandonar objeto na via é infração média atribuída ao condutor.", legalBase:"CTB, art. 172", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_equipamentos_triangulo_01", category:"legislacao", group:"pm_equipamentos_triangulo_01", statement:"Após pane em rodovia, o condutor sinaliza com o triângulo a poucos metros do veículo, sem considerar a velocidade da via. O procedimento está:", options:["Correto, se o pisca-alerta estiver acionado", "Correto, porque a distância é livre ao condutor", "Incorreto, pois a sinalização deve permitir reação segura", "Incorreto apenas se o veículo estiver na pista"], correctIndex:2, explanation:"Correta letra C: A sinalização de emergência deve ser colocada a distância que permita aos demais perceber e reagir com segurança.", legalBase:"CTB, art. 46", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_equipamentos_estepe_01", category:"mecanica", group:"pm_equipamentos_estepe_01", statement:"O estepe está calibrado, mas apresenta sulcos abaixo do limite de segurança. Ao ser instalado após um furo, esse pneu:", options:["Pode rodar sem limite até o próximo licenciamento", "Não deve ser usado, por estar em mau estado de conservação", "Só é proibido em rodovias de pista dupla", "Pode ser usado se for colocado no eixo traseiro"], correctIndex:1, explanation:"Correta letra B: Pneu em mau estado, inclusive estepe quando usado, compromete a segurança e configura infração grave.", legalBase:"CTB, art. 230, XVIII", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_legislacao_faixa_exclusiva_01", category:"legislacao", group:"pm_legislacao_faixa_exclusiva_01", statement:"Sem autorização, o automóvel transita por faixa exclusiva de ônibus para fugir do congestionamento, sem fazer conversão. A infração é classificada como:", options:["Leve, por não haver cruzamento de pedestres", "Média, apenas com penalidade de multa", "Grave, por transitar em faixa exclusiva", "Gravíssima, com suspensão imediata do direito"], correctIndex:2, explanation:"Correta letra C: Transitar em faixa ou pista exclusiva regulamentada é infração grave.", legalBase:"CTB, art. 184, III", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_legislacao_acostamento_01", category:"legislacao", group:"pm_legislacao_acostamento_01", statement:"Para ultrapassar a fila, o condutor usa o acostamento por alguns metros e retorna à pista antes do semáforo. Essa manobra é:", options:["Permitida, se não houver pedestre no acostamento", "Permitida apenas em congestionamento intenso", "Infração gravíssima, mesmo por trecho curto", "Infração leve, por não completar a ultrapassagem"], correctIndex:2, explanation:"Correta letra C: Transitar pelo acostamento é infração gravíssima, ainda que por poucos metros.", legalBase:"CTB, art. 193", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_normas_retrovisor_01", category:"direcao-defensiva", group:"pm_normas_retrovisor_01", statement:"Antes de mudar de faixa, o condutor olha apenas o retrovisor interno e não confere o ponto cego lateral. O risco principal dessa conduta é:", options:["Aumentar o consumo de combustível do veículo", "Não perceber veículo ao lado, fora do campo dos espelhos", "Desgastar os pneus dianteiros de forma irregular", "Perder a preferência em cruzamentos sinalizados"], correctIndex:1, explanation:"Correta letra B: Antes da manobra é preciso certificar-se de que ela pode ser feita sem perigo, inclusive no ponto cego.", legalBase:"CTB, art. 34", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_normas_distancia_01", category:"direcao-defensiva", group:"pm_normas_distancia_01", statement:"Em pista molhada, manter a mesma distância do veículo da frente usada em pista seca é inadequado porque:", options:["O freio passa a funcionar somente nas rodas traseiras", "A aderência diminui e a distância de parada aumenta", "O velocímetro marca velocidade maior que a real", "A direção fica mais leve e perde precisão total"], correctIndex:1, explanation:"Correta letra B: Com menor aderência, é necessário aumentar a distância de segurança para conseguir parar.", legalBase:"CTB, art. 29, II", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_mecanica_arrefecimento_01", category:"mecanica", group:"pm_mecanica_arrefecimento_01", statement:"Com o motor superaquecido, abrir imediatamente a tampa do reservatório ainda sob pressão pode provocar:", options:["Entrada de ar e melhora instantânea do arrefecimento", "Queimaduras pelo líquido quente expelido sob pressão", "Travamento definitivo das rodas dianteiras", "Descarga completa da bateria do veículo"], correctIndex:1, explanation:"Correta letra B: O sistema quente está pressurizado; abrir a tampa pode expelir líquido fervente e causar queimaduras.", legalBase:"Manual do condutor — sistema de arrefecimento", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_primeiros_socorros_hemorragia_01", category:"primeiros-socorros", group:"pm_primeiros_socorros_hemorragia_01", statement:"Em vítima consciente com sangramento intenso em um braço, enquanto o socorro não chega, a conduta inicial mais adequada é:", options:["Aplicar torniquete improvisado acima do ferimento", "Comprimir o local com pano limpo e manter a pressão", "Dar água para repor o sangue perdido pela vítima", "Retirar qualquer objeto cravado antes de comprimir"], correctIndex:1, explanation:"Correta letra B: A compressão direta com pano limpo ajuda a controlar a hemorragia até a chegada do socorro.", legalBase:"Manual do condutor — primeiros socorros", incidence:"alta", trap:true, difficulty:2, origin:"real" },{ id:"pm_cidadania_idoso_01", category:"cidadania", group:"pm_cidadania_idoso_01", statement:"Ocupar vaga reservada a pessoa idosa sem a credencial, mesmo por poucos minutos para embarque rápido, é:", options:["Permitido, se o condutor permanecer no veículo", "Permitido apenas fora do horário comercial", "Infração gravíssima, com remoção do veículo", "Infração leve, sem medida administrativa"], correctIndex:2, explanation:"Correta letra C: Estacionar em vaga reservada sem credencial é infração gravíssima, com remoção.", legalBase:"CTB, art. 181, XX", incidence:"alta", trap:true, difficulty:2, origin:"real" },
+{"id": "pm30_equipamento_01", "category": "legislacao", "group": "equipamento-nao-obrigatorio", "statement": "Num automóvel particular, qual item deixou de ser equipamento obrigatório, embora possa ser mantido no veículo dentro da validade?", "options": ["Triângulo de sinalização de emergência", "Macaco e chave de roda para troca do pneu", "Extintor de incêndio portátil do automóvel", "Dispositivo para sinalizar imobilização temporária"], "correctIndex": 2, "explanation": "Correta letra C: o extintor é facultativo no automóvel particular; triângulo, macaco e chave de roda continuam obrigatórios.", "legalBase": "CTB, art. 105; Res. CONTRAN 556/2015", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_sinalizacao_definicao_01", "category": "legislacao", "group": "definicao-sinalizacao", "statement": "O conjunto de sinais de trânsito, dispositivos e marcas viárias destinados a orientar, advertir e regulamentar a circulação denomina-se:", "options": ["Fiscalização eletrônica de velocidade", "Sinalização de trânsito da via pública", "Engenharia de tráfego do município", "Operação policial de controle viário"], "correctIndex": 1, "explanation": "Correta letra B: sinalização é o conjunto de sinais, dispositivos e marcas que orienta, adverte e regulamenta a circulação.", "legalBase": "CTB, art. 91 e Anexo I", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_sinal_sonoro_01", "category": "legislacao", "group": "sinal-sonoro-agente", "statement": "Ao ouvir um silvo longo do agente de trânsito, o condutor deve entender a ordem de:", "options": ["Parar imediatamente o veículo no local", "Seguir sem alterar a velocidade da via", "Diminuir a marcha do veículo com segurança", "Desligar o motor e aguardar nova ordem"], "correctIndex": 2, "explanation": "Correta letra C: um silvo longo significa diminuir a marcha; dois breves significam parar.", "legalBase": "CTB, Anexo II — sinais sonoros", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_transporte_escolar_01", "category": "legislacao", "group": "transporte-escolar-requisitos", "statement": "Para conduzir veículo de transporte escolar, além dos demais requisitos legais, o condutor deve:", "options": ["Ter mais de 21 anos e habilitação na categoria D", "Ter 18 anos e habilitação na categoria B", "Ter mais de 25 anos e habilitação na categoria C", "Ter 21 anos e apenas a Permissão para Dirigir"], "correctIndex": 0, "explanation": "Correta letra A: transporte escolar exige mais de 21 anos, categoria D e os demais requisitos do art. 138.", "legalBase": "CTB, art. 138", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_horizontal_amarela_01", "category": "placas", "group": "sinalizacao-amarela", "statement": "Na sinalização horizontal, a cor amarela é empregada principalmente para:", "options": ["Separar fluxos de mesmo sentido de circulação", "Separar fluxos de sentidos opostos de circulação", "Delimitar vagas de estacionamento regulamentado", "Indicar travessia de pedestres sobre a pista"], "correctIndex": 1, "explanation": "Correta letra B: amarelo separa sentidos opostos; branco separa fluxos de mesmo sentido.", "legalBase": "CTB, Anexo II — sinalização horizontal", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_linha_amarela_continua_01", "category": "placas", "group": "linha-amarela-continua", "statement": "Em via de mão dupla, a linha amarela longitudinal contínua indica ao condutor que:", "options": ["A ultrapassagem é permitida nos dois sentidos", "Só veículos lentos podem cruzar a linha divisória", "É proibido ultrapassar e transpor a linha divisória", "A transposição é livre fora do horário de pico"], "correctIndex": 2, "explanation": "Correta letra C: linha amarela contínua proíbe ultrapassar e transpor, ressalvado o acesso a imóvel lindeiro.", "legalBase": "CTB, arts. 29 e 203; Anexo II", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_placa_r24a_01", "category": "placas", "group": "placa-r24a", "statement": "A placa R-24a, com seta indicando o sentido permitido, regulamenta:", "options": ["O sentido de circulação da via ou pista", "A proibição de entrar naquele sentido", "A obrigação de virar à direita no cruzamento", "A preferência de passagem no cruzamento"], "correctIndex": 0, "explanation": "Correta letra A: R-24a indica o sentido de circulação da via ou pista.", "legalBase": "CTB, Anexo II — R-24a", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real", "image_url": "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-sentido-de-circulacao-da-via-R-24a.png"},
+{"id": "pm30_repetir_exame_01", "category": "legislacao", "group": "prazo-novo-exame", "statement": "Reprovado no exame de habilitação, o candidato somente poderá prestar novo exame depois de decorridos:", "options": ["Cinco dias da divulgação do resultado", "Dez dias da divulgação do resultado", "Quinze dias da divulgação do resultado", "Trinta dias da divulgação do resultado"], "correctIndex": 2, "explanation": "Correta letra C: o novo exame só pode ocorrer após 15 dias da reprovação.", "legalBase": "CTB, art. 152", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_cinto_manobra_01", "category": "legislacao", "group": "cinto-obrigatorio", "statement": "Ao manobrar para estacionar em via pública, o condutor retira o cinto alegando ser uma manobra curta. Essa conduta é:", "options": ["Permitida, porque manobra curta dispensa o cinto", "Permitida apenas abaixo de vinte quilômetros por hora", "Proibida, pois o cinto é obrigatório também na manobra", "Proibida somente quando houver passageiro no veículo"], "correctIndex": 2, "explanation": "Correta letra C: não há dispensa do cinto por manobra curta em via pública.", "legalBase": "CTB, art. 65", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_placa_a21a_01", "category": "placas", "group": "placa-a21a", "statement": "A placa A-21a adverte o condutor sobre a existência adiante de:", "options": ["Estreitamento de pista ao centro da via", "Alargamento de pista nos dois lados da via", "Início de pista dupla com canteiro central", "Cruzamento de vias sem sinalização semafórica"], "correctIndex": 0, "explanation": "Correta letra A: A-21a adverte estreitamento de pista ao centro.", "legalBase": "CTB, Anexo II — A-21a", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real", "image_url": "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-estreitamento-de-pista-ao-centro-A-21a.png"},
+{"id": "pm30_passagem_esquerda_01", "category": "legislacao", "group": "dar-passagem-esquerda", "statement": "Solicitada a passagem pelo veículo de trás, o condutor da frente, que trafega mais devagar, deve:", "options": ["Acelerar para impedir a ultrapassagem pela esquerda", "Deslocar-se para a direita, sem acelerar o veículo", "Frear bruscamente para obrigar o outro a recuar", "Mudar para a faixa da esquerda e manter a velocidade"], "correctIndex": 1, "explanation": "Correta letra B: ao ser solicitada a passagem, deslocar-se para a direita sem acelerar.", "legalBase": "CTB, art. 30, II", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_via_coletora_01", "category": "legislacao", "group": "via-coletora-40", "statement": "Via urbana destinada a coletar e distribuir o trânsito das vias de trânsito rápido ou arteriais, com velocidade máxima de 40 km/h sem sinalização, é a via:", "options": ["Local, de acesso a áreas restritas", "Coletora, de distribuição do trânsito", "Arterial, de grande circulação urbana", "De trânsito rápido, sem cruzamentos"], "correctIndex": 1, "explanation": "Correta letra B: via coletora tem máxima de 40 km/h quando não sinalizada.", "legalBase": "CTB, arts. 60 e 61", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_sinal_vermelho_01", "category": "infracoes", "group": "avancar-sinal-vermelho", "statement": "Avançar o sinal vermelho do semáforo ou o de parada obrigatória constitui infração:", "options": ["Grave, com cinco pontos na habilitação", "Gravíssima, com sete pontos na habilitação", "Média, com quatro pontos na habilitação", "Gravíssima, com suspensão automática imediata"], "correctIndex": 1, "explanation": "Correta letra B: avançar sinal vermelho ou parada obrigatória é gravíssima, 7 pontos.", "legalBase": "CTB, art. 208", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_motociclista_capacete_01", "category": "primeiros-socorros", "group": "socorro-motociclista-capacete", "statement": "Ao socorrer motociclista caído e inconsciente, a conduta inicial correta em relação ao capacete é:", "options": ["Retirar o capacete imediatamente para avaliar a cabeça", "Não retirar o capacete, salvo necessidade e com técnica", "Virar a cabeça da vítima para soltar a jugular do capacete", "Sentar a vítima para retirar o capacete com mais facilidade"], "correctIndex": 1, "explanation": "Correta letra B: não se retira o capacete sem necessidade e técnica, pelo risco de agravar lesão cervical.", "legalBase": "Manual do condutor — primeiros socorros", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_placa_a21a_02", "category": "placas", "group": "placa-a21a", "statement": "Em rodovia, o condutor encontra a advertência A-21a antes de uma ponte. Ele deve preparar-se para:", "options": ["Pista que se estreita dos dois lados ao centro", "Pista que se divide em sentidos opostos adiante", "Retorno permitido logo após a ponte estreita", "Acostamento largo para parada de emergência"], "correctIndex": 0, "explanation": "Correta letra A: A-21a é estreitamento de pista ao centro, exigindo redução e atenção.", "legalBase": "CTB, Anexo II — A-21a", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real", "image_url": "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-estreitamento-de-pista-ao-centro-A-21a.png"},
+{"id": "pm30_estacionar_calcada_01", "category": "infracoes", "group": "estacionar-calcada-faixa", "statement": "Estacionar o veículo sobre o passeio ou sobre faixa destinada a pedestres constitui infração:", "options": ["Leve, apenas com penalidade de multa", "Média, sem medida administrativa prevista", "Grave, com remoção do veículo estacionado", "Gravíssima, com suspensão do direito de dirigir"], "correctIndex": 2, "explanation": "Correta letra C: estacionar no passeio ou faixa de pedestres é grave, com remoção.", "legalBase": "CTB, art. 181, VIII", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_categoria_d_01", "category": "legislacao", "group": "categoria-d-lotacao", "statement": "A categoria D habilita o condutor a dirigir veículo destinado ao transporte de passageiros cuja lotação exceda:", "options": ["Cinco passageiros, excluído o condutor do veículo", "Oito passageiros, excluído o condutor do veículo", "Doze passageiros, incluído o condutor do veículo", "Vinte passageiros, excluído o condutor do veículo"], "correctIndex": 1, "explanation": "Correta letra B: categoria D é para passageiros com lotação acima de 8, excluído o condutor.", "legalBase": "CTB, art. 143, IV", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_crianca_moto_01", "category": "infracoes", "group": "crianca-motocicleta-idade", "statement": "Transportar na motocicleta criança com idade inferior a qual limite constitui infração gravíssima?", "options": ["Sete anos de idade completos na data", "Oito anos de idade completos na data", "Dez anos de idade completos na data", "Doze anos de idade completos na data"], "correctIndex": 2, "explanation": "Correta letra C: é proibido transportar criança menor de 10 anos na motocicleta.", "legalBase": "CTB, art. 244, V", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_velocidade_minima_01", "category": "legislacao", "group": "velocidade-minima-metade", "statement": "Sem sinalização, a via urbana cuja velocidade máxima é 60 km/h e a mínima, 30 km/h, é a via:", "options": ["Local, de acesso restrito aos moradores", "Coletora, de distribuição entre bairros", "Arterial, de ligação entre regiões da cidade", "De trânsito rápido, sem cruzamento em nível"], "correctIndex": 2, "explanation": "Correta letra C: arterial tem máxima de 60 km/h; a mínima é a metade, 30 km/h.", "legalBase": "CTB, art. 61", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_placa_a42a_01", "category": "placas", "group": "placa-a42a", "statement": "A placa A-42a adverte o condutor sobre a existência adiante de:", "options": ["Fim de pista dupla e retorno à simples", "Início de pista dupla na via adiante", "Pista dividida no mesmo sentido adiante", "Mão dupla de circulação logo adiante"], "correctIndex": 1, "explanation": "Correta letra B: A-42a adverte início de pista dupla; fim é A-42b.", "legalBase": "CTB, Anexo II — A-42a", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real", "image_url": "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-inicio-de-pista-dupla-A-42a.png"},
+{"id": "pm30_partes_pneu_01", "category": "mecanica", "group": "partes-pneu", "statement": "A parte do pneu que entra em contato direto com o solo e apresenta os sulcos de escoamento é:", "options": ["O talão, que fixa o pneu ao aro da roda", "A banda de rodagem, com os sulcos do pneu", "O flanco lateral, onde ficam as medidas", "A carcaça interna, que sustenta a pressão"], "correctIndex": 1, "explanation": "Correta letra B: a banda de rodagem é a superfície de contato com o solo, com sulcos.", "legalBase": "Manual do condutor — pneus", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_motor_partida_01", "category": "mecanica", "group": "motor-partida", "statement": "Ao girar a chave ou apertar o botão de partida, o motor de partida tem a função de:", "options": ["Gerar energia elétrica para carregar a bateria", "Fazer girar o motor de combustão para ele funcionar", "Comprimir o ar admitido nos cilindros do motor", "Acionar a bomba que injeta combustível no motor"], "correctIndex": 1, "explanation": "Correta letra B: o motor de partida, alimentado pela bateria, gira o motor até ele entrar em funcionamento.", "legalBase": "Manual do condutor — sistema elétrico", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_braco_esquerdo_01", "category": "legislacao", "group": "sinais-braco-condutor", "statement": "O condutor estende o braço esquerdo horizontalmente, com a palma da mão para a frente, para sinalizar que vai:", "options": ["Virar à esquerda no cruzamento seguinte", "Virar à direita no cruzamento seguinte", "Parar ou diminuir a marcha do veículo", "Seguir em frente sem mudar de direção"], "correctIndex": 0, "explanation": "Correta letra A: braço esquerdo estendido horizontalmente sinaliza conversão à esquerda.", "legalBase": "CTB, Anexo II — sinais de condutores", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_linha_longitudinal_01", "category": "placas", "group": "linha-longitudinal-continua", "statement": "A linha longitudinal contínua pintada no pavimento tem como regra geral:", "options": ["Permitir a transposição sempre que não houver tráfego", "Separar fluxos e proibir sua transposição pelo veículo", "Indicar apenas o limite lateral da pista de rolamento", "Autorizar ultrapassagem somente de veículos lentos"], "correctIndex": 1, "explanation": "Correta letra B: linha longitudinal contínua separa fluxos e não deve ser transposta.", "legalBase": "CTB, Anexo II — sinalização horizontal", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_placa_a35_01", "category": "placas", "group": "placa-a35", "statement": "A placa A-35, com desenho de animal, adverte o condutor sobre:", "options": ["Local exclusivo para pastagem de animais", "Possível presença ou travessia de animais na pista", "Proibição de trânsito de veículos de tração animal", "Área de proteção ambiental sem circulação permitida"], "correctIndex": 1, "explanation": "Correta letra B: A-35 adverte cuidado com animais na pista ou atravessando.", "legalBase": "CTB, Anexo II — A-35", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real", "image_url": "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-cuidado-com-animais-A-35.png"},
+{"id": "pm30_condicoes_adversas_via_01", "category": "direcao-defensiva", "group": "condicoes-adversas-via", "statement": "Qual situação é exemplo de condição adversa da via, e não do clima ou do condutor?", "options": ["Neblina intensa reduzindo a visibilidade da pista", "Fadiga do condutor após longa viagem noturna", "Óleo derramado e buracos na pista de rolamento", "Farol queimado durante o tráfego noturno urbano"], "correctIndex": 2, "explanation": "Correta letra C: óleo e buracos são condições adversas da via; neblina é clima, fadiga é condutor, farol é veículo.", "legalBase": "Manual do condutor — direção defensiva", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_placa_a41_01", "category": "placas", "group": "placa-a41", "statement": "A placa A-41 adverte o condutor sobre a existência adiante de:", "options": ["Cruzamento com linha férrea sem barreira", "Cruzamento com linha férrea com barreira", "Passagem sinalizada de pedestres na via", "Cruzamento de vias sem semáforo adiante"], "correctIndex": 0, "explanation": "Correta letra A: A-41 é cruzamento com ferrovia sem barreira; com barreira é A-40.", "legalBase": "CTB, Anexo II — A-41", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real", "image_url": "https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/placa-cruz-de-santo-andre-A-41.png"},
+{"id": "pm30_rodovia_simples_01", "category": "legislacao", "group": "velocidade-sem-sinalizacao", "statement": "Sem placa de velocidade, em rodovia de pista simples, a velocidade máxima permitida para automóvel é:", "options": ["Oitenta quilômetros por hora na rodovia", "Noventa quilômetros por hora na rodovia", "Cem quilômetros por hora na rodovia", "Cento e dez quilômetros por hora na rodovia"], "correctIndex": 2, "explanation": "Correta letra C: rodovia de pista simples sem sinalização, automóvel até 100 km/h.", "legalBase": "CTB, art. 61, §1º", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_controle_poluicao_01", "category": "meio-ambiente", "group": "controle-emissao-gases", "statement": "O componente que ajuda a converter gases poluentes do escapamento em substâncias menos nocivas é:", "options": ["O filtro de óleo do motor de combustão", "O catalisador instalado no escapamento", "O radiador do sistema de arrefecimento", "O alternador do sistema elétrico veicular"], "correctIndex": 1, "explanation": "Correta letra B: o catalisador converte gases poluentes em substâncias menos nocivas.", "legalBase": "Manual do condutor — meio ambiente", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"},
+{"id": "pm30_distancia_bicicleta_01", "category": "infracoes", "group": "distancia-lateral-bicicleta", "statement": "Ao ultrapassar uma bicicleta, o condutor deve guardar distância lateral mínima de:", "options": ["Meio metro entre o veículo e a bicicleta", "Um metro entre o veículo e a bicicleta", "Um metro e meio entre veículo e bicicleta", "Dois metros entre o veículo e a bicicleta"], "correctIndex": 2, "explanation": "Correta letra C: a distância lateral mínima ao passar ciclista é 1,5 metro.", "legalBase": "CTB, art. 201", "incidence": "alta", "trap": true, "difficulty": 2, "origin": "real"}
 ];
 
 export const QUESTIONS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B];
@@ -30647,6 +30725,48 @@ export const REAL_EXAM_IDS = [
 // Pré-teste por link (91 questões fixas: 61 da lista da usuária + vias
 // terrestres + 28 extras no mesmo nível + 1 vaga de idoso sem credencial). Cada tentativa sorteia 30 delas.
 export const PRE_TESTE_IDS = [
+    "pm_meioambiente_fumaca_01",
+    "pm_meioambiente_buzina_01",
+    "pm_meioambiente_objeto_01",
+    "pm_equipamentos_triangulo_01",
+    "pm_equipamentos_estepe_01",
+    "pm_legislacao_faixa_exclusiva_01",
+    "pm_legislacao_acostamento_01",
+    "pm_normas_retrovisor_01",
+    "pm_normas_distancia_01",
+    "pm_mecanica_arrefecimento_01",
+    "pm_primeiros_socorros_hemorragia_01",
+    "pm_cidadania_idoso_01",
+    "pm30_equipamento_01",
+    "pm30_sinalizacao_definicao_01",
+    "pm30_sinal_sonoro_01",
+    "pm30_transporte_escolar_01",
+    "pm30_horizontal_amarela_01",
+    "pm30_linha_amarela_continua_01",
+    "pm30_placa_r24a_01",
+    "pm30_repetir_exame_01",
+    "pm30_cinto_manobra_01",
+    "pm30_placa_a21a_01",
+    "pm30_passagem_esquerda_01",
+    "pm30_via_coletora_01",
+    "pm30_sinal_vermelho_01",
+    "pm30_motociclista_capacete_01",
+    "pm30_placa_a21a_02",
+    "pm30_estacionar_calcada_01",
+    "pm30_categoria_d_01",
+    "pm30_crianca_moto_01",
+    "pm30_velocidade_minima_01",
+    "pm30_placa_a42a_01",
+    "pm30_partes_pneu_01",
+    "pm30_motor_partida_01",
+    "pm30_braco_esquerdo_01",
+    "pm30_linha_longitudinal_01",
+    "pm30_placa_a35_01",
+    "pm30_condicoes_adversas_via_01",
+    "pm30_placa_a41_01",
+    "pm30_rodovia_simples_01",
+    "pm30_controle_poluicao_01",
+    "pm30_distancia_bicicleta_01",
     "infracoes_guia_rebaixada_01",
     "cena_faixa_mista_01",
     "cena_linha_ferrea_01",
@@ -30915,16 +31035,34 @@ export interface QuestionBankOptions {
 // Imagem de fallback por placa: questão marcada com `placa` mas SEM `image_url`
 // ganha a imagem oficial do catálogo — evita o cartão branco (o <Placa> SVG
 // cobre só os 15 códigos de PLACA_SVG_IDS; o resto precisa da imagem).
+// A URL é montada do nome do arquivo no Storage (comUrlArquivo reescreve
+// para o R2): o `public_url` do catálogo aponta para o jsDelivr de uma
+// branch apagada e responde 404 — era a imagem quebrada na tela.
+const urlImagemCatalogo = (file: string) =>
+    `https://sb.bigcreditos.com.br/storage/v1/object/public/library/images/${file}`;
 const catalogoImagemPorPlaca = new Map<string, string>(
     catalogoPlacas
-        .filter((p) => !!p.code && !!p.public_url)
-        .map((p): [string, string] => [p.code as string, p.public_url as string]),
+        .filter((p) => !!p.code && !!p.file)
+        .map((p): [string, string] => [p.code as string, urlImagemCatalogo(p.file as string)]),
 );
+// Códigos antigos/sem código no catálogo, com arquivo conferido no R2:
+catalogoImagemPorPlaca.set("S-10", urlImagemCatalogo("placa-servicos-auxiliares-area-de-campismo.png"));
+catalogoImagemPorPlaca.set("S-4", urlImagemCatalogo("placa-servicos-auxiliares-abastecimento.png"));
+catalogoImagemPorPlaca.set("R-36c", urlImagemCatalogo("placa-circulacao-compartilhada-de-ciclistas-e-pedestres-R-44.png"));
 const placasComSvg: ReadonlySet<string> = new Set<string>(PLACA_SVG_IDS);
 
 function comImagemDaPlaca(q: Question): Question {
-    if (q.image_url || !q.placa || placasComSvg.has(q.placa)) return q;
-    const url = catalogoImagemPorPlaca.get(q.placa);
+    // Já tem imagem (principal ou por alternativa): não inventa outra —
+    // imagem principal junto das alternativas entregaria o gabarito.
+    if (q.image_url || q.option_images?.some(Boolean)) return q;
+    if (q.placa && placasComSvg.has(q.placa)) return q;
+    // Sem campo `placa`: enunciado que cita UM código só (ex.: "placa R-29")
+    // ganha a foto dessa placa; vários códigos = sem imagem (não chuta).
+    const codigos = q.placa
+        ? [q.placa]
+        : [...new Set(q.statement.match(/\b(?:R-\d+[a-d]?|A-\d+[a-d]?|SAU-\d+|S-\d+)\b/g) ?? [])];
+    if (codigos.length !== 1) return q;
+    const url = catalogoImagemPorPlaca.get(codigos[0]);
     return url ? { ...q, image_url: url } : q;
 }
 
@@ -30934,8 +31072,19 @@ function semPrefixoPergunta(q: Question): Question {
 }
 
 function comUrlArquivo(q: Question): Question {
-    const image_url = urlArquivo(q.image_url) ?? q.image_url;
-    const option_images = q.option_images?.map((u) => urlArquivo(u) ?? u);
+    // O marcador "#sem-nome" (tarja sobre o nome da placa turística) é
+    // fragmento, não parte do arquivo: se entrar na reescrita para o R2,
+    // vira "%23sem-nome" no nome do objeto (imagem quebrada) e a tarja
+    // nunca liga, porque ehPlacaSemNome procura o fragmento no fim da URL.
+    // Por isso o fragmento sai antes da reescrita e volta depois.
+    const reescrever = (u: string | null | undefined): string | null | undefined => {
+        if (!u) return u;
+        const i = u.indexOf("#");
+        if (i < 0) return urlArquivo(u) ?? u;
+        return `${urlArquivo(u.slice(0, i)) ?? u.slice(0, i)}${u.slice(i)}`;
+    };
+    const image_url = reescrever(q.image_url) ?? q.image_url;
+    const option_images = q.option_images?.map((u) => reescrever(u) ?? u);
     if (image_url === q.image_url && option_images === q.option_images) return q;
     return { ...q, image_url, ...(option_images ? { option_images } : {}) };
 }
@@ -31005,6 +31154,109 @@ export function chaveSorteio(q: Question): string {
     return `${normalizarEnunciado(q.statement)}|${q.placa ?? q.image_url ?? ""}`;
 }
 
+// ---------------------------------------------------------------------------
+// Limites visuais do simulado geral (pedido dela em 2026-12-18):
+// - no máximo 3 questões de PLACA COM IMAGEM por prova. O teto antigo era
+//   só da categoria "placas", mas questão de
+//   outra categoria também mostra placa (campo `placa`, `image_url` de
+//   placa ou imagem nas alternativas) — somando tudo, já caiu 4 numa prova
+//   de 30 (6 em 1.000 sorteios do espelho medidos antes desta trava).
+// - 3 questões de CENA 2D garantidas por simulado geral (imagens
+//   diferentes entre si), para a cena aparecer em toda prova.
+// Cena não conta como placa com imagem: são vagas separadas.
+// ---------------------------------------------------------------------------
+export const MAX_PLACAS_COM_IMAGEM_POR_SIMULADO = 3;
+export const CENAS_POR_SIMULADO = 3;
+export const NORMAS_CIRCULACAO_CONDUTA_POR_SIMULADO = 1;
+
+/** Questão de cena 2D flat design (imagem em /cenas/). */
+export function ehQuestaoDeCena(q: Question): boolean {
+    return !!q.image_url?.includes("/cenas/");
+}
+
+/** Questão que MOSTRA uma placa: SVG (`placa`), foto (`image_url`) ou placa nas alternativas. */
+export function ehPlacaComImagem(q: Question): boolean {
+    if (ehQuestaoDeCena(q)) return false;
+    return !!q.placa || !!q.image_url?.trim() || !!q.option_images?.some(Boolean);
+}
+
+export type TipoPlaca = "regulamentacao" | "advertencia" | "turistica";
+
+/** Tipo da placa da questão (vagas garantidas do simulado geral). */
+export function tipoPlacaQuestao(q: Question): TipoPlaca | null {
+    if (q.id.startsWith("placa_turistica_")) return "turistica";
+    // Código da placa MOSTRADA (campo placa, nome do arquivo, enunciado ou
+    // base legal): questão com foto A-33a sem código no enunciado é
+    // advertência do mesmo jeito — sem isso ela escapava da vaga do tipo
+    // e podia somar como 4ª placa "sem tipo" na contagem da prova.
+    const identidade = identidadePlaca(q);
+    if (identidade?.startsWith("R-")) return "regulamentacao";
+    if (identidade?.startsWith("A-")) return "advertencia";
+    return q.placa?.startsWith("R-") || /\bR-\d/.test(q.statement) ? "regulamentacao"
+        : q.placa?.startsWith("A-") || /\bA-\d/.test(q.statement) ? "advertencia" : null;
+}
+
+/**
+ * Questão de Normas Gerais de Circulação e Conduta (CTB, arts. 26 a 67).
+ * É a vaga que sobrou quando as placas com imagem caíram de 4 para 3: todo
+ * simulado geral garante 1 questão desse tema, separada das 3 placas e das
+ * 3 cenas — por isso placa com imagem, cena e categoria "placas" não contam
+ * para esta vaga. A classificação usa a base legal (artigo do CTB entre 26 e
+ * 67) ou a expressão do tema no enunciado/base; artigo de resolução sem
+ * referência ao CTB não conta (ex.: art. 34 de resolução não é norma de
+ * circulação).
+ */
+export function ehQuestaoNormasCirculacaoConduta(q: Question): boolean {
+    if (q.category === "placas" || ehQuestaoDeCena(q) || ehPlacaComImagem(q)) return false;
+    const texto = `${q.statement} ${q.legalBase ?? ""}`;
+    if (/normas (gerais )?de circula[cç][aã]o( e conduta)?/i.test(texto)) return true;
+    if (!/\bCTB\b/i.test(q.legalBase ?? "")) return false;
+    const artigos = [...(q.legalBase ?? "").matchAll(/\barts?\.?\s*(\d{1,3})\b|\bartigo\s+(\d{1,3})\b/gi)]
+        .map((m) => Number(m[1] ?? m[2]));
+    return artigos.some((artigo) => artigo >= 26 && artigo <= 67);
+}
+
+/**
+ * Identidade da PLACA mostrada (não da questão): a mesma placa cai por
+ * questões diferentes (ex.: R-28 duplo sentido tem 4 questões) e o histórico
+ * por id não segurava a repetição — ela voltava "demais" enquanto outras
+ * placas nunca apareciam. Código oficial quando existe (campo `placa`, nome
+ * do arquivo da imagem ou código único no enunciado); senão o slug do
+ * arquivo/group (atrativo turístico). Null = questão sem placa visual.
+ */
+export function identidadePlaca(q: Question): string | null {
+    if (!ehPlacaComImagem(q)) return null;
+    if (q.placa) return q.placa.toUpperCase();
+    const arquivo = (q.image_url ?? "").split("#")[0].split("/").pop() ?? "";
+    const codigoArquivo = arquivo.match(/(?:^|-)(R-\d+[a-d]?|A-\d+[a-d]?|SAU-\d+|S-\d+)(?:\.|-|$)/i)?.[1];
+    if (codigoArquivo) return codigoArquivo.toUpperCase();
+    const codigos = [...new Set(q.statement.match(/\b(?:R-\d+[a-d]?|A-\d+[a-d]?|SAU-\d+|S-\d+)\b/g) ?? [])];
+    if (codigos.length === 1) return codigos[0].toUpperCase();
+    // Arquivo genérico (ex.: "55.jpg" da R-28): a base legal cita o código
+    // único da placa mostrada — sem isso a mesma placa voltava na prova
+    // por outra questão e a rotação por usuária não segurava.
+    const codigosBase = [...new Set((q.legalBase ?? "").match(/\b(?:R-\d+[a-d]?|A-\d+[a-d]?|SAU-\d+|S-\d+)\b/g) ?? [])];
+    if (codigosBase.length === 1) return codigosBase[0].toUpperCase();
+    if (arquivo) return arquivo.replace(/\.[a-z0-9]+$/i, "").toLowerCase();
+    const opcoes = (q.option_images ?? []).filter(Boolean)
+        .map((u) => (u as string).split("#")[0].split("/").pop()?.replace(/\.[a-z0-9]+$/i, "").toLowerCase())
+        .sort();
+    if (opcoes.length) return opcoes.join("+");
+    return q.group ?? null;
+}
+
+/**
+ * Ordem de rotação das placas para UMA usuária: `placasVistas` é o histórico
+ * dela (identidades, da mais antiga para a mais recente). Placa que nunca
+ * caiu vem primeiro; placa já vista só volta quando todas as outras do tipo
+ * já caíram — e aí volta a que caiu há mais tempo (LRU), nunca a mesma em
+ * sequência. Retorna o índice da última queda (-1 = nunca caiu).
+ */
+export function ultimaQuedaPlaca(identidade: string | null, placasVistas?: string[]): number {
+    if (!identidade || !placasVistas?.length) return -1;
+    return placasVistas.lastIndexOf(identidade);
+}
+
 export function getRandomizedQuestions(count: number, opts?: {
     categories?: Category[];
     seed?: number;
@@ -31015,6 +31267,16 @@ export function getRandomizedQuestions(count: number, opts?: {
     excludeStatements?: string[];
     /** Groups já usados noutra chamada — o fill não repete o mesmo fato (mesmo group, outro enunciado). */
     excludeGroups?: string[];
+    /** Teto de placas com imagem nesta chamada (padrão: 3 sem categoria; sem teto em simulado de uma categoria). */
+    maxPlacasComImagem?: number;
+    /** Placas com imagem já sorteadas noutra chamada (fill) — descontam do teto. */
+    placasComImagemJaSorteadas?: number;
+    /** Garante 3 cenas (padrão: só no sorteio geral de 30+ sem categoria nem lista própria). */
+    garantirCenas?: boolean;
+    /** Garante 1 normas de circulação e conduta (padrão: idem cenas). */
+    garantirNormasCirculacaoConduta?: boolean;
+    /** Histórico de placas da usuária (identidades, antiga -> recente): placa vista só volta depois de todas as outras. */
+    placasVistas?: string[];
 }): Question[] {
     let pool = opts?.questionsList || getQuestionBank();
     if (opts?.categories?.length) {
@@ -31030,6 +31292,126 @@ export function getRandomizedQuestions(count: number, opts?: {
     // outro enunciado) não caem juntas na prova. Vale nos dois caminhos
     // abaixo e entre chamadas, via opts.excludeGroups.
     const pickedGroups = new Set<string>(opts?.excludeGroups ?? []);
+    const pickedKeys = new Set<string>(opts?.excludeStatements ?? []);
+    // A mesma placa (outra questão) não cai 2x na mesma prova.
+    const pickedIdentidades = new Set<string>();
+    // Teto de placas com imagem: vale no sorteio geral; simulado de UMA
+    // categoria (ex.: só placas) não tem teto, senão a prova não fecha.
+    const limitePlacasImagem =
+        opts?.maxPlacasComImagem ??
+        (opts?.categories?.length ? Infinity : MAX_PLACAS_COM_IMAGEM_POR_SIMULADO);
+    let placasImagemPicked = opts?.placasComImagemJaSorteadas ?? 0;
+    const cabePlacaImagem = (q: Question): boolean =>
+        !ehPlacaComImagem(q) || placasImagemPicked < limitePlacasImagem;
+    // Cenas garantidas no simulado geral de 30: 3 cenas de imagens
+    // diferentes entram primeiro e contam para o total. Se as inéditas
+    // acabarem (exclude), reusa cena já vista antes de ficar sem cena.
+    const garantirCenas =
+        opts?.garantirCenas ?? (count >= 30 && !opts?.categories?.length && !opts?.questionsList);
+    const cenasPicked: Question[] = [];
+    if (garantirCenas) {
+        const imagensUsadas = new Set<string>();
+        const fontes = [pool, getQuestionBank()];
+        for (const fonte of fontes) {
+            if (cenasPicked.length >= CENAS_POR_SIMULADO) break;
+            const candidatas = fonte
+                .filter(
+                    (q) =>
+                        ehQuestaoDeCena(q) &&
+                        q.image_url &&
+                        !imagensUsadas.has(q.image_url) &&
+                        !pickedKeys.has(chaveSorteio(q)) &&
+                        (!q.group || !pickedGroups.has(q.group)),
+                )
+                .sort(() => Math.random() - 0.5);
+            for (const q of candidatas) {
+                if (cenasPicked.length >= CENAS_POR_SIMULADO) break;
+                if (q.image_url && imagensUsadas.has(q.image_url)) continue;
+                if (pickedKeys.has(chaveSorteio(q))) continue;
+                if (q.group && pickedGroups.has(q.group)) continue;
+                pickedKeys.add(chaveSorteio(q));
+                if (q.group) pickedGroups.add(q.group);
+                if (q.image_url) imagensUsadas.add(q.image_url);
+                cenasPicked.push(q);
+            }
+        }
+    }
+    // Normas de circulação e conduta garantida no simulado geral de 30:
+    // ocupa o espaço que sobrou das placas (4 -> 3), separada de placas e
+    // cenas. Se as inéditas acabarem (exclude), reusa vista antes de ficar
+    // sem a vaga.
+    const garantirNormas =
+        opts?.garantirNormasCirculacaoConduta ??
+        (count >= 30 && !opts?.categories?.length && !opts?.questionsList);
+    const normasPicked: Question[] = [];
+    if (garantirNormas) {
+        for (const fonte of [pool, getQuestionBank()]) {
+            if (normasPicked.length >= NORMAS_CIRCULACAO_CONDUTA_POR_SIMULADO) break;
+            const candidatas = fonte
+                .filter(
+                    (q) =>
+                        ehQuestaoNormasCirculacaoConduta(q) &&
+                        !pickedKeys.has(chaveSorteio(q)) &&
+                        (!q.group || !pickedGroups.has(q.group)),
+                )
+                .map((q) => ({
+                    q,
+                    score:
+                        Math.random() *
+                        INCIDENCE_META[q.incidence].weight *
+                        (q.trap ? 2.5 : 1) *
+                        (1 + (q.difficulty - 1) * 0.3) *
+                        reviewFactor(q.id),
+                }))
+                .sort((a, b) => b.score - a.score);
+            for (const { q } of candidatas) {
+                if (normasPicked.length >= NORMAS_CIRCULACAO_CONDUTA_POR_SIMULADO) break;
+                if (pickedKeys.has(chaveSorteio(q))) continue;
+                if (q.group && pickedGroups.has(q.group)) continue;
+                pickedKeys.add(chaveSorteio(q));
+                if (q.group) pickedGroups.add(q.group);
+                normasPicked.push(q);
+            }
+        }
+    }
+    // Placas garantidas no simulado geral de 30: 1 regulamentação +
+    // 1 advertência + 1 atrativo turístico, todas com imagem, sem repetir
+    // placa que já caiu para a usuária enquanto houver outra do tipo (LRU).
+    // Sem esta vaga o sorteio puro quase nunca traz a turística (são só 6
+    // no banco) e as 3 placas com imagem saíam de tipos repetidos.
+    const placasTipoPicked: Question[] = [];
+    if (count >= 30 && !opts?.categories?.length && !opts?.questionsList) {
+        for (const tipo of ["regulamentacao", "advertencia", "turistica"] as TipoPlaca[]) {
+            const candidatas = pool
+                .filter(
+                    (q) =>
+                        q.category === "placas" &&
+                        tipoPlacaQuestao(q) === tipo &&
+                        ehPlacaComImagem(q) &&
+                        !pickedKeys.has(chaveSorteio(q)) &&
+                        (!q.group || !pickedGroups.has(q.group)) &&
+                        !(identidadePlaca(q) && pickedIdentidades.has(identidadePlaca(q) as string)),
+                )
+                .sort(
+                    (a, b) =>
+                        ultimaQuedaPlaca(identidadePlaca(a), opts?.placasVistas) -
+                            ultimaQuedaPlaca(identidadePlaca(b), opts?.placasVistas) ||
+                        Math.random() - 0.5,
+                );
+            const pick = candidatas[0];
+            if (!pick) continue;
+            pickedKeys.add(chaveSorteio(pick));
+            if (pick.group) pickedGroups.add(pick.group);
+            const identidade = identidadePlaca(pick);
+            if (identidade) pickedIdentidades.add(identidade);
+            placasImagemPicked++;
+            placasTipoPicked.push(pick);
+        }
+    }
+    // Teto de cenas: a vaga garante 3, e nenhuma outra cena entra depois
+    // (sem teto, o sorteio do resto trazia a 4ª cena de vez em quando).
+    const cabeCena = (q: Question): boolean =>
+        !garantirCenas || !ehQuestaoDeCena(q) || cenasPicked.length < CENAS_POR_SIMULADO;
     // Modo simulado: 3 placas + (count-3) demais categorias
     if (opts?.placasCount && opts.placasCount > 0 && !opts.categories?.length) {
         const placasPool = pool.filter((q) => q.category === "placas");
@@ -31042,7 +31424,6 @@ export function getRandomizedQuestions(count: number, opts?: {
         // Chaves vindas de outro sorteio (fill): já começam bloqueadas.
         // O mesmo vale para o group: o fato não se repete nem entre placas
         // e demais categorias, nem entre chamadas (excludeGroups).
-        const pickedKeys = new Set<string>(opts?.excludeStatements ?? []);
         const pickWeighted = (arr: Question[], n: number): Question[] => {
             const scored = arr
                 .filter((q) => !pickedKeys.has(chaveSorteio(q)))
@@ -31055,22 +31436,41 @@ export function getRandomizedQuestions(count: number, opts?: {
                         (1 + (q.difficulty - 1) * 0.3) *
                         reviewFactor(q.id), // repetição espaçada
                 }))
-                .sort((a, b) => b.s - a.s);
+                .sort((a, b) =>
+                    ultimaQuedaPlaca(identidadePlaca(a.q), opts?.placasVistas) -
+                        ultimaQuedaPlaca(identidadePlaca(b.q), opts?.placasVistas) ||
+                    b.s - a.s,
+                );
             const picked: Question[] = [];
             for (const { q } of scored) {
                 if (picked.length >= n) break;
                 const key = chaveSorteio(q);
                 if (pickedKeys.has(key)) continue;
                 if (q.group && pickedGroups.has(q.group)) continue;
+                if (!cabePlacaImagem(q)) continue;
+                if (!cabeCena(q)) continue;
+                const identidade = identidadePlaca(q);
+                if (identidade && pickedIdentidades.has(identidade)) continue;
                 pickedKeys.add(key);
                 if (q.group) pickedGroups.add(q.group);
+                if (identidade) pickedIdentidades.add(identidade);
+                if (ehPlacaComImagem(q)) placasImagemPicked++;
                 picked.push(q);
             }
             return picked;
         };
-        const placas = pickWeighted(placasPool, Math.min(opts.placasCount, placasPool.length));
-        const rest = pickWeighted(restPool, Math.max(0, count - placas.length));
-        const merged = [...placas, ...rest];
+        const placas = pickWeighted(
+            placasPool,
+            Math.max(0, Math.min(opts.placasCount, placasPool.length) - placasTipoPicked.length),
+        );
+        const rest = pickWeighted(
+            restPool,
+            Math.max(
+                0,
+                count - cenasPicked.length - normasPicked.length - placasTipoPicked.length - placas.length,
+            ),
+        );
+        const merged = [...cenasPicked, ...normasPicked, ...placasTipoPicked, ...placas, ...rest];
         // embaralha posição final
         for (let i = merged.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
@@ -31087,24 +31487,35 @@ export function getRandomizedQuestions(count: number, opts?: {
             (1 + (q.difficulty - 1) * 0.3) *
             reviewFactor(q.id), // repetição espaçada
     }))
-        .sort((a, b) => b.score - a.score)
+        // Rotação de placas: quem nunca caiu (ou caiu há mais tempo) na
+        // frente; dentro do mesmo degrau vale o peso sorteado.
+        .sort((a, b) =>
+            ultimaQuedaPlaca(identidadePlaca(a.q), opts?.placasVistas) -
+                ultimaQuedaPlaca(identidadePlaca(b.q), opts?.placasVistas) ||
+            b.score - a.score,
+        )
         .map((x) => x.q);
     // Trava de repetida: mesmo enunciado (outro id) não entra 2x na prova.
     // Chaves vindas de outro sorteio (fill): já começam bloqueadas.
     // O mesmo vale para o group: o fato não se repete na prova, nem entre
     // chamadas (excludeGroups).
-    const picked: Question[] = [];
-    const pickedKeys = new Set<string>(opts?.excludeStatements ?? []);
+    const picked: Question[] = [...cenasPicked, ...normasPicked, ...placasTipoPicked];
     for (const q of weighted) {
-        if (picked.length >= Math.min(count, weighted.length)) break;
+        if (picked.length >= Math.min(count, weighted.length + picked.length)) break;
         const key = chaveSorteio(q);
         if (pickedKeys.has(key)) continue;
         if (q.group && pickedGroups.has(q.group)) continue;
+        if (!cabePlacaImagem(q)) continue;
+        if (!cabeCena(q)) continue;
+        const identidade = identidadePlaca(q);
+        if (identidade && pickedIdentidades.has(identidade)) continue;
         pickedKeys.add(key);
         if (q.group) pickedGroups.add(q.group);
+        if (identidade) pickedIdentidades.add(identidade);
+        if (ehPlacaComImagem(q)) placasImagemPicked++;
         picked.push(q);
     }
-    return picked.map(shuffleOptions);
+    return picked.slice(0, count).map(shuffleOptions);
 }
 /**
  * Embaralha as alternativas de UMA questão e recalcula o gabarito.
@@ -31201,6 +31612,16 @@ export function getBalancedQuestions(opts?: BalancedOptions): Question[] {
     const n2 = Math.round(total * 0.15); // 5
     const n1 = total - n3 - n2; // 19
 
+    // Teto de placas com imagem (simulado só de placas fica sem teto) e
+    // cenas garantidas: as 3 cenas são nível 2 e contam para a cota dele.
+    const limitePlacasImagem =
+        opts?.categories?.length === 1 && opts.categories[0] === "placas"
+            ? Infinity
+            : MAX_PLACAS_COM_IMAGEM_POR_SIMULADO;
+    let placasImagemPicked = 0;
+    const cabePlacaImagem = (q: Question): boolean =>
+        !ehPlacaComImagem(q) || placasImagemPicked < limitePlacasImagem;
+
     const pickFromLevel = (level: 1 | 2 | 3, n: number): Question[] => {
         const arr = pool.filter(
             (q) => q.difficulty === level && (!q.group || !usedGroups.has(q.group)) && !usedStatements.has(chaveSorteio(q)),
@@ -31214,8 +31635,18 @@ export function getBalancedQuestions(opts?: BalancedOptions): Question[] {
             if (picked.length >= n) break;
             const key = chaveSorteio(q);
             if (usedStatements.has(key)) continue;
+            // O group precisa ser rechecado NA HORA: filtrar só no início
+            // deixava duas variações do mesmo fato caírem juntas no mesmo
+            // corte (139 em 1.000 simulados medidos antes desta trava).
+            if (q.group && usedGroups.has(q.group)) continue;
+            if (!cabePlacaImagem(q)) continue;
+            if (ehQuestaoDeCena(q) && cenasPicked.length >= CENAS_POR_SIMULADO && total >= 30 && !opts?.categories?.length) continue;
+            const identidade = identidadePlaca(q);
+            if (identidade && usedIdentidades.has(identidade)) continue;
             usedStatements.add(key);
             if (q.group) usedGroups.add(q.group);
+            if (identidade) usedIdentidades.add(identidade);
+            if (ehPlacaComImagem(q)) placasImagemPicked++;
             picked.push(q);
         }
         return picked;
@@ -31224,11 +31655,83 @@ export function getBalancedQuestions(opts?: BalancedOptions): Question[] {
     const usedGroups = new Set<string>();
     // Trava de repetida: mesmo enunciado (outro id) não entra 2x na prova.
     const usedStatements = new Set<string>();
+    // A mesma placa (outra questão) não cai 2x na mesma prova.
+    const usedIdentidades = new Set<string>();
+
+    // Cenas primeiro (nível 2, imagens diferentes); sem inédita, reusa vista.
+    const cenasPicked: Question[] = [];
+    if (total >= 30 && !opts?.categories?.length) {
+        const imagensUsadas = new Set<string>();
+        for (const fonte of [pool, getQuestionBank()]) {
+            if (cenasPicked.length >= CENAS_POR_SIMULADO) break;
+            for (const q of fonte
+                .filter((q) => ehQuestaoDeCena(q) && q.image_url && !imagensUsadas.has(q.image_url))
+                .sort(() => Math.random() - 0.5)) {
+                if (cenasPicked.length >= CENAS_POR_SIMULADO) break;
+                if (q.image_url && imagensUsadas.has(q.image_url)) continue;
+                if (usedStatements.has(chaveSorteio(q))) continue;
+                if (q.group && usedGroups.has(q.group)) continue;
+                usedStatements.add(chaveSorteio(q));
+                if (q.group) usedGroups.add(q.group);
+                if (q.image_url) imagensUsadas.add(q.image_url);
+                cenasPicked.push(q);
+            }
+        }
+    }
+
+    // Normas de circulação e conduta garantida (espaço que sobrou das
+    // placas): 1 questão do tema, contando para a cota do nível dela.
+    const normasPicked: Question[] = [];
+    if (total >= 30 && !opts?.categories?.length) {
+        for (const fonte of [pool, getQuestionBank()]) {
+            if (normasPicked.length >= NORMAS_CIRCULACAO_CONDUTA_POR_SIMULADO) break;
+            for (const q of fonte
+                .filter((q) => ehQuestaoNormasCirculacaoConduta(q))
+                .sort(() => Math.random() - 0.5)) {
+                if (normasPicked.length >= NORMAS_CIRCULACAO_CONDUTA_POR_SIMULADO) break;
+                if (usedStatements.has(chaveSorteio(q))) continue;
+                if (q.group && usedGroups.has(q.group)) continue;
+                usedStatements.add(chaveSorteio(q));
+                if (q.group) usedGroups.add(q.group);
+                normasPicked.push(q);
+            }
+        }
+    }
+    // Placas garantidas: 1 de cada tipo com imagem (regulamentação,
+    // advertência, atrativo turístico), contando para a cota do nível.
+    const placasTipoPicked: Question[] = [];
+    if (total >= 30 && !opts?.categories?.length) {
+        for (const tipo of ["regulamentacao", "advertencia", "turistica"] as TipoPlaca[]) {
+            const pick = pool
+                .filter(
+                    (q) =>
+                        q.category === "placas" &&
+                        tipoPlacaQuestao(q) === tipo &&
+                        ehPlacaComImagem(q) &&
+                        !usedStatements.has(chaveSorteio(q)) &&
+                        (!q.group || !usedGroups.has(q.group)) &&
+                        !(identidadePlaca(q) && usedIdentidades.has(identidadePlaca(q) as string)),
+                )
+                .sort(() => Math.random() - 0.5)[0];
+            if (!pick) continue;
+            usedStatements.add(chaveSorteio(pick));
+            if (pick.group) usedGroups.add(pick.group);
+            const identidade = identidadePlaca(pick);
+            if (identidade) usedIdentidades.add(identidade);
+            placasImagemPicked++;
+            placasTipoPicked.push(pick);
+        }
+    }
+    const garantidasNivel = (nivel: number): number =>
+        [...normasPicked, ...placasTipoPicked].filter((q) => q.difficulty === nivel).length;
 
     let selected: Question[] = [
-        ...pickFromLevel(3, n3),
-        ...pickFromLevel(2, n2),
-        ...pickFromLevel(1, n1),
+        ...cenasPicked,
+        ...normasPicked,
+        ...placasTipoPicked,
+        ...pickFromLevel(3, Math.max(0, n3 - garantidasNivel(3))),
+        ...pickFromLevel(2, Math.max(0, n2 - cenasPicked.length - garantidasNivel(2))),
+        ...pickFromLevel(1, Math.max(0, n1 - garantidasNivel(1))),
     ];
 
     // Fallback: se faltou questão em algum nível, completa com as disponíveis.
@@ -31242,15 +31745,26 @@ export function getBalancedQuestions(opts?: BalancedOptions): Question[] {
             if (selected.length >= total) break;
             const key = chaveSorteio(q);
             if (usedStatements.has(key)) continue;
+            if (q.group && usedGroups.has(q.group)) continue;
+            if (!cabePlacaImagem(q)) continue;
+            if (ehQuestaoDeCena(q) && selected.filter((x) => ehQuestaoDeCena(x)).length >= CENAS_POR_SIMULADO && total >= 30 && !opts?.categories?.length) continue;
+            const identidade = identidadePlaca(q);
+            if (identidade && usedIdentidades.has(identidade)) continue;
             usedStatements.add(key);
+            if (q.group) usedGroups.add(q.group);
+            if (identidade) usedIdentidades.add(identidade);
+            if (ehPlacaComImagem(q)) placasImagemPicked++;
             selected.push(q);
         }
         selected = selected.slice(0, total);
     }
 
+    // As vagas garantidas (cenas + normas + 3 placas) podem passar da cota
+    // do nível delas; o corte final mantém as garantidas (vêm primeiro) e
+    // fecha exatamente no total — sem ele a prova saía com 31-32 questões.
     // Embaralha a ordem final para não ficar agrupado por nível
     // e embaralha as alternativas (A, B, C, D) com o gabarito atualizado
-    return selected.sort(() => Math.random() - 0.5).map(shuffleOptions);
+    return selected.slice(0, total).sort(() => Math.random() - 0.5).map(shuffleOptions);
 }
 
 // ---------------------------------------------------------------------------
@@ -31281,11 +31795,18 @@ export function getGeneralSimuladoQuestions(opts?: GeneralSimuladoOptions): Ques
     const usedGroups = new Set<string>();
     // Trava de repetida: mesmo enunciado (outro id) não entra 2x na prova.
     const usedStatements = new Set<string>();
+    let placasImagemPicked = 0;
+    let cenasCount = 0;
+    const usedIdentidades = new Set<string>();
     const collect = (qs: Question[]) => {
         qs.forEach((q) => {
             used.add(q.id);
             if (q.group) usedGroups.add(q.group);
             usedStatements.add(chaveSorteio(q));
+            if (ehPlacaComImagem(q)) placasImagemPicked++;
+            if (ehQuestaoDeCena(q)) cenasCount++;
+            const identidade = identidadePlaca(q);
+            if (identidade) usedIdentidades.add(identidade);
         });
     };
     // Modo normal: só questões ainda não vistas (exclude). allowSeen=true libera
@@ -31313,13 +31834,26 @@ export function getGeneralSimuladoQuestions(opts?: GeneralSimuladoOptions): Ques
         const picked: Question[] = [];
         const pickedKeys = new Set<string>();
         const pickedGroups = new Set<string>();
+        let pickedPlacasImagem = 0;
         for (const { q } of ranked) {
             if (picked.length >= Math.min(n, arr.length)) break;
             const key = chaveSorteio(q);
             if (pickedKeys.has(key)) continue;
             if (q.group && pickedGroups.has(q.group)) continue;
+            // Teto de placas com imagem somando todas as cotas.
+            if (
+                ehPlacaComImagem(q) &&
+                placasImagemPicked + pickedPlacasImagem >= MAX_PLACAS_COM_IMAGEM_POR_SIMULADO
+            )
+                continue;
+            // Teto de cenas: garantidas 3, nenhuma outra entra depois.
+            if (total >= 30 && ehQuestaoDeCena(q) && cenasCount >= CENAS_POR_SIMULADO) continue;
+            // A mesma placa (outra questão) não cai 2x na mesma prova.
+            const identidade = identidadePlaca(q);
+            if (identidade && usedIdentidades.has(identidade)) continue;
             pickedKeys.add(key);
             if (q.group) pickedGroups.add(q.group);
+            if (ehPlacaComImagem(q)) pickedPlacasImagem++;
             picked.push(q);
         }
         return picked;
@@ -31329,17 +31863,114 @@ export function getGeneralSimuladoQuestions(opts?: GeneralSimuladoOptions): Ques
     const level2TrapPool = getQuestionBank().filter((q) => q.difficulty === 2 && q.trap);
     const restPool = getQuestionBank().filter((q) => q.difficulty === 1 || q.difficulty === 2);
 
+    // 0) Cenas garantidas: 3 cenas (nível 2 com pegadinha, imagens
+    //    diferentes) contam para a cota do nível 2 com pegadinha.
+    //    Sem cena inédita, reusa cena já vista antes de ficar sem cena.
+    const cenasPicked: Question[] = [];
+    if (total >= 30) {
+        const imagensUsadas = new Set<string>();
+        for (const allowSeen of [false, true]) {
+            if (cenasPicked.length >= CENAS_POR_SIMULADO) break;
+            for (const q of getQuestionBank()
+                .filter(
+                    (q) =>
+                        ehQuestaoDeCena(q) &&
+                        q.image_url &&
+                        !imagensUsadas.has(q.image_url) &&
+                        (allowSeen || !ex.has(q.id)) &&
+                        !used.has(q.id) &&
+                        !usedStatements.has(chaveSorteio(q)) &&
+                        (!q.group || !usedGroups.has(q.group)),
+                )
+                .sort(() => Math.random() - 0.5)) {
+                if (cenasPicked.length >= CENAS_POR_SIMULADO) break;
+                if (q.image_url && imagensUsadas.has(q.image_url)) continue;
+                if (usedStatements.has(chaveSorteio(q))) continue;
+                if (q.group && usedGroups.has(q.group)) continue;
+                if (q.image_url) imagensUsadas.add(q.image_url);
+                cenasPicked.push(q);
+                collect([q]);
+            }
+        }
+    }
+    // 0b) Normas de circulação e conduta garantida (espaço que sobrou das
+    //     placas): 1 questão do tema, contando para a cota dela. Sem
+    //     inédita, reusa vista antes de ficar sem a vaga.
+    const normasPicked: Question[] = [];
+    if (total >= 30) {
+        for (const allowSeen of [false, true]) {
+            if (normasPicked.length >= NORMAS_CIRCULACAO_CONDUTA_POR_SIMULADO) break;
+            for (const q of getQuestionBank()
+                .filter(
+                    (q) =>
+                        ehQuestaoNormasCirculacaoConduta(q) &&
+                        (allowSeen || !ex.has(q.id)) &&
+                        !used.has(q.id) &&
+                        !usedStatements.has(chaveSorteio(q)) &&
+                        (!q.group || !usedGroups.has(q.group)),
+                )
+                .sort(() => Math.random() - 0.5)) {
+                if (normasPicked.length >= NORMAS_CIRCULACAO_CONDUTA_POR_SIMULADO) break;
+                if (used.has(q.id) || usedStatements.has(chaveSorteio(q))) continue;
+                if (q.group && usedGroups.has(q.group)) continue;
+                normasPicked.push(q);
+                collect([q]);
+            }
+        }
+    }
+    // 0c) Placas garantidas: 1 de cada tipo com imagem (regulamentação,
+    //     advertência, atrativo turístico). Sem a vaga, a turística quase
+    //     nunca caía e as placas com imagem saíam de tipos repetidos.
+    const placasTipoPicked: Question[] = [];
+    if (total >= 30) {
+        for (const tipo of ["regulamentacao", "advertencia", "turistica"] as TipoPlaca[]) {
+            const pick = getQuestionBank()
+                .filter(
+                    (q) =>
+                        q.category === "placas" &&
+                        tipoPlacaQuestao(q) === tipo &&
+                        ehPlacaComImagem(q) &&
+                        !used.has(q.id) &&
+                        !usedStatements.has(chaveSorteio(q)) &&
+                        (!q.group || !usedGroups.has(q.group)) &&
+                        !(identidadePlaca(q) && usedIdentidades.has(identidadePlaca(q) as string)),
+                )
+                .sort(() => Math.random() - 0.5)[0];
+            if (!pick) continue;
+            placasTipoPicked.push(pick);
+            collect([pick]);
+        }
+    }
+    const garantidasNaCota = (cota: "nivel3" | "nivel2Trap" | "resto"): number =>
+        [...normasPicked, ...placasTipoPicked].filter((q) =>
+            cota === "nivel3"
+                ? q.difficulty === 3
+                : cota === "nivel2Trap"
+                  ? q.difficulty === 2 && q.trap
+                  : q.difficulty === 1 || (q.difficulty === 2 && !q.trap),
+        ).length;
     // 1) 15% mais difíceis (nível 3, com ou sem pegadinha)
-    const level3Picked = draw(level3Pool, nLevel3, false);
+    const level3Picked = draw(level3Pool, Math.max(0, nLevel3 - garantidasNaCota("nivel3")), false);
     collect(level3Picked);
-    // 2) 20% difíceis com pegadinha (nível 2)
-    const level2TrapPicked = draw(level2TrapPool, nLevel2Trap, false);
+    // 2) 20% difíceis com pegadinha (nível 2), já descontadas cenas e normas
+    const level2TrapPicked = draw(
+        level2TrapPool,
+        Math.max(0, nLevel2Trap - cenasPicked.length - garantidasNaCota("nivel2Trap")),
+        false,
+    );
     collect(level2TrapPicked);
     // 3) 65% restante: mistura de médias (nível 2) e fáceis (nível 1)
-    const restPicked = draw(restPool, nRest, false);
+    const restPicked = draw(restPool, Math.max(0, nRest - garantidasNaCota("resto")), false);
     collect(restPicked);
 
-    let selected: Question[] = [...level3Picked, ...level2TrapPicked, ...restPicked];
+    let selected: Question[] = [
+        ...cenasPicked,
+        ...normasPicked,
+        ...placasTipoPicked,
+        ...level3Picked,
+        ...level2TrapPicked,
+        ...restPicked,
+    ];
 
     // Se alguma cota secou (sem inéditas suficientes), abandona a cota e completa
     // com qualquer questão ainda não vista do banco inteiro.
@@ -31363,7 +31994,7 @@ export function getGeneralSimuladoQuestions(opts?: GeneralSimuladoOptions): Ques
 // Simulado oficial: 30 questões nos 5 eixos do curso teórico, mínimo 20
 // acertos (66,7%):
 //   Legislação de Trânsito ...... 12  (Legislação + Infrações + Prioridade
-//                                       + Placas, no máximo 2 de Placas)
+//                                       + Placas, no máximo 3 de Placas)
 //   Direção Defensiva ........... 10
 //   Primeiros Socorros ..........  3
 //   Cidadania e Meio Ambiente ...  3
@@ -31384,7 +32015,7 @@ export const OFFICIAL_EXAM_DETRAN_MAX = 8;
 // Mínimo de questões de nível difícil (difficulty 3) por prova: 11 de 30.
 export const OFFICIAL_EXAM_HARD_MIN = 11;
 // Teto de questões de Placas dentro do eixo de Legislação de Trânsito.
-export const OFFICIAL_EXAM_PLACAS_MAX = 2;
+export const OFFICIAL_EXAM_PLACAS_MAX = 3;
 
 export interface EixoSimulado {
     /** Rótulo exibido na tela de desempenho. */
@@ -31421,6 +32052,8 @@ export interface OfficialSimuladoOptions {
     excludeStatements?: string[];
     /** Groups já usados noutra chamada — o fato não se repete. */
     excludeGroups?: string[];
+    /** Histórico de placas da usuária (identidades, antiga -> recente): 1 de cada tipo sem repetir até caírem todas. */
+    placasVistas?: string[];
 }
 
 // Legado: sorteio com a distribuição aproximada ANTIGA por eixo
@@ -31436,7 +32069,7 @@ export function getOfficialSimuladoQuestions(opts?: OfficialSimuladoOptions): Qu
     const quotaOf = (eixo: string): number =>
         EIXOS_SIMULADO.find((e) => e.eixo === eixo)?.count ?? 0;
     const inQuota = (q: Question): boolean => quotaOf(eixoDeCategoria(q.category)) > 0;
-    // Teto por categoria: só Placas tem limite explícito (2 por prova).
+    // Teto por categoria: só Placas tem limite explícito (3 por prova).
     const capOf = (cat: Category): number =>
         cat === "placas" ? OFFICIAL_EXAM_PLACAS_MAX : Infinity;
 
@@ -31447,7 +32080,13 @@ export function getOfficialSimuladoQuestions(opts?: OfficialSimuladoOptions): Qu
     const perCat = new Map<Category, number>();
     const perEixo = new Map<string, number>();
     let detranPicked = 0;
+    let placasImagemPicked = 0;
     const selected: Question[] = [];
+    // Rotação de placas da usuária: identidade já vista só volta na vaga
+    // garantida do tipo, quando todas as outras já caíram (LRU).
+    const placasVistas = opts?.placasVistas ?? [];
+    const placasVistasSet = new Set(placasVistas);
+    const identidadesNaProva = new Set<string>();
 
     const scoreOf = (q: Question): number =>
         Math.random() *
@@ -31455,15 +32094,35 @@ export function getOfficialSimuladoQuestions(opts?: OfficialSimuladoOptions): Qu
         (q.trap ? 2.5 : 1) *
         (1 + (q.difficulty - 1) * 0.3) *
         reviewFactor(q.id); // repetição espaçada: vencidas/erradas pesam +, dominadas -
-    const eligible = (q: Question, allowSeen: boolean): boolean =>
-        (allowSeen || !ex.has(q.id)) &&
-        !used.has(q.id) &&
-        !usedStatements.has(chaveSorteio(q)) &&
-        (!q.group || !usedGroups.has(q.group));
-    /** Ainda cabe nessa questão no eixo dela E no teto da categoria? */
+    const eligible = (q: Question, allowSeen: boolean, allowPlacaVista = false): boolean => {
+        const identidade = identidadePlaca(q);
+        return (
+            (allowSeen || !ex.has(q.id)) &&
+            !used.has(q.id) &&
+            !usedStatements.has(chaveSorteio(q)) &&
+            (!q.group || !usedGroups.has(q.group)) &&
+            (!identidade || !identidadesNaProva.has(identidade)) &&
+            (allowPlacaVista || !identidade || !placasVistasSet.has(identidade))
+        );
+    };
+    // Vaga de placa: nunca caiu primeiro; depois a que caiu há mais tempo.
+    const orderedPlacas = (arr: Question[]): Question[] =>
+        arr
+            .map((q) => ({ q, s: scoreOf(q) }))
+            .sort((a, b) =>
+                ultimaQuedaPlaca(identidadePlaca(a.q), placasVistas) -
+                    ultimaQuedaPlaca(identidadePlaca(b.q), placasVistas) ||
+                Number(ex.has(a.q.id)) - Number(ex.has(b.q.id)) ||
+                b.s - a.s,
+            )
+            .map((x) => x.q);
+    /** Ainda cabe no eixo, no teto da categoria E no teto de placas com imagem? */
     const withinQuota = (q: Question): boolean =>
         (perEixo.get(eixoDeCategoria(q.category)) ?? 0) < quotaOf(eixoDeCategoria(q.category)) &&
-        (perCat.get(q.category) ?? 0) < capOf(q.category);
+        (perCat.get(q.category) ?? 0) < capOf(q.category) &&
+        (!ehPlacaComImagem(q) || placasImagemPicked < MAX_PLACAS_COM_IMAGEM_POR_SIMULADO) &&
+        // Teto de cenas: garantidas 3, nenhuma outra entra depois.
+        (!ehQuestaoDeCena(q) || selected.filter((x) => ehQuestaoDeCena(x)).length < CENAS_POR_SIMULADO);
     const take = (q: Question): void => {
         selected.push(q);
         used.add(q.id);
@@ -31473,9 +32132,59 @@ export function getOfficialSimuladoQuestions(opts?: OfficialSimuladoOptions): Qu
         perCat.set(q.category, (perCat.get(q.category) ?? 0) + 1);
         perEixo.set(eixo, (perEixo.get(eixo) ?? 0) + 1);
         if (q.id.startsWith("detran_")) detranPicked++;
+        if (ehPlacaComImagem(q)) placasImagemPicked++;
+        const identidade = identidadePlaca(q);
+        if (identidade) identidadesNaProva.add(identidade);
     };
     const ordered = (arr: Question[]): Question[] =>
         arr.map((q) => ({ q, s: scoreOf(q) })).sort((a, b) => b.s - a.s).map((x) => x.q);
+
+    // 0a) Cenas garantidas primeiro: 3 cenas de imagens diferentes, para a
+    //     revisão vencida/lote oficial não ocuparem o eixo antes delas.
+    {
+        const imagensUsadas = new Set<string>();
+        let cenasPicked = 0;
+        for (const allowSeen of [false, true]) {
+            if (cenasPicked >= CENAS_POR_SIMULADO) break;
+            for (const q of ordered(
+                base.filter(
+                    (q) =>
+                        ehQuestaoDeCena(q) &&
+                        q.image_url &&
+                        !imagensUsadas.has(q.image_url) &&
+                        eligible(q, allowSeen),
+                ),
+            )) {
+                if (cenasPicked >= CENAS_POR_SIMULADO) break;
+                if (!eligible(q, true) || !withinQuota(q)) continue;
+                if (q.image_url && imagensUsadas.has(q.image_url)) continue;
+                take(q);
+                if (q.image_url) imagensUsadas.add(q.image_url);
+                cenasPicked++;
+            }
+        }
+    }
+
+    // 0b) Placas: 1 regulamentação + 1 advertência + 1 atrativo turístico,
+    // todas com imagem, em todo simulado geral. Somadas ao teto de 3 placas
+    // com imagem, nenhuma outra placa com imagem entra depois.
+    for (const tipo of ["regulamentacao", "advertencia", "turistica"] as TipoPlaca[]) {
+        if (selected.some((q) => tipoPlacaQuestao(q) === tipo && ehPlacaComImagem(q))) continue;
+        const cand = orderedPlacas(base.filter((q) => q.category === "placas" && tipoPlacaQuestao(q) === tipo && ehPlacaComImagem(q) && eligible(q, true, true)));
+        const pick = cand.find((q) => withinQuota(q));
+        if (pick) take(pick);
+    }
+
+    // 0c) Normas de circulação e conduta garantida: ocupa o espaço que
+    //     sobrou das placas (4 -> 3), separada das 3 placas e das 3 cenas,
+    //     respeitando eixo/tetos. Sem inédita, reusa vista.
+    if (!selected.some((q) => ehQuestaoNormasCirculacaoConduta(q))) {
+        const cand = ordered(
+            base.filter((q) => ehQuestaoNormasCirculacaoConduta(q) && eligible(q, true)),
+        );
+        const pick = cand.find((q) => withinQuota(q));
+        if (pick) take(pick);
+    }
 
     // 0) Repetição espaçada: as questões VENCIDAS (revisão do dia em atraso)
     //    vêm primeiro — é elas que "voltam sozinhas". Podem ser vistas, é isso
@@ -31533,26 +32242,42 @@ export function getOfficialSimuladoQuestions(opts?: OfficialSimuladoOptions): Qu
             // não troca o lote oficial, nem questões VENCIDAS (a revisão do
             // dia tem prioridade sobre o nível difícil)
             if (isHard(out) || out.id.startsWith("detran_") || isReviewDue(out.id)) continue;
+            if (ehQuestaoDeCena(out)) continue; // não derruba a garantia das cenas
+            if (ehPlacaComImagem(out) && tipoPlacaQuestao(out)) continue; // nem a vaga 1 de cada tipo
+            if (
+                ehQuestaoNormasCirculacaoConduta(out) &&
+                selected.filter((q) => ehQuestaoNormasCirculacaoConduta(q)).length <=
+                    NORMAS_CIRCULACAO_CONDUTA_POR_SIMULADO
+            )
+                continue; // nem a vaga de normas de circulação e conduta
             const rep = ordered(
                 base.filter(
                     (q) =>
                         q.category === out.category &&
                         isHard(q) &&
                         eligible(q, false) &&
+                        (!ehPlacaComImagem(q) ||
+                            ehPlacaComImagem(out) ||
+                            placasImagemPicked < MAX_PLACAS_COM_IMAGEM_POR_SIMULADO) &&
                         (q.id.startsWith("detran_") ? detranPicked < detranMax : true),
                 ),
             )[0];
             if (!rep) continue;
             selected.splice(selected.indexOf(out), 1);
+            perCat.set(out.category, (perCat.get(out.category) ?? 1) - 1);
+            perEixo.set(eixoDeCategoria(out.category), (perEixo.get(eixoDeCategoria(out.category)) ?? 1) - 1);
+            if (ehPlacaComImagem(out)) placasImagemPicked--;
             take(rep);
             hardCount++;
         }
     }
 
     // 3) Garantia final: se algum eixo secou, completa com qualquer questão do
-    // banco — respeitando o teto de Placas (máx. 2 na prova inteira).
+    // banco — respeitando o teto de Placas (máx. 3 na prova inteira, 1 de cada tipo).
     const fillCap = (q: Question): boolean =>
-        q.category !== "placas" || (perCat.get("placas") ?? 0) < OFFICIAL_EXAM_PLACAS_MAX;
+        (q.category !== "placas" || (perCat.get("placas") ?? 0) < OFFICIAL_EXAM_PLACAS_MAX) &&
+        (!ehPlacaComImagem(q) || placasImagemPicked < MAX_PLACAS_COM_IMAGEM_POR_SIMULADO) &&
+        (!ehQuestaoDeCena(q) || selected.filter((x) => ehQuestaoDeCena(x)).length < CENAS_POR_SIMULADO);
     if (selected.length < total) {
         for (const q of ordered(base.filter((q) => eligible(q, false) && fillCap(q)))) {
             if (selected.length >= total) break;
@@ -31586,7 +32311,7 @@ export function getOfficialSimuladoQuestions(opts?: OfficialSimuladoOptions): Qu
 // 12/10/3/3/2 era uma distribuição aproximada, não regra): sorteia 30 do
 // banco com peso por nível, numa prova típica cerca de 15 fáceis, 11
 // intermediárias e 4 difíceis, mantendo 5-8 do lote oficial (detran_*),
-// no máximo 2 de placas e sem repetir group. O DETRAN não publica o
+// 1 placa de cada tipo (regulamentação, advertência e atrativo turístico) e sem repetir group. O DETRAN não publica o
 // algoritmo exato do sorteio — este é um espelho fiel no formato, não uma
 // cópia do algoritmo.
 // ---------------------------------------------------------------------------
@@ -31617,21 +32342,48 @@ export function getEspelhoSimuladoQuestions(opts?: OfficialSimuladoOptions): Que
     const perBand = new Map<number, number>();
     const perCat = new Map<Category, number>();
     let detranPicked = 0;
+    let placasImagemPicked = 0;
     const selected: Question[] = [];
+    // Rotação de placas da usuária: identidade já vista só volta na vaga
+    // garantida do tipo, quando todas as outras já caíram (LRU).
+    const placasVistas = opts?.placasVistas ?? [];
+    const placasVistasSet = new Set(placasVistas);
+    const identidadesNaProva = new Set<string>();
 
     const scoreOf = (q: Question): number =>
         Math.random() *
         INCIDENCE_META[q.incidence].weight *
         (q.trap ? 2.5 : 1) *
         reviewFactor(q.id);
-    const eligible = (q: Question, allowSeen: boolean): boolean =>
-        (allowSeen || !ex.has(q.id)) &&
-        !used.has(q.id) &&
-        !usedStatements.has(chaveSorteio(q)) &&
-        (!q.group || !usedGroups.has(q.group));
+    const eligible = (q: Question, allowSeen: boolean, allowPlacaVista = false): boolean => {
+        const identidade = identidadePlaca(q);
+        return (
+            (allowSeen || !ex.has(q.id)) &&
+            !used.has(q.id) &&
+            !usedStatements.has(chaveSorteio(q)) &&
+            (!q.group || !usedGroups.has(q.group)) &&
+            (!identidade || !identidadesNaProva.has(identidade)) &&
+            (allowPlacaVista || !identidade || !placasVistasSet.has(identidade))
+        );
+    };
+    // Vaga de placa: nunca caiu primeiro; depois a que caiu há mais tempo.
+    const orderedPlacas = (arr: Question[]): Question[] =>
+        arr
+            .map((q) => ({ q, s: scoreOf(q) }))
+            .sort((a, b) =>
+                ultimaQuedaPlaca(identidadePlaca(a.q), placasVistas) -
+                    ultimaQuedaPlaca(identidadePlaca(b.q), placasVistas) ||
+                Number(ex.has(a.q.id)) - Number(ex.has(b.q.id)) ||
+                b.s - a.s,
+            )
+            .map((x) => x.q);
     const withinBand = (q: Question): boolean =>
         (perBand.get(bandOf(q)) ?? 0) < bandTarget[bandOf(q)] &&
-        (perCat.get(q.category) ?? 0) < (q.category === "placas" ? OFFICIAL_EXAM_PLACAS_MAX : Infinity);
+        (perCat.get(q.category) ?? 0) < (q.category === "placas" ? OFFICIAL_EXAM_PLACAS_MAX : Infinity) &&
+        (!ehPlacaComImagem(q) || placasImagemPicked < MAX_PLACAS_COM_IMAGEM_POR_SIMULADO) &&
+        // Teto de cenas: garantidas 3, nenhuma outra entra depois (sem
+        // teto, a banda média trazia a 4ª cena de vez em quando).
+        (!ehQuestaoDeCena(q) || selected.filter((x) => ehQuestaoDeCena(x)).length < CENAS_POR_SIMULADO);
     const take = (q: Question): void => {
         selected.push(q);
         used.add(q.id);
@@ -31640,11 +32392,73 @@ export function getEspelhoSimuladoQuestions(opts?: OfficialSimuladoOptions): Que
         perBand.set(bandOf(q), (perBand.get(bandOf(q)) ?? 0) + 1);
         perCat.set(q.category, (perCat.get(q.category) ?? 0) + 1);
         if (q.id.startsWith("detran_")) detranPicked++;
+        if (ehPlacaComImagem(q)) placasImagemPicked++;
+        const identidade = identidadePlaca(q);
+        if (identidade) identidadesNaProva.add(identidade);
     };
     const ordered = (arr: Question[]): Question[] =>
         arr.map((q) => ({ q, s: scoreOf(q) })).sort((a, b) => b.s - a.s).map((x) => x.q);
 
-    // 0) Repetição espaçada: questões com revisão vencida entram primeiro e
+    // 0a) Cenas 2D flat design: vaga garantida de 3 questões de cena por
+    //    simulado geral. São só 16 no banco de 2.155 (todas dificuldade 2,
+    //    disputando as 11 vagas da banda média) — no sorteio puro, 198 em
+    //    200 simulados de teste não caía nenhuma cena e parecia que as imagens
+    //    não tinham entrado. Cenas diferentes entre si (image_url distinto),
+    //    respeitando banda, group, enunciado repetido e já vistas; se as
+    //    inéditas acabarem, reusa cena já vista antes de ficar sem cena.
+    const cenasUsadas = new Set<string>(
+        selected.map((q) => q.image_url).filter((u): u is string => !!u),
+    );
+    let cenasPicked = selected.filter((q) => ehQuestaoDeCena(q)).length;
+    for (const allowSeen of [false, true]) {
+        if (cenasPicked >= CENAS_POR_SIMULADO) break;
+        for (const q of ordered(
+            base.filter(
+                (q) =>
+                    ehQuestaoDeCena(q) &&
+                    !cenasUsadas.has(q.image_url) &&
+                    eligible(q, allowSeen),
+            ),
+        )) {
+            if (cenasPicked >= CENAS_POR_SIMULADO) break;
+            if (!eligible(q, true) || !withinBand(q)) continue;
+            if (q.image_url && cenasUsadas.has(q.image_url)) continue;
+            take(q);
+            if (q.image_url) cenasUsadas.add(q.image_url);
+            cenasPicked++;
+        }
+    }
+
+    // 0b) Placas: 1 regulamentação + 1 advertência + 1 atrativo turístico,
+    //    todas com imagem. Com o teto de 3 placas com imagem, nenhuma outra
+    //    placa com imagem (de qualquer categoria) entra depois.
+    for (const tipo of ["regulamentacao", "advertencia", "turistica"] as TipoPlaca[]) {
+        if (selected.some((q) => tipoPlacaQuestao(q) === tipo && ehPlacaComImagem(q))) continue;
+        const cand = orderedPlacas(
+            base.filter(
+                (q) =>
+                    q.category === "placas" &&
+                    tipoPlacaQuestao(q) === tipo &&
+                    ehPlacaComImagem(q) &&
+                    eligible(q, true, true),
+            ),
+        );
+        const pick = cand.find((q) => withinBand(q));
+        if (pick) take(pick);
+    }
+
+    // 0c) Normas de circulação e conduta garantida: ocupa o espaço que
+    //     sobrou das placas (4 -> 3), separada das 3 placas e das 3 cenas,
+    //     respeitando banda/tetos. Sem inédita, reusa vista.
+    if (!selected.some((q) => ehQuestaoNormasCirculacaoConduta(q))) {
+        const cand = ordered(
+            base.filter((q) => ehQuestaoNormasCirculacaoConduta(q) && eligible(q, true)),
+        );
+        const pick = cand.find((q) => withinBand(q));
+        if (pick) take(pick);
+    }
+
+    // 0d) Repetição espaçada: questões com revisão vencida entram primeiro e
     //    contam para a banda de nível delas.
     const dueCap = Math.min(10, total);
     let duePicked = 0;
@@ -31684,9 +32498,11 @@ export function getEspelhoSimuladoQuestions(opts?: OfficialSimuladoOptions): Que
     }
 
     // 3) Garantia final: se alguma banda secou, completa com qualquer questão
-    //    do banco — respeitando o teto de placas (máx. 2 na prova inteira).
+    //    do banco — respeitando o teto de placas (máx. 3 na prova inteira, 1 de cada tipo).
     const fillCap = (q: Question): boolean =>
-        q.category !== "placas" || (perCat.get("placas") ?? 0) < OFFICIAL_EXAM_PLACAS_MAX;
+        (q.category !== "placas" || (perCat.get("placas") ?? 0) < OFFICIAL_EXAM_PLACAS_MAX) &&
+        (!ehPlacaComImagem(q) || placasImagemPicked < MAX_PLACAS_COM_IMAGEM_POR_SIMULADO) &&
+        (!ehQuestaoDeCena(q) || selected.filter((x) => ehQuestaoDeCena(x)).length < CENAS_POR_SIMULADO);
     if (selected.length < total) {
         for (const q of ordered(base.filter((q) => eligible(q, false) && fillCap(q)))) {
             if (selected.length >= total) break;
@@ -31728,7 +32544,7 @@ export const ESTADO_NOME: Record<EstadoUF, string> = {
     RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
     SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
 };
-export function getStateSimuladoQuestions(uf: string, opts?: { exclude?: string[]; excludeStatements?: string[]; excludeGroups?: string[] }): Question[] {
+export function getStateSimuladoQuestions(uf: string, opts?: { exclude?: string[]; excludeStatements?: string[]; excludeGroups?: string[]; placasVistas?: string[] }): Question[] {
     const pool = getQuestionBank().filter((q) => q.states?.includes(uf));
     if (!pool.length) return [];
     return getRandomizedQuestions(OFFICIAL_EXAM_TOTAL, {
@@ -31736,6 +32552,7 @@ export function getStateSimuladoQuestions(uf: string, opts?: { exclude?: string[
         exclude: opts?.exclude,
         excludeStatements: opts?.excludeStatements,
         excludeGroups: opts?.excludeGroups,
+        placasVistas: opts?.placasVistas,
     });
 }
 
@@ -31829,6 +32646,8 @@ export interface AdaptiveReplacementOptions {
     examQuestions: Question[];
     /** Questão que será trocada: a vaga herda o eixo e a cota dela. */
     replace: Question;
+    /** Histórico de placas da usuária: placa já vista não volta pela troca adaptativa. */
+    placasVistas?: string[];
 }
 
 /**
@@ -31840,8 +32659,10 @@ export interface AdaptiveReplacementOptions {
  *   não puxa detran_* (a contagem 5-8 não se move);
  * - nível difícil preservado: vaga difficulty 3 só aceita difficulty 3
  *   (o mix de nível da prova não cai);
- * - teto de placas preservado: vaga de placas só aceita placas, e vaga
- *   comum não puxa placas (máx. 2 na prova);
+ * - teto de placas preservado: vaga de placas só aceita placas, vaga
+ *   comum não puxa placas, placa com imagem nunca passa de 3 na prova e
+ *   cena garantida não sai por questão sem cena, e a única questão de
+ *   normas de circulação e conduta não sai por questão de outro tema;
  * - sem repetir group com as demais questões da prova.
  * A questão devolvida já vem com as opções embaralhadas (shuffleOptions),
  * como todas as outras da prova.
@@ -31863,12 +32684,31 @@ export function getAdaptiveReplacement(missed: Question, opts: AdaptiveReplaceme
             .map((q) => chaveSorteio(q)),
     );
     const excluded = new Set(opts.excludeIds);
+    const placasVistasSet = new Set(opts.placasVistas ?? []);
+    const identidadesNaProva = new Set(
+        opts.examQuestions
+            .filter((q) => q.id !== opts.replace.id)
+            .map((q) => identidadePlaca(q))
+            .filter((i): i is string => !!i),
+    );
     const replaceIsDetran = opts.replace.id.startsWith("detran_");
     const replaceIsHard = opts.replace.difficulty === 3;
     const replaceIsPlacas = opts.replace.category === "placas";
+    const placasImagemNaProva = opts.examQuestions.filter(
+        (q) => q.id !== opts.replace.id && ehPlacaComImagem(q),
+    ).length;
+    const cenasNaProva = opts.examQuestions.filter(
+        (q) => q.id !== opts.replace.id && ehQuestaoDeCena(q),
+    ).length;
+    const normasNaProva = opts.examQuestions.filter(
+        (q) => q.id !== opts.replace.id && ehQuestaoNormasCirculacaoConduta(q),
+    ).length;
     const scored = getQuestionBank()
         .filter((q) => {
             if (excluded.has(q.id) || q.id === opts.replace.id) return false;
+            const identidade = identidadePlaca(q);
+            if (identidade && (placasVistasSet.has(identidade) || identidadesNaProva.has(identidade)))
+                return false;
             if (examStatements.has(chaveSorteio(q))) return false;
             if (eixoDeCategoria(q.category) !== replaceEixo) return false;
             if (adaptiveTopicOf(q).topic !== topic) return false;
@@ -31876,6 +32716,28 @@ export function getAdaptiveReplacement(missed: Question, opts: AdaptiveReplaceme
             if (replaceIsDetran !== q.id.startsWith("detran_")) return false;
             if (replaceIsHard && q.difficulty !== 3) return false;
             if (replaceIsPlacas !== (q.category === "placas")) return false;
+            if (
+                ehPlacaComImagem(q) &&
+                !ehPlacaComImagem(opts.replace) &&
+                placasImagemNaProva >= MAX_PLACAS_COM_IMAGEM_POR_SIMULADO
+            )
+                return false;
+            if (ehQuestaoDeCena(opts.replace) && !ehQuestaoDeCena(q) && cenasNaProva < CENAS_POR_SIMULADO)
+                return false;
+            // Teto de cenas: vaga sem cena não puxa a 4ª cena para a prova.
+            if (!ehQuestaoDeCena(opts.replace) && ehQuestaoDeCena(q) && cenasNaProva >= CENAS_POR_SIMULADO)
+                return false;
+            // Vaga de placa com imagem de um tipo (1 regulamentação +
+            // 1 advertência + 1 turística) só aceita placa do MESMO tipo:
+            // trocar a turística por outra regulamentação quebrava a vaga.
+            const tipoReplace = ehPlacaComImagem(opts.replace) ? tipoPlacaQuestao(opts.replace) : null;
+            if (tipoReplace && !(ehPlacaComImagem(q) && tipoPlacaQuestao(q) === tipoReplace)) return false;
+            if (
+                ehQuestaoNormasCirculacaoConduta(opts.replace) &&
+                !ehQuestaoNormasCirculacaoConduta(q) &&
+                normasNaProva < NORMAS_CIRCULACAO_CONDUTA_POR_SIMULADO
+            )
+                return false;
             return true;
         })
         .map((q) => ({

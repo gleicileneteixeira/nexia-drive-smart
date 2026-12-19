@@ -5,7 +5,7 @@ import { useState } from "react";
 import { IMAGENS_COMBO } from "@/lib/combo-imagens";
 import { LISTA_KIT } from "@/lib/oferta-24h";
 
-const TELAS = ["1 Cadastro", "2 Oferta 24h", "3 Pedido"] as const;
+const TELAS = ["1 Cadastro", "2 Oferta 3h", "3 Pedido"] as const;
 const fmt = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 
 export function PreviaOferta() {
@@ -34,14 +34,13 @@ export function PreviaOferta() {
         {tela === 0 && (<>
           <img src={IMAGENS_COMBO.simuladoCelulares} alt="Simulado no celular" className="rounded-xl w-full" />
           <p className="text-right"><b className="text-primary">Ir para minha conta →</b></p>
-          <p><b>Cadastro:</b> nome, CPF, WhatsApp (com aviso), estado, situação profissional,
-            etapa atual (módulos da CNH / psicotécnico / prova teórica), e-mail e senha —
+          <p><b>Cadastro:</b> nome, WhatsApp (com aviso), como conheceu a gente, e-mail e senha —
             cada campo com <b>?</b> explicando.</p>
           <p className="text-center">Já tem conta? <b className="text-primary">Acessar minha conta</b></p>
         </>)}
         {tela === 1 && (<>
           <img src={IMAGENS_COMBO.kitCaixinha} alt="Kit CNH Fora da Caixinha" className="rounded-xl w-full" />
-          <p><b>Kit CNH Fora da Caixinha COMPLETO</b> — só nas primeiras 24h ⏳</p>
+          <p><b>Kit CNH Fora da Caixinha COMPLETO</b> — só nas primeiras 3 horas ⏳</p>
           <ul className="space-y-1">{LISTA_KIT.map((i) => <li key={i}>✅ {i}</li>)}</ul>
           <p><s>R$ 89,90</s> <b className="text-2xl text-primary">R$ 29,90</b></p>
         </>)}
@@ -62,7 +61,7 @@ export function PreviaOferta() {
             <img src={IMAGENS_COMBO.grupoEstudos} alt="" className="w-[72px] h-[72px] object-cover rounded-xl" />
             <span><b>Grupo de estudos</b> — não estude sozinha!<br /><s>R$ 19,90</s> <b className="text-primary">+ R$ 9,90</b></span>
           </label>
-          <p>Cupom da live: <input className="border rounded px-2 py-1 uppercase" placeholder="Aplique ainda mais desconto" /></p>
+          <p>Código da live: <input className="border rounded px-2 py-1 uppercase" placeholder="Código da live" /></p>
           <p className="text-lg">Total no Pix: <b>{fmt(total)}</b></p>
           <p className="text-xs opacity-70">Depois do pagamento: Complete seu cadastro para continuar.</p>
         </>)}

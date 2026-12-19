@@ -6,15 +6,15 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-export type Acesso = { carregando: boolean; feed: boolean; grupo: boolean };
+export type Acesso = { carregando: boolean; simulado: boolean; feed: boolean; material: boolean; preTeste: boolean; grupo: boolean };
 
 export function useAcessoOferta(userId: string | undefined, accessReason: string | null | undefined, isSuper = false): Acesso {
-  const [acesso, setAcesso] = useState<Acesso>({ carregando: true, feed: true, grupo: true });
+  const [acesso, setAcesso] = useState<Acesso>({ carregando: true, simulado: true, feed: true, material: true, preTeste: true, grupo: true });
   useEffect(() => {
-    if (!userId) { setAcesso({ carregando: false, feed: false, grupo: false }); return; }
+    if (!userId) { setAcesso({ carregando: false, simulado: false, feed: false, material: false, preTeste: false, grupo: false }); return; }
     if (isSuper || accessReason !== "pago") {
       // Admin vê tudo; liberado/trial segue como hoje (sem pop-up grupo).
-      setAcesso({ carregando: false, feed: true, grupo: isSuper });
+      setAcesso({ carregando: false, simulado: true, feed: true, material: true, preTeste: true, grupo: isSuper });
       return;
     }
     let cancelado = false;
@@ -23,13 +23,19 @@ export function useAcessoOferta(userId: string | undefined, accessReason: string
         if (cancelado) return;
         if (error || !data || data.length === 0) {
           // Legado ou migration pendente: mantém acesso total.
-          setAcesso({ carregando: false, feed: true, grupo: true });
+          setAcesso({ carregando: false, simulado: true, feed: true, material: true, preTeste: true, grupo: true });
           return;
         }
         const recursos = new Set(data.map((r: any) => r.recurso));
+        // Acesso por item comprado: só simulador = só simulador;
+        // material libera feed + pré-teste + placas/psicotécnico.
+        const material = recursos.has("material") || recursos.has("feed");
         setAcesso({
           carregando: false,
-          feed: recursos.has("feed") || recursos.has("material"),
+          simulado: recursos.has("simulado"),
+          feed: material,
+          material,
+          preTeste: recursos.has("pre-teste") || material,
           grupo: recursos.has("grupo"),
         });
       });

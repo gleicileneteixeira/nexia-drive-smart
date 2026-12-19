@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 
 /**
- * Modelo de navegação do Nexia Drive.
+ * Modelo de navegação do CNH Fora da Caixinha.
  * Fonte única usada pela SIDEBAR (desktop), pela TAB BAR (mobile) e
  * pela PALETA DE COMANDOS (Ctrl+K) — assim as três nunca divergem.
  *
@@ -309,4 +309,66 @@ export function contaSection(supportHref: string | null): NavSection {
 /** Achata as seções em uma lista (para a paleta de comandos). */
 export function flattenSections(sections: NavSection[]): NavItem[] {
   return sections.flatMap((s) => s.items);
+}
+
+/** Acesso por item comprado (espelha useAcessoOferta, sem importar React aqui). */
+export interface AcessoNav {
+  carregando: boolean;
+  simulado: boolean;
+  feed: boolean;
+  material: boolean;
+  preTeste: boolean;
+  grupo: boolean;
+}
+
+// Botões visíveis só do que a pessoa pagou (regra dela, 2026-12-18):
+// - só simulado = Início, Simulado completo (geral/categorias) e Placas
+//   (simulado de placas); os outros botões ficam ocultos;
+// - material/feed libera aulas, psicotécnico/joguinhos, Feed, carrinho
+//   de dicas, infrações, direção prática, turbo e conquistas;
+// - pré-teste e grupo não têm botão no menu (pop-up, já com trava);
+// - super admin e legado chegam com tudo true e veem todos os botões;
+// - Conta e Admin nunca somem. Carregando: material ainda oculto,
+//   para não piscar botão que a pessoa não comprou.
+const ITENS_MATERIAL = new Set([
+  "teorico", // Aulas da teoria (na sidebar)
+  "psicotecnico",
+  "galerias", // Feed
+  "carrinho-dicas",
+  "infracoes-ctb",
+  "pratico",
+  "turbo",
+  "conquistas",
+  "aulas",
+  "cronograma",
+]);
+
+export function itemVisivelNoMenu(id: string, acesso: AcessoNav): boolean {
+  if (ITENS_MATERIAL.has(id)) return !acesso.carregando && acesso.material;
+  // Simulado/placas/eixos só para quem comprou o simulador (carregando
+  // mantém visível: é o item base de todo pacote pago).
+  if (id === "simulado" || id === "placas" || id.startsWith("eixo-")) {
+    return acesso.carregando || acesso.simulado;
+  }
+  return true;
+}
+
+export function filtrarSecoesPorAcesso(
+  sections: NavSection[],
+  acesso: AcessoNav,
+): NavSection[] {
+  return sections
+    .map((s) => ({ ...s, items: s.items.filter((i) => itemVisivelNoMenu(i.id, acesso)) }))
+    .filter((s) => s.items.length > 0);
+}
+
+export function filtrarTabBarPorAcesso(
+  items: NavItem[],
+  acesso: AcessoNav,
+): NavItem[] {
+  // Na barra inferior, "teorico" é a porta do simulado por categoria
+  // (não as aulas): fica para quem pagou só o simulado.
+  return items.filter(
+    (i) => i.id === "teorico" || itemVisivelNoMenu(i.id, acesso),
+  );
 }

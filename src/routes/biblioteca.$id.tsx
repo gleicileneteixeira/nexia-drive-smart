@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchLibraryItem, fetchPdfModos, type LibraryItem, type PdfModo } from "@/lib/library";
 import { ArrowLeft, ExternalLink, Loader2, Lock, Volume2, VolumeX, ArrowRight, BookOpen, Download } from "lucide-react";
 import { PdfReader } from "@/components/PdfReader";
+import { GateAcesso } from "@/components/GateAcesso";
 import { PdfFlipbook } from "@/components/PdfFlipbook";
 import { Button } from "@/components/ui/button";
 import { baixarArquivo, nomeArquivoPdf } from "@/lib/download";
@@ -10,7 +11,7 @@ import { useState, useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
 export const Route = createFileRoute("/biblioteca/$id")({
-  component: ItemViewer,
+  component: () => (<GateAcesso recurso="feed" titulo="Feed de Aprendizado"><ItemViewer /></GateAcesso>),
 });
 
 const slideVariants = {
@@ -94,7 +95,7 @@ function ItemViewer() {
           <Lock className="h-12 w-12 mx-auto text-warning mb-3" />
           <h1 className="text-xl font-display font-bold mb-2">{item.title}</h1>
           <p className="text-sm text-muted-foreground mb-4">
-            Conteúdo premium por R$ {((item.price_cents ?? 0) / 100).toFixed(2)}
+            Conteúdo premium por R$ {((item.price_cents ?? 0) / 100).toFixed(2).replace(".", ",")}
           </p>
           <Button disabled className="w-full">Em breve — pagamento</Button>
           <Link to="/biblioteca" className="text-xs text-muted-foreground mt-4 inline-block">
@@ -187,6 +188,39 @@ function ItemViewer() {
               >
                 Abrir site <ExternalLink className="h-4 w-4" />
               </a>
+            </div>
+          )}
+
+          {item.item_type === "video" && (() => {
+            const yt = (item.url ?? "").match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)?.[1];
+            if (yt) return (
+              <div className="w-full aspect-video glass rounded-2xl overflow-hidden">
+                <iframe src={`https://www.youtube.com/embed/${yt}`} className="w-full h-full border-0"
+                  allow="autoplay; encrypted-media; picture-in-picture; web-share" allowFullScreen title={item.title} />
+              </div>
+            );
+            if (/\.(mp4|webm|mov)(\?|$)/i.test(item.url ?? "")) return (
+              <video controls playsInline preload="metadata" src={item.url}
+                className="w-full max-h-[80dvh] rounded-2xl bg-black" />
+            );
+            return (
+              <div className="glass rounded-3xl p-8 text-center max-w-md mx-auto">
+                <ExternalLink className="h-12 w-12 mx-auto text-primary mb-3" />
+                <p className="text-sm text-muted-foreground mb-4">{item.description ?? "Vídeo externo"}</p>
+                <a href={item.url} target="_blank" rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl gradient-primary text-primary-foreground font-semibold shadow-glow">
+                  Assistir ao vídeo <ExternalLink className="h-4 w-4" />
+                </a>
+              </div>
+            );
+          })()}
+
+          {item.item_type === "image" && !item.narrated && (
+            <div className="space-y-3">
+              <img src={item.url} alt={item.title} className="mx-auto max-h-[80dvh] w-auto rounded-2xl object-contain" />
+              {item.description && (
+                <p className="text-sm text-muted-foreground text-center">{item.description}</p>
+              )}
             </div>
           )}
 
@@ -373,7 +407,7 @@ function LibraryCarouselViewer({
                 alt={slide.text}
                 className="w-full h-full object-cover"
                 onError={(e) => {
-                  e.currentTarget.src = "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&q=80&w=1000";
+                  e.currentTarget.style.display = "none";
                 }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />

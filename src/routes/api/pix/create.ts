@@ -18,12 +18,13 @@ export const Route = createFileRoute("/api/pix/create")({
       POST: async ({ request }) => {
         try {
           const body = await request.json();
-          const { userId, itens, cupom } = body ?? {};
+          const { userId, itens } = body ?? {};
+          const cupom = typeof body?.cupom === "string" ? body.cupom : undefined;
           let planType = body?.planType;
           let amount = PLAN_PRICES[planType];
           let pedido: any = null;
 
-          if (!userId || (!amount && !Array.isArray(itens))) {
+          if (typeof userId !== "string" || !userId || (!amount && !Array.isArray(itens))) {
             return new Response(JSON.stringify({ error: "Plano inválido." }), {
               status: 400,
               headers: { "Content-Type": "application/json" },
@@ -52,7 +53,21 @@ export const Route = createFileRoute("/api/pix/create")({
               }
               profileName = profile.display_name || "Cliente Nexia";
               profileCpf = profile.cpf || "";
-              // Oferta 24h: total SEMPRE do servidor (itens + cupom live).
+              // Oferta 3h: total SEMPRE do servidor (itens + código live).
+              if (!(Array.isArray(itens) && itens.length)) {
+                // Venda simples só quando ela é a oferta vigente. Com a
+                // oferta 3h/separada ligada, planType solto NÃO pode
+                // furar a janela e liberar tudo por R$29,90 fora dela.
+                const { lerOfertaServidor } = await import("@/lib/oferta-servidor.server");
+                const { dentroDaJanela, itensPermitidos } = await import("@/lib/oferta-24h");
+                const { cfg } = await lerOfertaServidor();
+                const permitidos = itensPermitidos(dentroDaJanela(profile.created_at, cfg), cfg);
+                if (!(permitidos.length === 1 && permitidos[0] === "kit")) {
+                  return new Response(JSON.stringify({ error: "Escolha uma oferta na página e tente de novo." }), {
+                    status: 400, headers: { "Content-Type": "application/json" },
+                  });
+                }
+              }
               if (Array.isArray(itens) && itens.length) {
                 const { lerOfertaServidor, calcularPedido, planTypeOferta } =
                   await import("@/lib/oferta-servidor.server");
@@ -73,8 +88,19 @@ export const Route = createFileRoute("/api/pix/create")({
                 headers: { "Content-Type": "application/json" },
               });
             }
+          } else if (Array.isArray(itens) && itens.length) {
+            // Sem servidor não há preço da oferta: nunca gerar Pix
+            // com valor indefinido/errado.
+            return new Response(JSON.stringify({ error: "Não foi possível gerar a cobrança. Tente de novo." }), {
+              status: 500, headers: { "Content-Type": "application/json" },
+            });
           } else {
             console.warn("Supabase admin não configurado — usando dados de simulação.");
+          }
+          if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
+            return new Response(JSON.stringify({ error: "Não foi possível gerar a cobrança. Tente de novo." }), {
+              status: 500, headers: { "Content-Type": "application/json" },
+            });
           }
 
           // 1. Call EFI Pay (or generate mock if not configured)

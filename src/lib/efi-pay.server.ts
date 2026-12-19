@@ -298,3 +298,39 @@ export async function getPixChargeStatus(txid: string): Promise<string> {
     throw err;
   }
 }
+
+// 4. Consulta completa da cobrança (verificação do webhook/polling:
+// status + valor efetivamente pago, direto na Efí — nunca confiar no
+// corpo do aviso recebido). GET /v2/cob/:txid
+export async function getPixCharge(
+  txid: string
+): Promise<{ status: string; valorOriginal: number; valorPago: number }> {
+  if (txid.startsWith("sim_") || txid.startsWith("mock_")) {
+    // Simulação local legada (nenhum txid sim_/mock_ é criado pelo
+    // checkout atual): sem valor fixo, para não travar pedido > 29,90.
+    return { status: "CONCLUIDA", valorOriginal: 0, valorPago: Number.POSITIVE_INFINITY };
+  }
+  if (!isEfiConfigured()) throw new Error("EFI não configurada para verificar cobrança.");
+  const config = getEfiConfig();
+  const token = await getAccessToken();
+  const response = await httpsRequest({
+    method: "GET",
+    hostname: config.hostname,
+    path: `/v2/cob/${txid}`,
+    headers: { Authorization: `Bearer ${token}` },
+    cert: config.cert,
+  });
+  if (response.status !== 200) {
+    throw new Error(`Consulta cobrança EFI falhou: status ${response.status}`);
+  }
+  const cob = JSON.parse(response.body);
+  const valorPago = (cob.pix ?? []).reduce(
+    (s: number, p: any) => s + (parseFloat(p.valor) || 0),
+    0
+  );
+  return {
+    status: cob.status,
+    valorOriginal: parseFloat(cob.valor?.original) || 0,
+    valorPago,
+  };
+}

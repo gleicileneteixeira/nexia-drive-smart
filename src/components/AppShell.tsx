@@ -28,6 +28,7 @@ import { CarrinhoDicas } from "./CarrinhoDicas";
 import { PreTesteEntradaPopup } from "./PreTesteEntradaPopup";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
+import { useAcessoOferta } from "@/lib/entitlements";
 import { useTheme } from "@/hooks/use-theme";
 import { themes } from "@/lib/themes";
 import { supabase } from "@/integrations/supabase/client";
@@ -74,6 +75,8 @@ import {
   simuladosItem,
   tabBarItems,
   contaSection,
+  filtrarSecoesPorAcesso,
+  filtrarTabBarPorAcesso,
   type NavItem,
 } from "@/components/glass";
 
@@ -501,6 +504,8 @@ export function AppShell() {
   // Os itens de super admin só aparecem para a super admin — os demais
   // admins veem só os itens comuns.
   const isSuper = user?.email === SUPER_ADMIN_EMAIL;
+  // Botões visíveis só do que pagou; super admin vê todos.
+  const acesso = useAcessoOferta(user?.id, profile?.access_reason, isSuper);
   const adminNavItems: NavItem[] = useMemo(
     () =>
       [...ADMIN_ITEMS, ...(isSuper ? SUPER_ADMIN_ITEMS : [])]
@@ -553,8 +558,8 @@ export function AppShell() {
       base.push({ id: "admin", label: "Admin", items: adminNavItems });
     }
     base.push(contaSection(supportLink));
-    return base;
-  }, [isAdmin, supportLink, adminNavItems, activeModule, navContext]);
+    return filtrarSecoesPorAcesso(base, acesso);
+  }, [isAdmin, supportLink, adminNavItems, activeModule, navContext, acesso]);
 
   // Item ativo (pílula de vidro destacada)
   const activeId = useMemo(() => {
@@ -591,11 +596,14 @@ export function AppShell() {
   // teórico ou aos joguinhos do psicotécnico. Demais seções seguem texto.
   const handleSectionClick = (sectionId: string) => {
     if (sectionId === "estudar") {
+      if (!acesso.feed) return;
       if (activeModule !== "hub") irParaMaterial(activeModule);
       else navigate({ to: "/biblioteca" });
       return;
     }
-    if (sectionId === "treinar") runAction(simuladosItem(activeModule));
+    if (sectionId === "treinar" && (acesso.simulado || acesso.material)) {
+      runAction(simuladosItem(activeModule));
+    }
   };
 
   const mobileMenuGroups = useMemo(
@@ -687,7 +695,7 @@ export function AppShell() {
             if (item) runAction(item);
           }}
           onSectionClick={handleSectionClick}
-          sectionClickable={(id) => id === "estudar" || id === "treinar"}
+          sectionClickable={(id) => (id === "estudar" && acesso.feed) || (id === "treinar" && (acesso.simulado || acesso.material))}
           onOpenPalette={() => setPaletteOpen(true)}
           onToggleTheme={toggleTheme}
           themeIcon={themes[theme].icon}
@@ -777,7 +785,7 @@ export function AppShell() {
                       </DropdownMenuItem>
                       {isActive && (
                         <>
-                          {activeModule === "teorico" && (
+                          {activeModule === "teorico" && !acesso.carregando && acesso.material && (
                             <DropdownMenuItem
                               onClick={() => setCronogramaOpen(true)}
                               className="flex items-center gap-2 cursor-pointer rounded-xl"
@@ -842,8 +850,8 @@ export function AppShell() {
         })()}
 
         <RatingPrompt />
-        {pathname === "/app" && activeModule === "teorico" && <DailyCheckinBanner />}
-        {activeModule === "teorico" && (
+        {pathname === "/app" && activeModule === "teorico" && !acesso.carregando && acesso.material && <DailyCheckinBanner />}
+        {activeModule === "teorico" && !acesso.carregando && acesso.material && (
           <CronogramaModal open={cronogramaOpen} onOpenChange={setCronogramaOpen} />
         )}
 
@@ -868,7 +876,7 @@ export function AppShell() {
             Aparece SÓ dentro da plataforma, no módulo teórico: nunca em
             página pública (landing, login, cadastro, checkout, pré-teste,
             demo), mesmo que o módulo teórico esteja salvo no navegador. */}
-        {activeModule === "teorico" && !isPublicPage && pathname !== "/checkout" && (
+        {activeModule === "teorico" && !isPublicPage && pathname !== "/checkout" && !acesso.carregando && acesso.material && (
           <CarrinhoDicas />
         )}
         {/* Pré-teste do dia: pop-up ao entrar, se ganhou e ainda não fez */}
@@ -1145,7 +1153,7 @@ export function AppShell() {
 
       {showChrome && (
         <GlassTabBar
-          items={tabBarItems(activeModule)}
+          items={filtrarTabBarPorAcesso(tabBarItems(activeModule), acesso)}
           activeId={tabBarActiveId}
           onTab={runAction}
         />

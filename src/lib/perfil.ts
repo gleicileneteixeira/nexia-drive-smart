@@ -6,6 +6,17 @@
 // Depois de completo: SÓ e-mail editável. Telefone/CPF/fichado/
 // profissão/estado travados (telefone só admin altera).
 
+export const COMO_CONHECEU = [
+  { valor: "indicacao", label: "Indicação" },
+  { valor: "live", label: "Live" },
+  { valor: "tiktok", label: "TikTok" },
+  { valor: "instagram", label: "Instagram" },
+  { valor: "google", label: "Google" },
+  { valor: "outro", label: "Outro" },
+] as const;
+export const comoConheceuLabel = (v?: string | null) =>
+  COMO_CONHECEU.find((o) => o.valor === v)?.label ?? (v || "—");
+
 export interface Perfil {
   id: string;
   display_name?: string | null;
@@ -16,6 +27,7 @@ export interface Perfil {
   employment_other?: string | null;
   uf?: string | null;
   etapa_atual?: string | null; // modulos_cnh | psicotecnico | prova_teorica
+  como_conheceu?: string | null; // indicacao|live|tiktok|instagram|google|outro
   perfil_completo_em?: string | null;
   access_reason?: string | null; // 'pago' = já pagou
   entitlements?: string[] | null;

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getPixChargeStatus, isEfiConfigured } from "@/lib/efi-pay.server";
+import { getPixCharge, isEfiConfigured } from "@/lib/efi-pay.server";
 import { getPlanDays } from "@/lib/subscription";
 
 function isSupabaseConfigured(): boolean {
@@ -36,14 +36,26 @@ export const Route = createFileRoute("/api/pix/status")({
 
           if (currentStatus === "ATIVA" && isEfiConfigured()) {
             try {
-              const efiStatus = await getPixChargeStatus(txid);
-              if (efiStatus === "CONCLUIDA" || efiStatus === "paid") {
+              // SEGURANÇA: além do status, exigir valor pago >=
+              // tx.amount (definido no servidor, já com
+              // kit/grupo/código da live). Cobrança concluída por
+              // valor menor não libera acesso.
+              const cob = await getPixCharge(txid);
+              const esperadoCentavos = Math.round((Number(tx.amount) || 0) * 100);
+              const pagoCentavos = Math.round(cob.valorPago * 100);
+              if (
+                (cob.status === "CONCLUIDA" || cob.status === "paid") &&
+                esperadoCentavos > 0 && pagoCentavos >= esperadoCentavos
+              ) {
                 currentStatus = "CONCLUIDA";
                 transicionou = true;
-                await supabaseAdmin
-                  .from("pix_transactions")
-                  .update({ status: "CONCLUIDA", updated_at: new Date().toISOString() })
-                  .eq("txid", txid);
+                // NÃO marca CONCLUIDA ainda: se o perfil falhar, a tx
+                // continua ATIVA e o próximo polling repara + boas-vindas.
+              } else if (cob.status === "CONCLUIDA" || cob.status === "paid") {
+                console.warn(
+                  `Polling Pix NÃO liberado para txid ${txid}: ` +
+                    `valorPago=${cob.valorPago} esperado=${tx.amount}.`,
+                );
               }
             } catch (efiErr) {
               console.error("Erro ao verificar status na EFI Pay:", efiErr);
@@ -59,7 +71,7 @@ export const Route = createFileRoute("/api/pix/status")({
             const base = tx.created_at ? new Date(tx.created_at) : new Date();
             const expires = new Date(base);
             expires.setDate(expires.getDate() + days);
-            await supabaseAdmin
+            const { data: perfilAtivado, error: perfilErr } = await supabaseAdmin
               .from("profiles")
               .update({
                 status: "ativo",
@@ -67,7 +79,22 @@ export const Route = createFileRoute("/api/pix/status")({
                 access_reason: "pago",
                 updated_at: new Date().toISOString(),
               })
-              .eq("id", tx.user_id);
+              .eq("id", tx.user_id)
+              .select("id");
+            if (perfilErr || !perfilAtivado?.length) {
+              // Pago na Efí, perfil não ativou: NÃO dizer CONCLUIDA
+              // (checkout sairia do QR e cairia na oferta de novo).
+              // Polling continua e repara sozinho quando o banco voltar.
+              console.error(`Polling Pix: tx ${txid} paga, perfil NÃO ativado:`, perfilErr ?? "perfil não encontrado");
+              return json({ status: "ATIVA", liberacaoPendente: true });
+            }
+            if (transicionou) {
+              const { error: txErr } = await supabaseAdmin
+                .from("pix_transactions")
+                .update({ status: "CONCLUIDA", updated_at: new Date().toISOString() })
+                .eq("txid", txid);
+              if (txErr) console.error(`Polling Pix: perfil ativado, tx ${txid} não marcada:`, txErr);
+            }
 
             void (async () => {
               try {

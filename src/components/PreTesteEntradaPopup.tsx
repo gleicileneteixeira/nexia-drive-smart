@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, PartyPopper, X } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { SUPER_ADMIN_EMAIL } from "@/lib/library";
+import { useAcessoOferta } from "@/lib/entitlements";
 import {
   registrarConvitePreTeste,
   verificarConvitePreTestePendente,
@@ -13,6 +16,8 @@ import {
  * Fez ou recusou hoje, não aparece mais até amanhã.
  */
 export function PreTesteEntradaPopup() {
+  const { user, profile } = useAuth();
+  const acesso = useAcessoOferta(user?.id, profile?.access_reason, user?.email === SUPER_ADMIN_EMAIL);
   const navigate = useNavigate();
   const verificar = useServerFn(verificarConvitePreTestePendente);
   const registrar = useServerFn(registrarConvitePreTeste);
@@ -22,6 +27,8 @@ export function PreTesteEntradaPopup() {
   const askedRef = useRef(false);
 
   useEffect(() => {
+    // Pré-teste só para quem comprou material/pré-teste (ou Kit/legado).
+    if (acesso.carregando || !acesso.preTeste) return;
     if (askedRef.current) return;
     askedRef.current = true;
     try {
@@ -46,7 +53,7 @@ export function PreTesteEntradaPopup() {
     }, 1500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [acesso.carregando, acesso.preTeste]);
 
   if (!visible) return null;
 
