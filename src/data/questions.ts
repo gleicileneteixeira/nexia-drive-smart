@@ -1,3 +1,21 @@
+/*
+ * PADRÃO OBRIGATÓRIO PARA NOVAS QUESTÕES - CNH FORA DA CAIXINHA
+ * 1. Enunciado: Fluido, gramaticalmente impecável (teste da voz alta: nunca faltar artigos como 'a', 'o', preposições ou 'que').
+ *    MANTER termos técnicos oficiais da prova (adjacente, perpendicular, paralelo, eixo, bordo, lindeiro, interseção).
+ * 2. Distratores (Nível Prova Real): Mínimo de 2 a 3 alternativas que "brigam" entre si e geram dúvida real
+ *    (ex: "faixa da esquerda" vs "adjacente à direita" vs "adjacente à esquerda" vs "faixa da direita").
+ *    Proibido criar alternativas absurdas ou fáceis demais. Usar "cascas de banana" reais (apenas, somente, sempre, nunca).
+ * 3. Imagem (Opcional, mas estratégica):
+ *    - Se envolver dinâmica de via/cruzamento/preferência -> Diagrama Isométrico 3D (.webp leve).
+ *    - Se envolver placas específicas -> Ícone Vetorial 2D Flat em fundo branco.
+ *    - Se for puramente teórica -> deixar image_url nulo/vazio (não poluir o banco).
+ * 4. Resposta Comentada / Lâmpadazinha (Linguagem Popular):
+ *    - Bloco 1 (Se houver palavra difícil): "💡 Primeiro, vamos entender a palavra [PALAVRA]: ..." (tradução em 1 linha).
+ *    - Bloco 2: "🚗 Agora que entendemos, imagina o seguinte: ..." (exemplo visual do dia a dia).
+ *    - Bloco 3: "🧠 Macete Fora da Caixinha: ..." (frase curta, rima ou associação simples com o corpo/cotidiano).
+ *    - Proibido texto jurídico seco ou apenas repetir o enunciado como justificativa.
+ */
+
 import { PLACA_SVG_IDS, type PlacaId } from "@/components/Placa";
 import { urlArquivo } from "@/lib/storage-url";
 import catalogoPlacas from "./placas-catalog-named.json";

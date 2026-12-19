@@ -48,6 +48,7 @@ const TERMOS: Termo[] = [
   { chave: "conversao", padrao: "convers(ão|ões)", querDizer: "virar para outra rua ou direção" },
   { chave: "ultrapassagem", padrao: "ultrapassagem", querDizer: "passar outro veículo que vai no mesmo sentido que você" },
   { chave: "preferencia", padrao: "preferência", querDizer: "quem pode passar primeiro" },
+  { chave: "eixo", padrao: "eixo", querDizer: "a linha do meio da via, que separa os sentidos" },
   { chave: "adjacente", padrao: "adjacentes?", querDizer: "do ladinho, a vizinha" },
   { chave: "perpendicular", padrao: "perpendicular(es)?", querDizer: "cruzando em forma de cruz" },
   { chave: "transversal", padrao: "transversa(l|is)", querDizer: "que atravessa, que cruza a sua via" },
@@ -204,4 +205,16 @@ export function analogiaDoDiaADia(q: QuestaoMinima): string {
     if (analogia.quando.test(texto)) return analogia.pensaAssim;
   }
   return ANALOGIA_POR_CATEGORIA[q.category] ?? ANALOGIA_POR_CATEGORIA.legislacao;
+}
+
+/** Primeira palavra difícil do enunciado, para o Bloco 1 da lampadazinha. */
+export function palavraDificilDaQuestao(enunciado: string): { palavra: string; querDizer: string } | null {
+  let melhor: { palavra: string; querDizer: string; inicio: number } | null = null;
+  for (const termo of TERMOS) {
+    if (SIGLAS.has(termo.chave)) continue;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${termo.padrao})(?![\\p{L}\\p{N}])`, "iu");
+    const m = re.exec(enunciado);
+    if (m && (!melhor || m.index < melhor.inicio)) melhor = { palavra: m[0], querDizer: termo.querDizer, inicio: m.index };
+  }
+  return melhor ? { palavra: melhor.palavra, querDizer: melhor.querDizer } : null;
 }
