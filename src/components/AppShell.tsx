@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, type CSSProperties } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, type CSSProperties } from "react";
 import { Link, Outlet, useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { RequireAuth } from "./RequireAuth";
 import { RatingPrompt, triggerRatingPrompt } from "./RatingPrompt";
@@ -21,6 +21,10 @@ import {
   Moon,
   Sun,
   UserRound,
+  BookOpen,
+  Car,
+  Check,
+  Eye,
 } from "lucide-react";
 import { CronogramaModal } from "./CronogramaModal";
 import { DailyCheckinBanner } from "./DailyCheckinBanner";
@@ -76,7 +80,10 @@ import {
   tabBarItems,
   contaSection,
   filtrarSecoesPorAcesso,
+  filtrarSecoesPorModulo,
   filtrarTabBarPorAcesso,
+  ETAPA_POR_MODULO,
+  moduloDaEtapa,
   type NavItem,
 } from "@/components/glass";
 
@@ -142,6 +149,10 @@ export function AppShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, profile, isAdmin, isMock, signOut, refreshProfile } = useAuth();
+  // Super admin (a dona): NÃO é filtrada pela categoria como a aluna.
+  // O padrão dela é "Ver tudo"; categoria no ícone vira pré-visualização
+  // de como a aluna vê, sem salvar etapa no perfil dela.
+  const isSuper = user?.email === SUPER_ADMIN_EMAIL;
   const { theme, toggleTheme } = useTheme();
 
   const isPublicPage =
@@ -242,6 +253,36 @@ export function AppShell() {
       });
   }, []);
 
+  // Categoria salva no perfil (etapa_atual): na primeira carga, sem
+  // escolha neste aparelho, entra direto na categoria da pessoa.
+  const etapaAdotada = useRef(false);
+  useEffect(() => {
+    if (etapaAdotada.current || !profile) return;
+    etapaAdotada.current = true;
+    // Super admin entra em "Ver tudo" (hub): a etapa salva no perfil
+    // dela não pode filtrar o menu de quem pesquisa/consulta tudo.
+    if (isSuper) return;
+    if (localStorage.getItem("nexia:active_module")) return;
+    const mod = moduloDaEtapa(
+      (profile as { etapa_atual?: string | null }).etapa_atual,
+    );
+    if (mod) {
+      setActiveModule(mod);
+      localStorage.setItem("nexia:active_module", mod);
+      window.dispatchEvent(new Event("nexia:active_module:change"));
+    }
+  }, [profile, isSuper]);
+
+  // Super admin: ao entrar/recarregar, o padrão é "Ver tudo" (hub),
+  // mesmo se este aparelho tinha uma categoria salva de antes.
+  const superPadraoAplicado = useRef(false);
+  useEffect(() => {
+    if (!isSuper || superPadraoAplicado.current) return;
+    superPadraoAplicado.current = true;
+    localStorage.removeItem("nexia:active_module");
+    setActiveModule("hub");
+  }, [isSuper]);
+
   useEffect(() => {
     const handler = () => {
       const stored = localStorage.getItem("nexia:active_module") as "teorico" | "psicotecnico" | "direcao" | null;
@@ -310,6 +351,64 @@ export function AppShell() {
     definirModulo(mod);
     if (typeof window !== "undefined" && window.location.pathname !== "/app") {
       navigate({ to: "/app" });
+    }
+  };
+
+  // Categoria dentro do ícone do usuário (ordem dela, 2026-12-19):
+  // alterna Teórico ↔ Psicotécnico ↔ Prático, a plataforma filtra o
+  // que a pessoa vê e a escolha salva em profiles.etapa_atual.
+  // "Ver tudo" da super admin: volta ao hub sem filtro de categoria,
+  // com Feed, todas as áreas e a seção Admin juntas no menu.
+  const verTudoSuper = () => {
+    setActiveModule("hub");
+    localStorage.removeItem("nexia:active_module");
+    window.dispatchEvent(new Event("nexia:active_module:change"));
+    setActiveAdminSection(null);
+    if (typeof window !== "undefined" && window.location.pathname !== "/app") {
+      navigate({ to: "/app" });
+    }
+    toast.success("Ver tudo: menu completo, sem filtro de categoria.");
+  };
+
+  const trocarCategoria = async (mod: "teorico" | "psicotecnico" | "direcao") => {
+    handleToggleModule(mod);
+    if (isSuper) {
+      // Pré-visualização só nesta sessão: não fica salva no aparelho,
+      // então recarregar volta para "Ver tudo".
+      localStorage.removeItem("nexia:active_module");
+      // Pré-visualização: vê filtrado igual à aluna, mas NÃO salva
+      // etapa_atual no perfil da dona nem vira o padrão dela.
+      const rotuloSuper =
+        mod === "teorico" ? "Teórico" : mod === "psicotecnico" ? "Psicotécnico" : "Prático";
+      toast.success(
+        `Vendo como aluna do ${rotuloSuper}. Para voltar, ícone do usuário → Ver tudo.`,
+      );
+      return;
+    }
+    const rotulo =
+      mod === "teorico" ? "Teórico" : mod === "psicotecnico" ? "Psicotécnico" : "Prático";
+    try {
+      if (isMock) {
+        if (profile) {
+          localStorage.setItem(
+            "nexia:mock_profile",
+            JSON.stringify({ ...profile, etapa_atual: ETAPA_POR_MODULO[mod] }),
+          );
+        }
+      } else if (user) {
+        const { error } = await supabase
+          .from("profiles")
+          .update({ etapa_atual: ETAPA_POR_MODULO[mod] })
+          .eq("id", user.id);
+        if (error) throw error;
+      }
+      await refreshProfile();
+      toast.success(`Agora você está no ${rotulo}.`);
+    } catch (error) {
+      console.error("Erro ao salvar categoria:", error);
+      toast.error(
+        `Você entrou no ${rotulo} neste aparelho, mas não consegui salvar no perfil.`,
+      );
     }
   };
 
@@ -503,7 +602,6 @@ export function AppShell() {
   // Itens de admin viram NavItem (mesmos destinos de sempre).
   // Os itens de super admin só aparecem para a super admin — os demais
   // admins veem só os itens comuns.
-  const isSuper = user?.email === SUPER_ADMIN_EMAIL;
   // Botões visíveis só do que pagou; super admin vê todos.
   const acesso = useAcessoOferta(user?.id, profile?.access_reason, isSuper);
   const adminNavItems: NavItem[] = useMemo(
@@ -549,11 +647,14 @@ export function AppShell() {
   // Seções completas: ESTUDAR + TREINAR + (Admin) + CONTA.
   // Estudar/Treinar seguem o módulo escolhido no Início (navSections).
   const sections = useMemo(() => {
-    const base = navSections(activeModule).filter((section) => {
-      if (navContext === "simulado") return section.id !== "estudar";
-      if (navContext === "materiais") return section.id !== "treinar";
-      return true;
-    });
+    const base = filtrarSecoesPorModulo(
+      navSections(activeModule).filter((section) => {
+        if (navContext === "simulado") return section.id !== "estudar";
+        if (navContext === "materiais") return section.id !== "treinar";
+        return true;
+      }),
+      activeModule,
+    );
     if (isAdmin) {
       base.push({ id: "admin", label: "Admin", items: adminNavItems });
     }
@@ -775,7 +876,7 @@ export function AppShell() {
                         </span>
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="glass-strong w-52 border border-white/15 p-1.5">
+                    <DropdownMenuContent align="end" className="glass-strong w-60 border border-white/15 p-1.5">
                       <DropdownMenuItem
                         onClick={openProfile}
                         className="flex items-center gap-2 cursor-pointer rounded-xl"
@@ -783,6 +884,41 @@ export function AppShell() {
                         <UserRound className="h-4 w-4" />
                         <span>Meu perfil</span>
                       </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                        {isSuper ? "Ver como" : "Estou estudando"}
+                      </p>
+                      {isSuper && (
+                        <DropdownMenuItem
+                          onClick={verTudoSuper}
+                          className="flex items-center gap-2 cursor-pointer rounded-xl"
+                        >
+                          <Eye className="h-4 w-4" />
+                          <span className="flex-1">Ver tudo (super admin)</span>
+                          {activeModule === "hub" && (
+                            <Check className="h-4 w-4 text-primary" />
+                          )}
+                        </DropdownMenuItem>
+                      )}
+                      {(
+                        [
+                          { mod: "teorico", rotulo: "Teórico", Icone: BookOpen },
+                          { mod: "psicotecnico", rotulo: "Psicotécnico", Icone: Brain },
+                          { mod: "direcao", rotulo: "Prático", Icone: Car },
+                        ] as const
+                      ).map(({ mod, rotulo, Icone }) => (
+                        <DropdownMenuItem
+                          key={mod}
+                          onClick={() => void trocarCategoria(mod)}
+                          className="flex items-center gap-2 cursor-pointer rounded-xl"
+                        >
+                          <Icone className="h-4 w-4" />
+                          <span className="flex-1">{rotulo}</span>
+                          {activeModule === mod && (
+                            <Check className="h-4 w-4 text-primary" />
+                          )}
+                        </DropdownMenuItem>
+                      ))}
                       {isActive && (
                         <>
                           {activeModule === "teorico" && !acesso.carregando && acesso.material && (

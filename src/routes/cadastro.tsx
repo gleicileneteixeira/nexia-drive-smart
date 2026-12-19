@@ -73,7 +73,12 @@ function CadastroPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
   
-  const [mode, setMode] = useState<"signup" | "login">("signup");
+  const [mode, setMode] = useState<"signup" | "login">(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("mode") === "login"
+      ? "login"
+      : "signup",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);

@@ -39,6 +39,8 @@ import {
   Brain,
   Sparkles,
   ListChecks,
+  Clock,
+  Flag,
 } from "lucide-react";
 import { Placa } from "@/components/Placa";
 import { ImagemPlacaSemNome, ehPlacaSemNome } from "@/components/ImagemPlacaSemNome";
@@ -48,7 +50,7 @@ import { triggerRatingPrompt } from "@/components/RatingPrompt";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { registrarSimuladoConcluido, registrarSimuladoIniciado } from "@/lib/simulados-concluidos";
-import { analogiaDoDiaADia, explicacaoPopular, paragrafosPopulares } from "@/lib/explicacao-popular";
+import { analogiaDoDiaADia, explicacaoPopular, paragrafosPopulares, palavraDificilDaQuestao } from "@/lib/explicacao-popular";
 import { registrarNotaSimulado, prontidaoDoAluno } from "@/lib/prontidao";
 import { ScoreProntidaoCard } from "@/components/ScoreProntidao";
 import { PreTesteConvitePopup } from "@/components/PreTesteConvitePopup";
@@ -341,6 +343,7 @@ interface PersistedState {
   index: number;
   selected: number | null;
   answers: (number | null)[]; // index escolhido por questão
+  marked?: number[]; // questões marcadas para revisão (visual novo)
   startedAt: number;
   mode?: SimMode;
 }
@@ -415,6 +418,8 @@ function SimuladoPage() {
   const [answers, setAnswers] = useState<(number | null)[]>([]);
   const [showResult, setShowResult] = useState(false);
   const [resumed, setResumed] = useState(false);
+  const [marked, setMarked] = useState<number[]>([]);
+  const [showGrade, setShowGrade] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [mode, setMode] = useState<SimMode | null>(null);
   const [pendingMode, setPendingMode] = useState<SimMode | null>(null);
@@ -496,6 +501,7 @@ function SimuladoPage() {
       setIndex(persisted.index);
       setSelected(persisted.selected);
       setAnswers(persisted.answers);
+      setMarked(persisted.marked ?? []);
       setElapsed(persisted.startedAt ? Math.max(0, Math.floor((Date.now() - persisted.startedAt) / 1000)) : 0);
       if (persisted.startedAt) startedAtRef.current = persisted.startedAt;
       setResumed(true);
@@ -534,10 +540,11 @@ function SimuladoPage() {
       index,
       selected,
       answers,
+      marked,
       startedAt: startedAtRef.current,
       mode: mode ?? undefined,
     });
-  }, [hydrated, questions, index, selected, answers, mode]);
+  }, [hydrated, questions, index, selected, answers, marked, mode]);
 
   // Explicação recolhida por padrão: ao trocar de questão, começa fechada
   useEffect(() => {
@@ -639,6 +646,7 @@ function SimuladoPage() {
     setIndex(0);
     setSelected(null);
     setAnswers([]);
+    setMarked([]);
     setShowResult(false);
     setResumed(false);
     setShowPicker(false);
@@ -649,6 +657,7 @@ function SimuladoPage() {
       index: 0,
       selected: null,
       answers: [],
+      marked: [],
       startedAt: startedAtRef.current,
       mode,
     });
@@ -662,6 +671,7 @@ function SimuladoPage() {
     setIndex(0);
     setSelected(null);
     setAnswers([]);
+    setMarked([]);
     setShowResult(false);
     setResumed(false);
     setShowPicker(true);
@@ -836,6 +846,26 @@ function SimuladoPage() {
     ((Math.min(index, questions.length) + (selected !== null ? 1 : 0)) /
       questions.length) *
     100;
+  const respondidas = questions.filter(
+    (_, i) => (answers[i] !== null && answers[i] !== undefined) || (i === index && selected !== null),
+  ).length;
+  const marcadaAtual = marked.includes(index);
+  const toggleMarked = () =>
+    setMarked((m) => (m.includes(index) ? m.filter((i) => i !== index) : [...m, index]));
+  const hasVisual = Boolean(q?.image_url || q?.placa);
+  const visualQuestao = q?.image_url ? (
+    ehPlacaSemNome(q.image_url) ? (
+      <ImagemPlacaSemNome src={q.image_url} alt="placa de atrativo turístico" className="max-w-[120px] md:max-w-[170px]" />
+    ) : (
+      <img
+        src={q.image_url}
+        alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa da questão"}
+        className={q.image_url.includes("/cenas/") ? "aspect-[4/3] w-full rounded-2xl border border-border object-contain" : "max-w-[120px] md:max-w-[220px]"}
+      />
+    )
+  ) : q?.placa ? (
+    <Placa id={q.placa} size={190} />
+  ) : null;
 
   return (
     <div
@@ -845,16 +875,62 @@ function SimuladoPage() {
           : "min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)]"
       }`}
     >
-      {/* Header: só voltar — o progresso fica no topo do cartão */}
-      <div className="flex items-center gap-2 py-1.5 shrink-0">
+      {/* Topo igual à referência: marca, selo do simulado, tempo,
+          progresso e Finalizar — funções de sempre, só o visual mudou */}
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 rounded-2xl border border-border bg-card px-3 py-2.5 text-card-foreground shadow-sm shrink-0">
         <button
           onClick={() => navigate({ to: "/app" })}
           aria-label="Voltar"
-          className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-border bg-card text-foreground hover:text-pink-500 transition-colors shrink-0"
+          className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-border bg-background text-foreground hover:text-pink-600 transition-colors shrink-0"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
+        <span className="flex items-center gap-2 min-w-0">
+          <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" />
+          <span className="leading-none">
+            <span className="block text-[15px] font-black tracking-tight">Kit CNH</span>
+            <span className="block text-[11px] font-semibold text-muted-foreground">Fora da Caixinha</span>
+          </span>
+        </span>
+        {!showResult && questions.length > 0 && (
+          <>
+            <span className="hidden md:inline-flex max-w-[16rem] truncate rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">
+              {simModeLabel(mode)} • Primeira habilitação
+            </span>
+            <span className="ml-auto rounded-full bg-[#E61C6E] px-4 py-2 text-sm font-black uppercase tracking-wide text-white shadow-sm">Questão {Math.min(index + 1, questions.length)} de {questions.length}</span>
+            <button
+              type="button"
+              onClick={handleFinishEarly}
+              className="rounded-xl bg-pink-600 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-pink-700 sm:px-4 sm:text-sm"
+            >
+              Finalizar Simulado
+            </button>
+          </>
+        )}
       </div>
+      {!showResult && questions.length > 0 && (
+        <div className="flex items-center gap-3 px-1 py-2 lg:hidden" aria-hidden="true">
+          <span className="flex flex-1 items-center justify-between">
+            {questions.map((_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 w-1.5 rounded-full ${
+                  i === index
+                    ? "scale-150 bg-pink-600 ring-2 ring-pink-300"
+                    : marked.includes(i)
+                      ? "bg-amber-400"
+                      : (answers[i] !== null && answers[i] !== undefined) || (i === index && selected !== null)
+                        ? "bg-pink-500"
+                        : "bg-muted-foreground/30"
+                }`}
+              />
+            ))}
+          </span>
+          <span className="shrink-0 text-xs font-black tabular-nums">
+            Questão {Math.min(index + 1, questions.length)} de {questions.length}
+          </span>
+        </div>
+      )}
 
       {/* Banner de retomada */}
       <AnimatePresence>
@@ -880,7 +956,24 @@ function SimuladoPage() {
       </AnimatePresence>
 
       {!showResult ? (
-        <div className="grid flex-1 min-h-0 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)] lg:items-stretch">
+        <>
+        <div className={`grid flex-1 min-h-0 gap-4 lg:items-stretch ${hasVisual ? "lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)]" : "mx-auto w-full max-w-3xl lg:grid-cols-1"}`}>
+          {hasVisual && (
+            <aside className="hidden min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-4 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
+              <div className="flex flex-1 items-center justify-center">{visualQuestao}</div>
+              <p className="mt-3 text-center text-xs font-semibold text-muted-foreground">
+                Imagem da questão {Math.min(index + 1, questions.length)}
+                {q.image_url && (
+                  <>
+                    {" · "}
+                    <a href={q.image_url} target="_blank" rel="noreferrer" className="font-bold text-pink-600 underline underline-offset-2 dark:text-pink-300">
+                      ampliar
+                    </a>
+                  </>
+                )}
+              </p>
+            </aside>
+          )}
           <main className="flex min-w-0 min-h-0 flex-col">
             <AnimatePresence mode="wait">
               <motion.div
@@ -889,54 +982,45 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className="relative rounded-2xl md:rounded-3xl border-2 border-border bg-card text-card-foreground p-3 md:p-8 mt-2 flex flex-col shadow-none"
+                className="relative rounded-[24px] border border-border bg-card text-card-foreground p-4 sm:p-5 md:p-6 mt-1 flex flex-col shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]"
               >
-                {/* Barra fina de progresso no topo do cartão */}
-                <div className="h-1.5 -mx-3 md:-mx-8 -mt-3 md:-mt-8 mb-3 md:mb-4 bg-muted shrink-0">
-                  <motion.div
-                    className="h-full gradient-primary"
-                    animate={{ width: `${progress}%` }}
-                    transition={{ duration: 0.4 }}
-                  />
-                </div>
-
                 {/* ÁREA DE CONTEÚDO (enunciado + imagem + alternativas): tamanho fixo, rola por dentro se exceder */}
-                <div className="flex-1 pr-0.5 pb-3 md:pb-4">
+                <div className="flex-1 pr-0.5 pb-4 md:pb-5">
                   {/* Topo do cartão: selo da categoria à esquerda, contador à direita */}
-                  <div className="mb-3 flex shrink-0 items-center justify-between gap-2 md:mb-4">
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">
-                        {CATEGORY_LABELS[q.category]}
-                      </span>
-                      {selected !== null && (
-                        <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
-                          className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-pink-400/70 bg-pink-500/15 text-pink-500 transition hover:bg-pink-500/30">
-                          <Lightbulb className="h-5 w-5" />
-                        </button>
+                  <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 md:mb-4">
+                    <span className="group relative rounded-full bg-[#E61C6E] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white">
+                      Questão {Math.min(index + 1, questions.length)} de {questions.length}
+                      {user?.email === SUPER_ADMIN_EMAIL && (
+                        <span className="pointer-events-none fixed right-3 top-3 z-[999] hidden w-72 rounded-2xl border border-amber-400/50 bg-background p-4 text-left normal-case tracking-normal shadow-2xl group-hover:block">
+                          <span className="block text-xs font-bold uppercase tracking-wide text-amber-500">Gabarito — questão {index + 1}</span>
+                          <span className="mt-1 block text-sm font-bold text-success">{LETTERS[q.correctIndex]}) {q.options[q.correctIndex]}</span>
+                          <span className="mt-2 block text-sm font-medium leading-relaxed text-foreground/90">{explicacaoPopular(q.tip ?? q.explanation)}</span>
+                        </span>
                       )}
                     </span>
-                    <span className="text-sm font-bold text-foreground tabular-nums shrink-0">
-                      Questão {Math.min(index + 1, questions.length)} de {questions.length}
+                    <span className="min-w-0 truncate text-sm font-bold text-foreground">
+                      {CATEGORY_LABELS[q.category]}
                     </span>
+                    {selected !== null && (
+                      <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
+                        className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full border border-pink-400/70 bg-pink-500/15 text-pink-600 transition hover:bg-pink-500/30 dark:text-pink-300">
+                        <Lightbulb className="h-5 w-5" />
+                      </button>
+                    )}
                   </div>
 
-                  <h2 className={`shrink-0 break-words font-extrabold leading-snug text-foreground ${stmtClass}`}>
+                  <h2 className={`shrink-0 break-words font-extrabold leading-[1.45] text-foreground ${stmtClass} ${hasVisual ? "" : "lg:text-[1.65rem] lg:leading-[1.4]"}`}>
                     {q.statement}
                   </h2>
 
-                  {/* Placa visual oficial */}
-                  {q.image_url ? (
-                    <div className="mt-3 md:mt-5 flex justify-center shrink-0">
-                      {ehPlacaSemNome(q.image_url) ? (<ImagemPlacaSemNome src={q.image_url} alt="placa de atrativo turístico" className="max-w-[96px] md:max-w-[130px]" />) : (<img src={q.image_url} alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa de advertência"} className={q.image_url.includes("/cenas/") ? "w-full max-w-[420px] rounded-xl" : "max-w-[96px] md:max-w-[130px]"} />)}
-                    </div>
-                  ) : q.placa ? (
-                    <div className="mt-3 md:mt-5 flex justify-center shrink-0">
-                      <Placa id={q.placa} size={170} />
-                    </div>
-                  ) : null}
+                  {/* Imagem da questão: no celular dentro do cartão (referência);
+                      no computador na coluna da esquerda, sem duplicar na tela */}
+                  {hasVisual && (
+                    <div className="mt-3 flex justify-center shrink-0 lg:hidden">{visualQuestao}</div>
+                  )}
 
                   {/* Options — botões de vidro bem espaçados */}
-                  <div className="mt-3 md:mt-6 space-y-2.5 md:space-y-3">
+                  <div className="mt-4 md:mt-6 space-y-3 md:space-y-3.5">
                     {q.options.map((opt, i) => {
                       const isSel = selected === i;
                       const isCorrect = i === q.correctIndex;
@@ -955,26 +1039,30 @@ function SimuladoPage() {
                           onClick={() => pick(i)}
                           disabled={selected !== null}
                           aria-pressed={isSel}
-                          className={`w-full text-left p-3 md:p-4 min-h-[52px] rounded-2xl border-2 transition-colors duration-150 flex items-start gap-2.5 md:gap-3 shadow-none ${
+                          className={`w-full text-left px-4 py-3.5 md:px-[18px] md:py-4 min-h-[56px] rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center gap-3 md:gap-3.5 shadow-none ${
                             state === "correct"
                               ? "border-[#22c55e] bg-[#dcfce7] text-[#052e16]"
                               : state === "wrong"
                                 ? "border-[#f87171] bg-[#fee2e2] text-[#450a0a]"
                                 : state === "muted"
                                   ? "border-border bg-muted/60 text-foreground"
-                                  : "border-border bg-background text-foreground hover:border-pink-400 hover:bg-primary/10"
-                          } ${selected === null ? "cursor-pointer" : "cursor-default"}`}
+                                  : "border-[#eadfe9] bg-background text-foreground hover:border-pink-400 hover:bg-primary/10"
+                          } ${isSel ? "ring-1 ring-pink-500" : ""} ${selected === null ? "cursor-pointer" : "cursor-default"}`}
                         >
                           <div
-                            className={`shrink-0 w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center font-bold text-base border ${
-                              state === "correct" || state === "wrong"
-                                ? "bg-[#ffffff] text-[#111827] border-[rgba(0,0,0,0.2)]"
-                                : "bg-pink-600 border-pink-600 text-[#ffffff]"
+                            className={`shrink-0 w-9 h-9 md:w-10 md:h-10 rounded-[10px] flex items-center justify-center font-extrabold text-sm md:text-base border ${
+                              state === "correct"
+                                ? "bg-[#16a34a] text-[#ffffff] border-[#16a34a]"
+                                : state === "wrong"
+                                  ? "bg-[#e11d48] text-[#ffffff] border-[#e11d48]"
+                                  : isSel
+                                  ? "bg-pink-600 border-pink-600 text-white"
+                                  : "bg-muted border-muted text-foreground"
                             }`}
                           >
                             {LETTERS[i]}
                           </div>
-                          <span className={`min-w-0 flex-1 break-words font-bold leading-snug ${optClass}`}>
+                          <span className={`min-w-0 flex-1 break-words font-bold leading-[1.45] ${optClass}`}>
                             {q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
                             {opt}
                           </span>
@@ -1002,48 +1090,67 @@ function SimuladoPage() {
                 )}
 
                 {/* Ações da questão — logo abaixo da opção D */}
-                <div className="flex flex-col gap-2 mt-3 pt-2 border-t border-border shrink-0">
+                <div className="mt-4 flex items-stretch gap-2 border-t border-border pt-3.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    disabled={index <= 0}
+                    className="min-h-[48px] shrink-0 rounded-xl border border-border bg-background px-3 text-sm font-bold text-foreground transition hover:border-pink-400 disabled:opacity-40"
+                  >
+                    ◀ Anterior
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleMarked}
+                    aria-pressed={marcadaAtual}
+                    className={`min-h-[48px] flex-1 rounded-xl border px-2 text-xs font-bold transition sm:text-sm ${
+                      marcadaAtual
+                        ? "border-amber-400 bg-amber-100 text-amber-900 dark:bg-amber-400/20 dark:text-amber-200"
+                        : "border-border bg-background text-foreground hover:border-amber-400"
+                    }`}
+                  >
+                    <Flag className="mr-1 inline h-4 w-4 align-[-2px]" aria-hidden="true" />
+                    {marcadaAtual ? "Marcada p/ revisão" : "Marcar para Revisão"}
+                  </button>
                   <button
                     type="button"
                     onClick={next}
                     disabled={selected === null}
-                    className="w-full py-2.5 gradient-primary text-primary-foreground font-bold rounded-xl text-sm flex items-center justify-center gap-2 transition disabled:opacity-50"
+                    className="min-h-[48px] flex-1 rounded-xl bg-pink-600 px-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-pink-700 disabled:opacity-50 sm:text-base"
                   >
-                    {index + 1 >= questions.length ? "Ver resultado" : "Próxima ➔"}
+                    {index + 1 >= questions.length ? "Ver resultado" : "Próxima ▶"}
                   </button>
-                  <div className="flex items-center justify-center gap-6 pt-1">
-                    <button
-                      type="button"
-                      onClick={goPrev}
-                      disabled={index <= 0}
-                      className="text-sm font-bold text-foreground underline underline-offset-2 hover:text-pink-500 disabled:opacity-40 transition"
-                    >
-                      ⬅️ Questão Anterior
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleFinishEarly}
-                      className="text-sm font-bold text-foreground underline underline-offset-2 hover:text-red-500 transition"
-                    >
-                      Finalizar
-                    </button>
-                  </div>
                 </div>
               </motion.div>
             </AnimatePresence>
           </main>
-
-          {/* Coluna lateral (só desktop): mapa das questões + gabarito depois de responder */}
-          <aside className="hidden min-w-0 lg:flex lg:min-h-0 lg:flex-col gap-3">
-            <QuestionNavigation
-              questions={questions}
-              answers={answers}
-              currentIndex={index}
-              onNavigate={goToQuestion}
-              showGabaritoHover={user?.email === SUPER_ADMIN_EMAIL}
-            />
-          </aside>
         </div>
+        <div className="mt-3 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setShowGrade((v) => !v)}
+            aria-expanded={showGrade}
+            className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-left text-sm font-bold text-card-foreground shadow-sm"
+          >
+            <span>
+              Ver grade de questões ({Math.min(index + 1, questions.length)}/{questions.length} · {respondidas} respondidas, {marked.length} revisão)
+            </span>
+            {showGrade ? <ChevronUp className="h-5 w-5 shrink-0" aria-hidden="true" /> : <ChevronDown className="h-5 w-5 shrink-0" aria-hidden="true" />}
+          </button>
+          {showGrade && (
+            <div className="mt-2">
+              <QuestionNavigation
+                questions={questions}
+                answers={answers}
+                currentIndex={index}
+                marked={marked}
+                onNavigate={(t) => { goToQuestion(t); setShowGrade(false); }}
+                showGabaritoHover={user?.email === SUPER_ADMIN_EMAIL}
+              />
+            </div>
+          )}
+        </div>
+        </>
       ) : (
         <AnimatePresence>
           <ResultScreen
@@ -1123,20 +1230,23 @@ function QuestionNavigation({
   questions,
   answers,
   currentIndex,
+  marked = [],
   onNavigate,
   showGabaritoHover = false,
 }: {
   questions: Question[];
   answers: (number | null)[];
   currentIndex: number;
+  marked?: number[];
   onNavigate: (target: number) => void;
   /** Só super admin (live): passar o mouse mostra gabarito + explicação simples. */
   showGabaritoHover?: boolean;
 }) {
+  const respondidas = questions.filter((_, i) => answers[i] !== null && answers[i] !== undefined).length;
   return (
-    <section className="glass relative rounded-2xl p-4 shrink-0">
+    <section className="relative rounded-[24px] border border-border bg-card p-4 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] shrink-0">
       <div>
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Navegação</p>
+        <p className="mb-3 text-sm font-black">Painel de Navegação ({questions.length} Questões)</p>
         <div className="grid grid-cols-6 gap-2">
           {questions.map((question, questionIndex) => {
             const isCurrent = questionIndex === currentIndex;
@@ -1150,24 +1260,28 @@ function QuestionNavigation({
                 : isCorrect
                   ? "Acertou"
                   : "Errou";
+            const isMarked = marked.includes(questionIndex);
             const statusClass = isCurrent
-              ? "border-primary bg-primary/15 text-primary"
-              : !isAnswered
-                ? "border-border bg-secondary/50 text-muted-foreground hover:bg-accent"
-                : isCorrect
-                  ? "border-success/50 bg-success/10 text-success"
-                  : "border-destructive/50 bg-destructive/10 text-destructive";
+              ? "border-pink-600 bg-pink-600 text-white ring-2 ring-pink-300"
+              : isAnswered
+                ? isCorrect
+                  ? "border-transparent bg-[#22c55e] text-white"
+                  : "border-transparent bg-[#e11d48] text-white"
+                : isMarked
+                  ? "border-amber-400 bg-amber-100 text-amber-900 dark:bg-amber-400/20 dark:text-amber-200"
+                  : "border-border bg-background text-foreground hover:border-pink-400";
 
             const btn = (
               <button
                 key={question.id}
                 type="button"
                 onClick={() => onNavigate(questionIndex)}
-                aria-label={`Questão ${questionIndex + 1}: ${status}`}
+                aria-label={`Questão ${questionIndex + 1}: ${status}${isMarked ? ", marcada para revisão" : ""}`}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`aspect-square min-h-9 w-full rounded-lg border text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
+                className={`relative aspect-square min-h-9 w-full rounded-[10px] border text-[13px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
               >
                 {questionIndex + 1}
+                {isMarked && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-400" aria-hidden="true" />}
               </button>
             );
             if (!showGabaritoHover) return btn;
@@ -1197,19 +1311,16 @@ function QuestionNavigation({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-3 text-xs">
-        <span className="flex items-center gap-2 text-muted-foreground">
-          <span className="h-2.5 w-2.5 rounded-full bg-success" /> Acertou
-        </span>
-        <span className="flex items-center gap-2 text-muted-foreground">
-          <span className="h-2.5 w-2.5 rounded-full bg-destructive" /> Errou
-        </span>
-        <span className="flex items-center gap-2 text-muted-foreground">
-          <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Atual
-        </span>
-        <span className="flex items-center gap-2 text-muted-foreground">
-          <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/50" /> Falta
-        </span>
+      <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1.5 border-t border-border pt-3 text-xs font-semibold text-muted-foreground">
+        <span>✓ {respondidas} Respondidas</span>
+        <span>⚑ {marked.length} Revisão</span>
+        <span>◷ {Math.max(0, questions.length - respondidas)} Pendentes</span>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#22c55e]" /> Acertou</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#e11d48]" /> Errou</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-pink-600" /> Atual</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Revisão</span>
       </div>
     </section>
   );
@@ -1311,7 +1422,7 @@ function PensaAssim({ q }: { q: Question }) {
   return (
     <div className="mt-3 rounded-xl border border-border/60 bg-background/40 p-3">
       <p className={`text-[11px] uppercase tracking-widest font-bold mb-1 text-primary`}>
-        🏠 Pensa assim, no dia a dia
+        🚗 Agora que entendemos, imagina o seguinte
       </p>
       <p className="text-[15px] font-medium leading-relaxed text-foreground">
         {analogiaDoDiaADia(q)}
@@ -1348,6 +1459,11 @@ function DetailedFeedback({
         <span className="text-success font-bold">{q.options[q.correctIndex]}</span>
       </p>
 
+      {palavraDificilDaQuestao(q.statement) && (
+        <p className="mb-3 rounded-xl border border-pink-300/50 bg-pink-500/10 p-3 text-[15px] font-medium leading-relaxed text-foreground">
+          💡 Primeiro, vamos entender a palavra “{palavraDificilDaQuestao(q.statement)!.palavra}”: {palavraDificilDaQuestao(q.statement)!.querDizer}.
+        </p>
+      )}
       <TextoPopular
         texto={q.detailedExplanation ?? q.explanation}
         className="text-[15px] font-medium text-foreground leading-relaxed"
@@ -1379,7 +1495,7 @@ function DetailedFeedback({
 
       <div className="mt-3 rounded-xl border border-pink-accent/30 bg-pink-accent/10 p-3">
         <p className="text-[11px] uppercase tracking-widest text-pink-accent font-bold flex items-center gap-1.5 mb-1">
-          <Brain className="h-3.5 w-3.5" /> Macete para memorizar
+          <Brain className="h-3.5 w-3.5" /> Macete Fora da Caixinha
         </p>
         <p className="text-[15px] font-medium text-foreground leading-relaxed">
           {explicacaoPopular(getMemoryHook(q))}
@@ -1961,7 +2077,7 @@ function ReviewCard({
 
               <div className="rounded-xl border border-pink-accent/30 bg-pink-accent/10 p-3">
                 <p className="text-[11px] uppercase tracking-widest text-pink-accent font-bold flex items-center gap-1.5 mb-1">
-                  <Brain className="h-3.5 w-3.5" /> Macete para memorizar
+                  <Brain className="h-3.5 w-3.5" /> Macete Fora da Caixinha
                 </p>
                 <p className="text-[15px] text-foreground leading-relaxed">
                   {explicacaoPopular(getMemoryHook(q))}

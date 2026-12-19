@@ -372,3 +372,62 @@ export function filtrarTabBarPorAcesso(
     (i) => i.id === "teorico" || itemVisivelNoMenu(i.id, acesso),
   );
 }
+
+/**
+ * Categoria de estudo (ordem dela, 2026-12-19): dentro do ícone do
+ * usuário a pessoa alterna Teórico ↔ Psicotécnico ↔ Prático e a
+ * plataforma FILTRA o que ela vê pela categoria escolhida.
+ * A escolha também salva em profiles.etapa_atual (mesmos valores do
+ * completar cadastro) para voltar na mesma categoria em outro aparelho.
+ */
+export const ETAPA_POR_MODULO: Record<Exclude<ModuloAtivo, "hub">, string> = {
+  teorico: "prova_teorica",
+  psicotecnico: "psicotecnico",
+  direcao: "pratica",
+};
+
+export function moduloDaEtapa(
+  etapa?: string | null,
+): Exclude<ModuloAtivo, "hub"> | null {
+  if (etapa === "psicotecnico") return "psicotecnico";
+  if (etapa === "pratica" || etapa === "pratico" || etapa === "direcao")
+    return "direcao";
+  if (etapa === "prova_teorica" || etapa === "modulos_cnh" || etapa === "teorico")
+    return "teorico";
+  return null;
+}
+
+// Itens de cada categoria nas seções Estudar/Treinar. Início e Feed
+// ficam em todas; Conta e Admin nunca são filtrados por categoria.
+// Quem comprou só o simulado continua limitado pelo filtro de acesso,
+// que roda depois deste (os dois filtros se somam, nenhum libera o outro).
+const ITENS_POR_MODULO: Record<Exclude<ModuloAtivo, "hub">, Set<string>> = {
+  teorico: new Set([
+    "inicio",
+    "teorico",
+    "galerias",
+    "carrinho-dicas",
+    "placas",
+    "infracoes-ctb",
+    "simulado",
+    "turbo",
+    "conquistas",
+  ]),
+  psicotecnico: new Set(["inicio", "psicotecnico", "galerias", "simulado"]),
+  direcao: new Set(["inicio", "pratico", "galerias"]),
+};
+
+export function filtrarSecoesPorModulo(
+  sections: NavSection[],
+  modulo: ModuloAtivo,
+): NavSection[] {
+  if (modulo === "hub") return sections;
+  const permitidos = ITENS_POR_MODULO[modulo];
+  return sections
+    .map((s) =>
+      s.id === "estudar" || s.id === "treinar"
+        ? { ...s, items: s.items.filter((i) => permitidos.has(i.id)) }
+        : s,
+    )
+    .filter((s) => s.items.length > 0);
+}
