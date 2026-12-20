@@ -34,6 +34,7 @@ import { comoConheceuLabel } from "@/lib/perfil";
 import { AdminWhatsAppFila } from "@/components/AdminWhatsAppFila";
 import { AdminFluxosPotentes } from "@/components/AdminFluxosPotentes";
 import { AdminAfiliadas } from "@/components/AdminAfiliadas";
+import { AdminParcerias } from "@/components/AdminParcerias";
 import { FileDrop, caminhoDaUrlPublica, nomeBaseParaBucket, uploadToBucket } from "@/components/FeedPostarForm";
 import { AdminPreTesteConvites } from "@/components/AdminPreTesteConvites";
 import { Button } from "@/components/ui/button";
@@ -217,7 +218,8 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "oferta", label: "Oferta de 3 horas", icon: Sparkles },
     { id: "whatsappfila", label: "Mensagens do WhatsApp", icon: Sparkles },
     { id: "fluxos", label: "Fluxos e Kanban", icon: Sparkles },
-    { id: "afiliadas", label: "Afiliadas", icon: Sparkles },
+    { id: "afiliadas", label: "Indique e ganhe", icon: Sparkles },
+    { id: "parcerias", label: "Parcerias", icon: Sparkles },
     { id: "espelho", label: "Simulado para live", icon: Video },
   ];
 
@@ -229,7 +231,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "users", label: "Pessoas", icon: Users, tabs: ["users"] },
     { id: "questoes", label: "Questões", icon: ListChecks, tabs: ["questoes", "preteste", "maiserradas"] },
     { id: "ratings", label: "Avaliações", icon: Star, tabs: ["ratings"] },
-    { id: "ferramentas", label: "Ferramentas", icon: Sparkles, tabs: ["ferramentas", "detran", "mig", "espelho", "oferta", "whatsappfila", "fluxos", "afiliadas"] },
+    { id: "ferramentas", label: "Ferramentas", icon: Sparkles, tabs: ["ferramentas", "detran", "mig", "espelho", "oferta", "whatsappfila", "fluxos", "afiliadas", "parcerias"] },
     { id: "settings", label: "Configurações", icon: Settings, tabs: ["settings"] },
   ].filter((g) => isSuper || g.id !== "ferramentas");
   const subItems = [...menuItems, ...(isSuper ? superItems : [])].filter((m) =>
@@ -336,6 +338,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
           {tab === "whatsappfila" && isSuper && <AdminWhatsAppFila />}
           {tab === "fluxos" && isSuper && <AdminFluxosPotentes />}
           {tab === "afiliadas" && isSuper && <AdminAfiliadas />}
+          {tab === "parcerias" && isSuper && <AdminParcerias />}
         </div>
       </main>
     </div>
@@ -4148,7 +4151,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
               setPixLoading(true);
               try {
                 const { registerPixPayment } = await import("@/lib/admin-operations.server");
-                await registerPixPayment({
+                const baixa = await registerPixPayment({
                   data: {
                     userId: pixTarget.id,
                     amount: parsed,
@@ -4156,6 +4159,15 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                     expiresAt: pixDate ? `${pixDate}T23:59:59` : null,
                   },
                 });
+                // Baixa manual também é venda: gera repasse das parcerias.
+                try {
+                  const { adminRegistrarRepasseManual } = await import("@/lib/parcerias.functions");
+                  await adminRegistrarRepasseManual({ data: {
+                    transacaoId: (baixa as any).txid, valorCentavos: Math.round(parsed * 100),
+                  } });
+                } catch (repErr) {
+                  console.error("Repasse parceria (baixa manual):", repErr);
+                }
                 toast.success("Pagamento registrado e acesso liberado!");
                 setPixTarget(null);
                 qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
