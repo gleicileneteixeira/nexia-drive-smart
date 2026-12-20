@@ -72,6 +72,7 @@ export interface RemetenteWhatsApp {
 }
 export interface ConfigGestao {
   disparoGeral: boolean; // nasce false
+  followupRecuperacaoAtivo: boolean; // emergência: nasce false; desligado para SÓ follow-up/recuperação
   numeroTeste: string; // "testar comigo": só este número
   remetentes: RemetenteWhatsApp[]; // vários números que mandam
   protegerPrincipal: boolean; // true: principal nunca entra no rodízio
@@ -102,6 +103,7 @@ const bloco = (id: string, tipo: BlocoTipo, titulo: string, cor: string, extra: 
 
 export const CONFIG_PADRAO: ConfigGestao = {
   disparoGeral: false,
+  followupRecuperacaoAtivo: false,
   numeroTeste: "",
   remetentes: [], protegerPrincipal: true, ultimoRemetenteId: null,
   backfillDias: 15, primeiraRodadaFeita: false, ativadoEm: null,
@@ -194,6 +196,7 @@ export function parseConfigGestao(raw: unknown): ConfigGestao {
   const r = (raw ?? {}) as Partial<ConfigGestao>;
   const cfg: ConfigGestao = {
     disparoGeral: r.disparoGeral === true,
+    followupRecuperacaoAtivo: r.followupRecuperacaoAtivo === true,
     numeroTeste: String(r.numeroTeste ?? ""),
     backfillDias: Math.min(15, Math.max(1, Number.isFinite(r.backfillDias) ? Number(r.backfillDias) : 15)),
     primeiraRodadaFeita: r.primeiraRodadaFeita === true,
@@ -263,6 +266,8 @@ export function aprovacaoValida(fluxo: Fluxo, textoQueVaiEnviar: string): Veredi
 export function podeDisparar(cfg: ConfigGestao, fluxo: Fluxo, texto: string,
   coluna?: ColunaKanban | null, agora = new Date()): Veredito {
   if (!cfg.disparoGeral) return nao("Interruptor geral DESLIGADO.");
+  if ((fluxo.id === "followup-oferta" || fluxo.id === "recuperacao-pendente") && !cfg.followupRecuperacaoAtivo)
+    return nao("Follow-up/recuperação DESLIGADO no botão de emergência (outros disparos seguem).");
   if (!fluxo.ativo) return nao(`Fluxo "${fluxo.nome}" desligado.`);
   if (coluna && !coluna.ativo) return nao(`Coluna "${coluna.nome}" desligada.`);
   const ap = aprovacaoValida(fluxo, texto);

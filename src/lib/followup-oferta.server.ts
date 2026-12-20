@@ -99,6 +99,14 @@ async function runAvisoFimSorteio(agora: Date): Promise<number> {
 export async function runFollowupOferta(agora = new Date()) {
   const cfg = await lerConfig();
   if (!cfg.followupAtivo) return { enviados: 0, motivo: "desligado" };
+  // Botão de emergência (Gestão de fluxos): nasce desligado e para só
+  // follow-up/recuperação, sem desligar os outros disparos.
+  const { supabaseAdmin: sbGestao } = await import("@/integrations/supabase/client.server");
+  const { data: gestao } = await sbGestao.from("app_settings").select("value")
+    .eq("key", "gestao_potente_fluxos").maybeSingle();
+  let emergenciaLigada = false;
+  try { emergenciaLigada = JSON.parse(gestao?.value ?? "{}").followupRecuperacaoAtivo === true; } catch { emergenciaLigada = false; }
+  if (!emergenciaLigada) return { enviados: 0, motivo: "followup-recuperacao-desligado-emergencia" };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { sendWhatsAppSequence } = await import("@/lib/viperconnect");
   const desde = new Date(agora.getTime() - cfg.janelaHoras * 3600_000).toISOString();
