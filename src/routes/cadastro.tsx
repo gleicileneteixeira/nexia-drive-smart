@@ -12,7 +12,7 @@ import { formatPhone, cleanPhone } from "@/lib/phone";
 import { useAuth } from "@/hooks/use-auth";
 import { isProfileExpired } from "@/lib/subscription";
 import { triggerWebhook } from "@/services/webhookService";
-import { CADASTRO_IMAGEM } from "@/lib/cadastro-imagem";
+import { CelularesCadastro } from "@/components/CelularesCadastro";
 import { COMO_CONHECEU } from "@/lib/perfil";
 
 export const Route = createFileRoute("/cadastro")({
@@ -79,6 +79,7 @@ function CadastroPage() {
       ? "login"
       : "signup",
   );
+  const [campoFocado, setCampoFocado] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -663,34 +664,33 @@ function CadastroPage() {
   }
 
   return (
-    <div className="relative mx-auto max-w-md px-4 py-10 md:py-16">
+    <div className="relative mx-auto max-w-md px-4 py-3 md:py-5">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_50%_at_50%_0%,rgba(255,46,136,0.35),transparent_70%),radial-gradient(50%_40%_at_90%_100%,rgba(255,46,136,0.18),transparent_70%)]" />
-      <Link to="/" className="text-xs text-muted-foreground flex items-center gap-1 mb-6 hover:text-foreground">
+      <Link to="/" className="text-xs text-muted-foreground flex items-center gap-1 mb-2.5 hover:text-foreground">
         <ArrowLeft className="h-3 w-3" /> Voltar para o início
       </Link>
 
-      <div className="rounded-3xl p-7 md:p-8 shadow-[0_20px_60px_rgba(255,46,136,0.25)] border border-pink-400/30 bg-black/60 backdrop-blur-xl bg-gradient-to-b from-pink-500/15 via-white/5 to-transparent">
+      <div className="rounded-3xl p-5 md:p-6 shadow-[0_20px_60px_rgba(255,46,136,0.25)] border border-pink-400/30 bg-black/60 backdrop-blur-xl bg-gradient-to-b from-pink-500/15 via-white/5 to-transparent">
           {mode === "signup" && (
-            <img src={CADASTRO_IMAGEM} alt="Simulado CNH Fora da Caixinha no celular"
-              className="w-full rounded-2xl border border-pink-400/30 shadow-[0_10px_40px_rgba(255,46,136,0.35)] mb-6" />
-          )}
-          <div className="flex justify-center mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary-glow">
-              {mode === "signup" ? <User className="h-6 w-6" /> : <LogIn className="h-6 w-6" />}
+            <div className="mb-1">
+              <CelularesCadastro pausado={campoFocado} />
             </div>
-          </div>
+          )}
 
           {mode === "signup" && (
-            <p className="text-right mb-2">
+            <p className="text-right mb-0.5">
               <button type="button" onClick={() => setMode("login")} className="text-sm font-extrabold text-primary hover:underline cursor-pointer">
                 Ir para minha conta →
               </button>
             </p>
           )}
-          <h1 className="text-2xl md:text-3xl font-display font-bold text-center mb-1">
+          <h1 className="flex items-center justify-center gap-2.5 text-2xl md:text-3xl font-display font-bold text-center mb-0.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/20 text-primary-glow">
+              {mode === "signup" ? <User className="h-5 w-5" /> : <LogIn className="h-5 w-5" />}
+            </span>
             {mode === "signup" ? "Criar Conta" : "Fazer Login"}
           </h1>
-        <p className="text-sm text-muted-foreground text-center mb-6">
+        <p className="text-sm text-muted-foreground text-center mb-3.5">
           {mode === "signup" ? "Cadastre-se para acessar o simulador" : "Insira seus dados para continuar"}
         </p>
 
@@ -700,7 +700,7 @@ function CadastroPage() {
           </div>
         ) : null}
 
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onSubmit} className="space-y-2.5" onFocus={() => setCampoFocado(true)} onBlur={() => setCampoFocado(false)}>
           {mode === "signup" && (
             <>
               <div>
@@ -726,7 +726,7 @@ function CadastroPage() {
                   onChange={(e) => setPhone(cleanPhone(e.target.value))} 
                   className="bg-background/40 border-border/30"
                 />
-                <p className="text-xs text-amber-400 mt-1">
+                <p className="text-[11px] leading-snug text-amber-400 mt-1">
                   ⚠️ 📲 Cadastre seu WhatsApp com DDD — ele será usado para notificações e para recuperar sua senha. Verifique se o número está correto, pois as notificações serão recebidas através dele.
                 </p>
               </div>
@@ -799,7 +799,7 @@ function CadastroPage() {
           </Button>
         </form>
 
-        <div className="mt-6 text-center text-sm border-t border-border/20 pt-5">
+        <div className="mt-3.5 text-center text-sm border-t border-border/20 pt-3">
           {mode === "signup" ? (
             <p className="text-muted-foreground">
               Já tem uma conta?{" "}
