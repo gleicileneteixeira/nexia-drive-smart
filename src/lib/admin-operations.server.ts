@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCpf } from "@/lib/cpf";
 import { inserirTransacaoPagamento } from "@/lib/metodo-pagamento";
+import { classificarLogin, estadoCodigo, podeEnviarCodigo, telefonesBatem, RESGATE_CODIGO_VALIDADE_MIN } from "@/lib/resgate-senha";
 
 function getAdminAuthHeader(): string | null {
   try {
@@ -37,6 +38,16 @@ function cleanEmail(raw: string | null | undefined): string {
  */
 function cpfLookupFilter(inputClean: string, cpfDigits: string): string {
   return `email.eq.${inputClean},cpf.eq.${cpfDigits},cpf.eq.${formatCpf(cpfDigits)}`;
+}
+
+/** Login: e-mail direto; CPF só sem @ e com 11 dígitos, salvo com/sem máscara. */
+function aplicarFiltroLogin(query: any, rawInput: string): any {
+  const login = classificarLogin(rawInput);
+  if (login.tipo === "cpf") {
+    return query.or(`cpf.eq.${login.cpf},cpf.eq.${formatCpf(login.cpf)}`);
+  }
+  if (login.tipo === "email") return query.eq("email", login.email);
+  return query.eq("email", "__login_invalido__");
 }
 
 /**
@@ -182,16 +193,7 @@ export const checkLegacyAccessSecure = createServerFn({ method: "POST" })
     userEmail: string;
   }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const inputClean = data.input.trim().toLowerCase();
-    const cpfDigits = inputClean.replace(/\D/g, "");
-
-    let query = supabaseAdmin.from("profiles").select("*");
-
-    if (cpfDigits && cpfDigits.length >= 11) {
-      query = query.or(cpfLookupFilter(inputClean, cpfDigits));
-    } else {
-      query = query.eq("email", inputClean);
-    }
+    let query = aplicarFiltroLogin(supabaseAdmin.from("profiles").select("*"), data.input);
 
     const { data: profile, error } = await query.maybeSingle();
 
@@ -224,7 +226,7 @@ export const checkLegacyAccessSecure = createServerFn({ method: "POST" })
       needsFirstAccess,
       needsNewPassword,
       hasAuthAccount,
-      userEmail: profile.email || "",
+      userEmail: cleanEmail(profile.email || ""),
     };
   });
 
@@ -952,16 +954,7 @@ export const checkLoginBlockSecure = createServerFn({ method: "POST" })
   .inputValidator((d: { input: string }) => d)
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const inputClean = data.input.trim().toLowerCase();
-    const cpfDigits = inputClean.replace(/\D/g, "");
-
-    let query = supabaseAdmin.from("profiles").select("id, access_status");
-
-    if (cpfDigits && cpfDigits.length >= 11) {
-      query = query.or(cpfLookupFilter(inputClean, cpfDigits));
-    } else {
-      query = query.eq("email", inputClean);
-    }
+    const query = aplicarFiltroLogin(supabaseAdmin.from("profiles").select("id, access_status"), data.input);
 
     const { data: profile } = await query.maybeSingle();
     if (!profile) return { blocked: false };
@@ -974,16 +967,7 @@ export const recordFailedLoginAttempt = createServerFn({ method: "POST" })
   .inputValidator((d: { input: string }) => d)
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const inputClean = data.input.trim().toLowerCase();
-    const cpfDigits = inputClean.replace(/\D/g, "");
-
-    let query = supabaseAdmin.from("profiles").select("id");
-
-    if (cpfDigits && cpfDigits.length >= 11) {
-      query = query.or(cpfLookupFilter(inputClean, cpfDigits));
-    } else {
-      query = query.eq("email", inputClean);
-    }
+    const query = aplicarFiltroLogin(supabaseAdmin.from("profiles").select("id"), data.input);
 
     const { data: profile } = await query.maybeSingle();
     if (!profile) return { success: false, attempts: 0, blocked: false };
@@ -1201,15 +1185,8 @@ export const requestPasswordResetSecure = createServerFn({ method: "POST" })
     const { sendEmail } = await import("@/lib/mail.server");
 
     const inputClean = cleanEmail(data.input);
-    const cpfDigits = inputClean.replace(/\D/g, "");
 
-    let query = supabaseAdmin.from("profiles").select("id, email, display_name");
-
-    if (cpfDigits && cpfDigits.length >= 11) {
-      query = query.or(cpfLookupFilter(inputClean, cpfDigits));
-    } else {
-      query = query.eq("email", inputClean);
-    }
+    const query = aplicarFiltroLogin(supabaseAdmin.from("profiles").select("id, email, display_name"), data.input);
 
     const { data: profile, error } = await query.maybeSingle();
     let prof = profile;
@@ -1349,7 +1326,7 @@ async function sendTempPasswordEmail(
         <p>Recebemos uma solicitação de redefinição de senha para sua conta.</p>
         <p>Segue seus dados de acesso temporário:</p>
         <div style="background: #f1f5f9; padding: 12px; font-size: 14px; border-radius: 6px; margin: 18px 0; border: 1px dashed #cbd5e1; color: #0f172a;">
-          <p style="margin: 4px 0;">👤 <strong>Usuário / Acesso:</strong> ${loginEmail}</p>
+          <p style="margin: 4px 0;">👤 <strong>Usuário:</strong> seu CPF ou e-mail cadastrado (${loginEmail})</p>
           <p style="margin: 4px 0; font-size: 18px; font-family: monospace; font-weight: bold; letter-spacing: 1px;">🔒 Senha: ${tempPassword}</p>
         </div>
         <p style="color: #64748b; font-size: 12px;">💡 Por segurança, você deverá cadastrar uma nova senha de sua escolha assim que fizer login.</p>
@@ -1596,6 +1573,180 @@ export const adminSendPasswordReset = createServerFn({ method: "POST" })
       return { ok: true, channel: "email" as const };
     }
     throw new Error("Usuário sem WhatsApp nem e-mail para envio.");
+  });
+
+/**
+ * Resgate de senha por código no WhatsApp cadastrado.
+ * E-mail + WhatsApp precisam bater na MESMA conta, mas isso sozinho nunca
+ * libera: só troca a senha quem digitar o código temporário recebido.
+ * Resposta do pedido é genérica (não revela se o cadastro existe).
+ * Requer a tabela password_rescue_codes (SQL separado, idempotente).
+ */
+const RESGATE_MSG_GENERICA =
+  "Se o e-mail e o WhatsApp conferirem com o cadastro, enviamos um código para o WhatsApp cadastrado. Ele vale por 10 minutos.";
+
+async function hashCodigoResgate(userId: string, codigo: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${userId}:${codigo}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function gerarCodigoResgate(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
+  return String(n).padStart(6, "0");
+}
+
+async function perfilParaResgate(supabaseAdmin: any, emailRaw: string, phoneRaw: string) {
+  const login = classificarLogin(emailRaw);
+  if (login.tipo !== "email") return null;
+  const { data: profile } = await findProfileByEmailClean(
+    supabaseAdmin,
+    "id, email, display_name, cpf, phone",
+    login.email,
+  );
+  if (!profile || !telefonesBatem((profile as any).phone, phoneRaw)) return null;
+  return profile;
+}
+
+async function garantirTabelaResgate(supabaseAdmin: any) {
+  const { error } = await supabaseAdmin.from("password_rescue_codes").select("id").limit(1);
+  if (error) {
+    throw new Error(
+      "O resgate por código ainda não foi ativado no banco de dados. Fale com o suporte para resetar sua senha.",
+    );
+  }
+}
+
+export const requestPasswordRescueCode = createServerFn({ method: "POST" })
+  .inputValidator((d: { email: string; phone: string }) => d)
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await garantirTabelaResgate(supabaseAdmin);
+    const profile = await perfilParaResgate(supabaseAdmin, data.email, data.phone);
+    if (!profile) return { ok: true, message: RESGATE_MSG_GENERICA };
+
+    const desde = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { data: recentes } = await supabaseAdmin
+      .from("password_rescue_codes")
+      .select("created_at")
+      .eq("user_id", profile.id)
+      .gte("created_at", desde)
+      .order("created_at", { ascending: false });
+    const envios = (recentes ?? []).map((r: any) => new Date(r.created_at));
+    if (!podeEnviarCodigo(envios)) return { ok: true, message: RESGATE_MSG_GENERICA };
+
+    const codigo = gerarCodigoResgate();
+    const agora = new Date();
+    // Invalida códigos anteriores ainda abertos: só o último vale.
+    await supabaseAdmin
+      .from("password_rescue_codes")
+      .update({ used_at: agora.toISOString() })
+      .eq("user_id", profile.id)
+      .is("used_at", null);
+    const { data: row, error: insertError } = await supabaseAdmin
+      .from("password_rescue_codes")
+      .insert({
+        user_id: profile.id,
+        code_hash: await hashCodigoResgate(profile.id, codigo),
+        expires_at: new Date(agora.getTime() + RESGATE_CODIGO_VALIDADE_MIN * 60 * 1000).toISOString(),
+      })
+      .select("id")
+      .single();
+    if (insertError) throw new Error("Não foi possível gerar o código agora. Tente novamente ou fale com o suporte.");
+
+    const { sendWhatsAppSequence } = await import("@/lib/viperconnect");
+    const envio = await sendWhatsAppSequence({
+      to: (profile as any).phone,
+      name: (profile as any).display_name || "aluno(a)",
+      delaySec: 0,
+      body:
+        `Olá {nome}! 🔑 Seu código para resgatar a senha da CNH Fora da Caixinha é: *${codigo}*\n` +
+        `Ele vale por ${RESGATE_CODIGO_VALIDADE_MIN} minutos. Não compartilhe com ninguém.\n` +
+        `Depois de criar a senha nova, seu login é: usuário = CPF ou e-mail cadastrado, senha = a que você criou.`,
+    });
+    if (!envio.sent) {
+      await supabaseAdmin.from("password_rescue_codes").update({ used_at: new Date().toISOString() }).eq("id", row.id);
+      throw new Error("Não foi possível enviar o código pelo WhatsApp agora. Tente novamente em alguns minutos ou fale com o suporte.");
+    }
+    return { ok: true, message: RESGATE_MSG_GENERICA };
+  });
+
+export const confirmPasswordRescueCode = createServerFn({ method: "POST" })
+  .inputValidator((d: { email: string; phone: string; code: string; newPassword: string }) => {
+    if (!d.newPassword || d.newPassword.length < 6 || d.newPassword.length > 72) {
+      throw new Error("A senha nova deve ter pelo menos 6 caracteres.");
+    }
+    return d;
+  })
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await garantirTabelaResgate(supabaseAdmin);
+    const generico = "Código inválido ou vencido. Peça um novo código e tente de novo.";
+    const profile = await perfilParaResgate(supabaseAdmin, data.email, data.phone);
+    if (!profile) throw new Error(generico);
+
+    const { data: row } = await supabaseAdmin
+      .from("password_rescue_codes")
+      .select("id, code_hash, expires_at, attempts, used_at")
+      .eq("user_id", profile.id)
+      .is("used_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (estadoCodigo(row) !== "ok") throw new Error(generico);
+
+    const codigo = (data.code ?? "").replace(/\D/g, "");
+    const hash = await hashCodigoResgate(profile.id, codigo);
+    if (codigo.length !== 6 || hash !== row.code_hash) {
+      await supabaseAdmin
+        .from("password_rescue_codes")
+        .update({ attempts: (row.attempts ?? 0) + 1 })
+        .eq("id", row.id);
+      throw new Error(generico);
+    }
+
+    // Código certo: só agora troca a senha (cria o login se for perfil órfão).
+    try {
+      const { data: existing } = await supabaseAdmin.auth.admin.getUserById(profile.id);
+      if (existing?.user) {
+        const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(profile.id, {
+          password: data.newPassword,
+        });
+        if (authErr) throw new Error(authErr.message);
+      } else {
+        await createAuthForProfile(
+          {
+            id: profile.id,
+            email: (profile as any).email ?? null,
+            display_name: (profile as any).display_name ?? null,
+            cpf: (profile as any).cpf ?? null,
+            phone: (profile as any).phone ?? null,
+          },
+          data.newPassword,
+        );
+      }
+    } catch (err) {
+      if (err instanceof Error && /not found/i.test(err.message)) {
+        await createAuthForProfile(
+          {
+            id: profile.id,
+            email: (profile as any).email ?? null,
+            display_name: (profile as any).display_name ?? null,
+            cpf: (profile as any).cpf ?? null,
+            phone: (profile as any).phone ?? null,
+          },
+          data.newPassword,
+        );
+      } else {
+        throw new Error("Não foi possível trocar a senha agora. Tente novamente ou fale com o suporte.");
+      }
+    }
+    await supabaseAdmin.from("password_rescue_codes").update({ used_at: new Date().toISOString() }).eq("id", row.id);
+    await supabaseAdmin
+      .from("profiles")
+      .update({ access_status: "active", needs_new_password: false, is_first_access: false })
+      .eq("id", profile.id);
+    return { ok: true };
   });
 
 function pagesPerReadingBlock(v: string | undefined): number {

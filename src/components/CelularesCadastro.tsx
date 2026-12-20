@@ -20,7 +20,7 @@ export function CelularesCadastro({ pausado = false }: { pausado?: boolean }) {
   const [frente, setFrente] = useState(1);
   const [ciclo, setCiclo] = useState(0);
   const caixaRef = useRef<HTMLDivElement>(null);
-  const [escala, setEscala] = useState(160 / PALCO);
+  const [escala, setEscala] = useState(248 / PALCO);
 
   // Reduz o conjunto inteiro (sem recortar nem deformar) para a altura
   // disponível no cadastro.
@@ -51,7 +51,7 @@ export function CelularesCadastro({ pausado = false }: { pausado?: boolean }) {
   return (
     <div
       ref={caixaRef}
-      className="relative mx-auto h-[clamp(88px,19dvh,160px)] w-full max-w-[380px] overflow-hidden [@media(max-height:760px)]:h-24"
+      className="relative mx-auto h-[clamp(216px,29.5dvh,248px)] w-full max-w-[380px] overflow-hidden [@media(max-height:760px)]:h-[190px]"
       aria-label="Simulado no celular"
     >
       {/* Camada da rua (fundo, atrás dos celulares) */}

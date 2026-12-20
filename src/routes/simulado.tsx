@@ -31,6 +31,10 @@ import {
   type Category,
 } from "@/data/questions";
 import { registerAnswer, scheduleReviewSync, reviewStats } from "@/lib/review";
+import { useServerFn } from "@tanstack/react-start";
+import { getIndiceVideos, registrarRespostasDiarias, getVideosQuestoes, setVideoQuestao } from "@/lib/indice-videos.functions";
+import { uploadVideoQuestao } from "@/lib/upload-video-questao";
+import { embedVideoQuestao, normalizarVideoQuestao, type JanelaErradas } from "@/lib/indice-videos";
 import {
   Check,
   X,
@@ -48,6 +52,10 @@ import {
   ListChecks,
   Clock,
   Flag,
+  Play,
+  Upload,
+  Loader2,
+  Video,
 } from "lucide-react";
 import { Placa } from "@/components/Placa";
 import { ImagemPlacaSemNome, ehPlacaSemNome } from "@/components/ImagemPlacaSemNome";
@@ -109,7 +117,8 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 // categoria, só validadas (Prova Real) ou por estado (estado-MG, ...).
 type EstadoSimulado = `estado-${string}`;
 type MaterialSimulado = `material-${MaterialEstudoId}`;
-type SimMode = "completo" | "adaptativo" | Category | MaterialSimulado | "prova-real" | EstadoSimulado;
+type ErradasSimulado = `erradas-${JanelaErradas}`;
+type SimMode = "completo" | "adaptativo" | Category | MaterialSimulado | "prova-real" | EstadoSimulado | ErradasSimulado;
 
 function loadSeen(userId?: string): string[] {
   if (typeof window === "undefined") return [];
@@ -439,6 +448,10 @@ function fmtTime(s: number): string {
 function SimuladoPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const acesso = useAcessoOferta(user?.id, profile?.access_reason, user?.email === SUPER_ADMIN_EMAIL);
+  const buscarErradasFn = useServerFn(getIndiceVideos);
+  const buscarVideosFn = useServerFn(getVideosQuestoes);
+  const registrarDiariasFn = useServerFn(registrarRespostasDiarias);
+  const isSuperAdmin = user?.email === SUPER_ADMIN_EMAIL;
   const navigate = useNavigate();
   const [hydrated, setHydrated] = useState(false);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -452,6 +465,12 @@ function SimuladoPage() {
   const [marked, setMarked] = useState<number[]>([]);
   const [showGrade, setShowGrade] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
+  const [videosQuestoes, setVideosQuestoes] = useState<Map<string, string>>(new Map());
+  const [videoAberto, setVideoAberto] = useState<{ url: string; titulo: string } | null>(null);
+  const [videoAdminAberto, setVideoAdminAberto] = useState(false);
+  const [enviandoVideo, setEnviandoVideo] = useState(false);
+  const [linkVideo, setLinkVideo] = useState("");
+  const salvarVideoFn = useServerFn(setVideoQuestao);
   const [mode, setMode] = useState<SimMode | null>(null);
   const [pendingMode, setPendingMode] = useState<SimMode | null>(null);
   const [switchOpen, setSwitchOpen] = useState(false);
@@ -461,6 +480,26 @@ function SimuladoPage() {
   const [concluidos, setConcluidos] = useState(0);
   // Momento em que o simulado atual começou (preservado entre saves)
   const startedAtRef = useRef<number>(Date.now());
+
+  // Vídeos de explicação postados pela super admin (vínculo questão→vídeo).
+  // Só busca as questões deste simulado; sem vídeo, nenhum play aparece.
+  const idsQuestoes = questions.map((q) => q.id).join(",");
+  useEffect(() => {
+    if (!idsQuestoes || !user) return;
+    let vivo = true;
+    buscarVideosFn({ data: { questionIds: idsQuestoes.split(",") } })
+      .then((r) => {
+        if (!vivo) return;
+        setVideosQuestoes((antes) => {
+          const novo = new Map(antes);
+          for (const v of r.videos) novo.set(v.question_id, v.video_url);
+          return novo;
+        });
+      })
+      .catch(() => { /* sem acesso/SQL: segue sem play, sem quebrar o simulado */ });
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsQuestoes, user?.id]);
 
   // Registra 1 simulado finalizado (qualquer categoria/modo do teórico).
   // Abandonar no meio NÃO conta — só conclusão (última questão ou finalizar).
@@ -490,6 +529,17 @@ function SimuladoPage() {
       registerAnswer(q.id, a === q.correctIndex);
     });
     scheduleReviewSync(user?.id);
+    // Agregado diário leve do ranking Erradas (30 dias). O treino da
+    // super admin não entra, para não sujar o dado das alunas.
+    if (user?.email !== SUPER_ADMIN_EMAIL) {
+      const respostas = lista
+        .map((a, i) => ({ q: qs[i], a }))
+        .filter((x) => x.q && x.a !== null && x.a !== undefined)
+        .map((x) => ({ question_id: x.q.id, correct: x.a === x.q.correctIndex }));
+      if (respostas.length) {
+        void registrarDiariasFn({ data: { respostas } }).catch(() => {});
+      }
+    }
   }
 
   // Score de Prontidão: grava a nota do simulado concluído no histórico
@@ -580,6 +630,8 @@ function SimuladoPage() {
   // Explicação recolhida por padrão: ao trocar de questão, começa fechada
   useEffect(() => {
     setExplanationStage("hidden");
+    setVideoAdminAberto(false);
+    setLinkVideo("");
   }, [index]);
 
   // Auto-início via query param (usado pelo banner "Ir p/ Simulado"):
@@ -600,6 +652,8 @@ function SimuladoPage() {
                 search.modo.startsWith("estado-") &&
                 (ESTADOS_UF as readonly string[]).includes(search.modo.slice(7))
               ? (search.modo as EstadoSimulado)
+              : isSuperAdmin && (search.modo === "erradas-30" || search.modo === "erradas-7" || search.modo === "erradas-15")
+              ? (search.modo as ErradasSimulado)
               : isMaterialEstudoId(search.assunto)
                 ? (`material-${search.assunto}` as MaterialSimulado)
                 : search.categoria && (search.categoria as Category) in CATEGORY_LABELS
@@ -616,12 +670,13 @@ function SimuladoPage() {
     }
     if (inProgress) return;
     startWithMode(wanted);
-  }, [hydrated, authLoading, search.modo, search.categoria, search.assunto]);
+  }, [hydrated, authLoading, search.modo, search.categoria, search.assunto, isSuperAdmin]);
 
   function simModeLabel(m: SimMode | null): string {
     if (!m || m === "completo") return "Simulado completo (Prova Oficial)";
     if (m === "adaptativo") return "Simulado Inteligente (Adaptativo)";
     if (m === "prova-real") return "Prova Real";
+    if (m.startsWith("erradas-")) return "Mais erradas";
     if (m.startsWith("material-")) {
       return MATERIAL_ESTUDO_LABELS[m.slice("material-".length) as MaterialEstudoId];
     }
@@ -669,7 +724,51 @@ function SimuladoPage() {
     startWithMode(next);
   }
 
-  function startWithMode(mode: SimMode) {
+  async function startWithMode(mode: SimMode) {
+    if (mode.startsWith("erradas-")) {
+      // Só super admin: ranking agregado das alunas nunca abre para conta
+      // comum (servidor também barra). Lista curta: no máximo 30.
+      if (!isSuperAdmin) {
+        toast.error("Mais erradas é só da super admin.");
+        return;
+      }
+      const dias = Number(mode.slice(8)) as JanelaErradas;
+      try {
+        const res = await buscarErradasFn({ data: { janela: dias } });
+        const porId = new Map(getQuestionBank().map((q) => [q.id, q]));
+        const fresh = res.stats
+          .slice(0, 30)
+          .map((st) => porId.get(st.question_id))
+          .filter((q): q is Question => Boolean(q));
+        if (!fresh.length) {
+          toast.info(
+            res.tabelaPeriodoPronta
+              ? "Sem registro de erros ainda."
+              : "Ranking ainda sem registro: falta colar o SQL do índice de vídeos uma vez.",
+          );
+          return;
+        }
+        clearPersisted();
+        reviewDoneRef.current = false;
+        prontidaoSavedRef.current = false;
+        registrarSimuladoIniciado(user?.id);
+        startedAtRef.current = Date.now();
+        setQuestions(fresh);
+        setIndex(0);
+        setSelected(null);
+        setAnswers([]);
+        setMarked([]);
+        setShowResult(false);
+        setResumed(false);
+        setShowPicker(false);
+        setMode(mode);
+        setElapsed(0);
+        savePersisted({ questions: fresh, index: 0, selected: null, answers: [], marked: [], startedAt: startedAtRef.current, mode });
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Não consegui carregar as Mais erradas.");
+      }
+      return;
+    }
     clearPersisted();
     const fresh = buildFresh(mode === "completo" ? undefined : mode, user?.id);
     if (!fresh.length) return;
@@ -757,6 +856,7 @@ function SimuladoPage() {
     return (
       <>
         <ModePicker
+          isSuperAdmin={isSuperAdmin}
           onPick={requestStart}
           onBack={hasInProgress() ? continueCurrent : undefined}
         />
@@ -880,8 +980,61 @@ function SimuladoPage() {
   const totalChars = q
     ? q.statement.length + (questaoQuatroPlacas ? 40 : q.options.reduce((a, o) => a + o.length, 0))
     : 0;
-  const stmtClass = totalChars < 260 ? "text-2xl md:text-3xl" : totalChars < 420 ? "text-xl md:text-2xl" : totalChars < 620 ? "text-lg md:text-xl" : "text-base md:text-lg";
-  const optClass = totalChars < 260 ? "text-lg md:text-xl" : totalChars < 420 ? "text-base md:text-lg" : totalChars < 620 ? "text-[15px] md:text-base" : "text-sm md:text-[15px]";
+  const ehMaisErradas = Boolean(mode?.startsWith("erradas-"));
+  // Mais erradas é simulado de live: mesma tela, fonte um degrau maior.
+  const stmtClass = ehMaisErradas
+    ? totalChars < 420 ? "text-3xl md:text-4xl" : totalChars < 620 ? "text-2xl md:text-3xl" : "text-xl md:text-2xl"
+    : totalChars < 260 ? "text-2xl md:text-3xl" : totalChars < 420 ? "text-xl md:text-2xl" : totalChars < 620 ? "text-lg md:text-xl" : "text-base md:text-lg";
+  const optClass = ehMaisErradas
+    ? totalChars < 420 ? "text-xl md:text-2xl" : totalChars < 620 ? "text-lg md:text-xl" : "text-base md:text-lg"
+    : totalChars < 260 ? "text-lg md:text-xl" : totalChars < 420 ? "text-base md:text-lg" : totalChars < 620 ? "text-[15px] md:text-base" : "text-sm md:text-[15px]";
+
+  const videoAtual = q ? normalizarVideoQuestao(videosQuestoes.get(q.id) ?? q.video_url) : null;
+  async function gravarVideoQuestao(url: string | null, fonte?: "upload" | "link") {
+    if (!q) return;
+    await salvarVideoFn({ data: { questionId: q.id, videoUrl: url, videoSource: fonte } });
+    setVideosQuestoes((antes) => {
+      const novo = new Map(antes);
+      if (url) novo.set(q.id, url); else novo.delete(q.id);
+      return novo;
+    });
+  }
+  async function carregarVideoQuestao(file: File | undefined) {
+    if (!file || !q) return;
+    if (!file.type.startsWith("video/") && !/\.(mp4|webm|mov|m4v)$/i.test(file.name)) {
+      toast.error("Escolha o corte de vídeo da live (MP4, WebM ou MOV)."); return;
+    }
+    setEnviandoVideo(true);
+    try {
+      const url = await uploadVideoQuestao(file, q.id);
+      await gravarVideoQuestao(url, "upload");
+      toast.success(videoAtual ? "Vídeo substituído nesta questão." : "Vídeo postado nesta questão. A aluna vê o play ao lado da cartinha.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não consegui carregar o vídeo.");
+    } finally { setEnviandoVideo(false); }
+  }
+  async function salvarLinkVideoQuestao() {
+    const url = normalizarVideoQuestao(linkVideo);
+    if (!url) { toast.error("Cole um link https do YouTube, TikTok ou Instagram."); return; }
+    setEnviandoVideo(true);
+    try {
+      await gravarVideoQuestao(url, "link");
+      setLinkVideo("");
+      toast.success("Vídeo postado nesta questão.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não consegui salvar o link.");
+    } finally { setEnviandoVideo(false); }
+  }
+  async function removerVideoQuestao() {
+    if (!window.confirm("Remover o vídeo desta questão? O arquivo não é apagado, só sai o vínculo.")) return;
+    setEnviandoVideo(true);
+    try {
+      await gravarVideoQuestao(null);
+      toast.success("Vínculo removido. O arquivo continua guardado.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não consegui remover o vídeo.");
+    } finally { setEnviandoVideo(false); }
+  }
 
   const progress =
     ((Math.min(index, questions.length) + (selected !== null ? 1 : 0)) /
@@ -1092,15 +1245,66 @@ function SimuladoPage() {
                     <span className="min-w-0 truncate text-sm font-bold text-foreground">
                       {(() => { const m = materialDaQuestao(q); return m ? MATERIAL_ESTUDO_LABELS[m] : "Sem classificação"; })()}
                     </span>
-                    {selected !== null && (
-                      <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
-                        className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full border border-pink-400/70 bg-pink-500/15 text-pink-600 transition hover:bg-pink-500/30 dark:text-pink-300">
-                        <MessageCircle className="h-5 w-5 fill-pink-500 text-pink-600 dark:fill-pink-400 dark:text-pink-300" />
-                      </button>
-                    )}
+                    <span className="ml-auto flex shrink-0 items-center gap-2">
+                      {isSuperAdmin && (
+                        <button type="button" onClick={() => setVideoAdminAberto((v) => !v)}
+                          aria-label={videoAtual ? "Vídeo da questão: substituir ou ver" : "Carregar vídeo da questão"}
+                          title={videoAtual ? "Vídeo postado — substituir ou ver" : "Carregar vídeo cortado da live"}
+                          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-extrabold transition ${videoAtual ? "border-emerald-400/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/30 dark:text-emerald-300" : "border-border bg-background text-foreground hover:border-pink-400"}`}>
+                          <Video className="h-4 w-4" /> {videoAtual ? "Vídeo ✓" : "Vídeo"}
+                        </button>
+                      )}
+                      {selected !== null && videoAtual && (
+                        <button type="button" onClick={() => setVideoAberto({ url: videoAtual, titulo: q.statement })}
+                          aria-label="Ver resposta em vídeo" title="Ver resposta em vídeo"
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-emerald-400/70 bg-emerald-500/15 text-emerald-600 transition hover:bg-emerald-500/30 dark:text-emerald-300">
+                          <Play className="h-5 w-5 fill-emerald-500 text-emerald-600 dark:fill-emerald-400 dark:text-emerald-300" />
+                        </button>
+                      )}
+                      {selected !== null && (
+                        <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-pink-400/70 bg-pink-500/15 text-pink-600 transition hover:bg-pink-500/30 dark:text-pink-300">
+                          <MessageCircle className="h-5 w-5 fill-pink-500 text-pink-600 dark:fill-pink-400 dark:text-pink-300" />
+                        </button>
+                      )}
+                    </span>
                   </div>
 
-                  <h2 className={`shrink-0 break-words font-extrabold leading-[1.45] text-foreground ${stmtClass} ${hasVisual ? "" : "lg:text-[1.65rem] lg:leading-[1.4]"}`}>
+                  {isSuperAdmin && videoAdminAberto && (
+                    <div className="mb-4 rounded-2xl border border-pink-300/60 bg-pink-500/5 p-3 text-sm">
+                      <p className="font-extrabold">{videoAtual ? "▶ Vídeo postado nesta questão" : "Sem vídeo nesta questão"}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">Corte da live explicando a correta: carrega aqui e a aluna vê o play ao lado da cartinha.</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-pink-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-pink-700">
+                          {enviandoVideo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                          {videoAtual ? "Substituir vídeo" : "Carregar vídeo"}
+                          <input type="file" accept="video/*,.mp4,.webm,.mov,.m4v" className="hidden" disabled={enviandoVideo}
+                            onChange={(e) => { void carregarVideoQuestao(e.target.files?.[0]); e.target.value = ""; }} />
+                        </label>
+                        {videoAtual && (
+                          <>
+                            <button type="button" onClick={() => setVideoAberto({ url: videoAtual, titulo: q.statement })}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/70 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                              <Play className="h-4 w-4" /> Ver vídeo
+                            </button>
+                            <button type="button" disabled={enviandoVideo} onClick={() => void removerVideoQuestao()}
+                              className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-extrabold text-destructive">
+                              Remover
+                            </button>
+                          </>
+                        )}
+                      </div>
+                      <div className="mt-2 flex gap-2">
+                        <input value={linkVideo} onChange={(e) => setLinkVideo(e.target.value)}
+                          placeholder="ou cole o link do vídeo (YouTube, TikTok, Instagram)"
+                          className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs" />
+                        <button type="button" disabled={enviandoVideo} onClick={() => void salvarLinkVideoQuestao()}
+                          className="shrink-0 rounded-xl border border-border bg-background px-3 py-2 text-xs font-extrabold">Salvar link</button>
+                      </div>
+                    </div>
+                  )}
+
+                  <h2 className={`shrink-0 break-words font-extrabold leading-[1.45] text-foreground ${stmtClass} ${hasVisual || ehMaisErradas ? "" : "lg:text-[1.65rem] lg:leading-[1.4]"}`}>
                     {q.statement}
                   </h2>
 
@@ -1170,6 +1374,9 @@ function SimuladoPage() {
                 {/* Explicação flutuante NO MEIO do cartão, sobre as alternativas
                     A-D, sem ultrapassar as bordas (recorte da live). X fecha e
                     revela o verde/vermelho; o botão abre o porquê ali mesmo. */}
+                {videoAberto && (
+                  <VideoQuestaoModal video={videoAberto} onClose={() => setVideoAberto(null)} />
+                )}
                 {selected !== null && explanationStage !== "hidden" && (
                   <ExplicacaoFlutuante
                     q={q}
@@ -1314,6 +1521,33 @@ function SwitchSimuladoDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function VideoQuestaoModal({ video, onClose }: { video: { url: string; titulo: string }; onClose: () => void }) {
+  const player = embedVideoQuestao(video.url);
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3" role="dialog" aria-label="Resposta em vídeo" onClick={onClose}>
+      <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-4 text-card-foreground shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <p className="flex items-center gap-2 text-base font-black"><Play className="h-5 w-5 fill-emerald-500 text-emerald-600" /> Resposta em vídeo</p>
+          <button type="button" onClick={onClose} aria-label="Fechar vídeo" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-secondary transition hover:bg-accent">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{video.titulo}</p>
+        <div className="mt-3 overflow-hidden rounded-2xl bg-black">
+          {player.tipo === "arquivo" ? (
+            <video src={player.src} controls muted autoPlay playsInline className="max-h-[65dvh] w-full" />
+          ) : player.tipo === "iframe" ? (
+            <iframe src={player.src} title="Vídeo de explicação da questão" className="aspect-video w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+          ) : (
+            <a href={player.src} target="_blank" rel="noreferrer" className="block px-4 py-10 text-center text-sm font-bold text-white underline">Abrir o vídeo</a>
+          )}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">Som começa fechado — toque no alto-falante do vídeo para ouvir.</p>
+      </div>
+    </div>
   );
 }
 
@@ -1596,7 +1830,7 @@ function DetailedFeedback({
   );
 }
 
-function ModePicker({ onPick, onBack }: { onPick: (m: SimMode) => void; onBack?: () => void }) {
+function ModePicker({ onPick, onBack, isSuperAdmin = false }: { onPick: (m: SimMode) => void; onBack?: () => void; isSuperAdmin?: boolean }) {
   const [uf, setUf] = useState<EstadoUF>("MG");
   // Navegação exata pelos 9 materiais dela, com contagem real do banco
   // único (mesma questão do Geral, sem duplicar). Placas/quiz e Geral
@@ -1738,6 +1972,25 @@ function ModePicker({ onPick, onBack }: { onPick: (m: SimMode) => void; onBack?:
             </button>
           ))}
         </div>
+        {isSuperAdmin && (
+          <div className="mt-2 rounded-2xl border border-destructive/40 bg-destructive/5 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold leading-tight">❌ Mais erradas</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Simulado para live · só super admin · até 30 questões
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onPick("erradas-30")}
+                className="h-9 px-4 rounded-full text-xs font-semibold border border-destructive/40 bg-background/60 hover:bg-destructive/10 transition-colors"
+              >
+                Abrir Mais erradas
+              </button>
+            </div>
+          </div>
+        )}
         {contagem.semClassificacao.length > 0 && (
           <p className="text-xs text-muted-foreground mt-2">
             {contagem.semClassificacao.length} questão(ões) sem classificação aguardando revisão no admin — continuam no Geral.

@@ -96,18 +96,26 @@ export const Route = createFileRoute("/api/pix/status")({
               if (txErr) console.error(`Polling Pix: perfil ativado, tx ${txid} não marcada:`, txErr);
             }
 
-            void (async () => {
+            // Aguardar de verdade: função solta (void) pode morrer
+            // quando a resposta sai no serverless, deixando pago sem
+            // entitlements/boas-vindas. Entitlement falhando volta
+            // ATIVA+pendente (polling repara); WhatsApp falhando não
+            // prende quem já pagou.
+            try {
+              const { registrarCompraOferta } = await import("@/lib/oferta-servidor.server");
+              await registrarCompraOferta(tx.user_id, txid, tx.plan_type);
+            } catch (err) {
+              console.error("Pós-confirmação Pix (entitlements):", err);
+              return json({ status: "ATIVA", liberacaoPendente: true });
+            }
+            if (transicionou) {
               try {
-                const { registrarCompraOferta } = await import("@/lib/oferta-servidor.server");
-                await registrarCompraOferta(tx.user_id, txid, tx.plan_type);
-                if (transicionou) {
-                  const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
-                  await sendPixWelcomeForUser(tx.user_id);
-                }
+                const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
+                await sendPixWelcomeForUser(tx.user_id);
               } catch (err) {
-                console.error("Pós-confirmação Pix (entitlements/boas-vindas):", err);
+                console.error("Boas-vindas Pix falhou (acesso segue):", err);
               }
-            })();
+            }
           }
 
           return json({ status: currentStatus });

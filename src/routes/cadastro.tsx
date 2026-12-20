@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff, User, LogIn, ArrowLeft, Sparkles } from "lucide-react";
-import { formatCpf, cleanCpf, isValidCpf } from "@/lib/cpf";
 import { formatPhone, cleanPhone } from "@/lib/phone";
 import { useAuth } from "@/hooks/use-auth";
 import { isProfileExpired } from "@/lib/subscription";
@@ -58,17 +57,6 @@ function Ajuda({ texto }: { texto: string }) {
   );
 }
 
-function maskEmail(email: string): string {
-  if (!email) return "";
-  const parts = email.split("@");
-  if (parts.length !== 2) return email;
-  const [local, domain] = parts;
-  if (local.length <= 3) {
-    return local[0] + "***@" + domain;
-  }
-  return local.slice(0, 2) + "*".repeat(local.length - 3) + local[local.length - 1] + "@" + domain;
-}
-
 function CadastroPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
@@ -91,14 +79,12 @@ function CadastroPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [forgotOpen, setForgotOpen] = useState(false);
-  const [forgotStep, setForgotStep] = useState<"choose" | "phone_input" | "phone_confirm" | "cpf_input" | "cpf_confirm" | "email_input">("choose");
-  const [forgotPhone, setForgotPhone] = useState("");
-  const [forgotPhoneLoading, setForgotPhoneLoading] = useState(false);
-  const [forgotPhoneResult, setForgotPhoneResult] = useState<{ last4: string; email: string } | null>(null);
+  const [forgotStep, setForgotStep] = useState<"dados" | "codigo">("dados");
   const [forgotEmail, setForgotEmail] = useState("");
-  const [forgotCpf, setForgotCpf] = useState("");
-  const [forgotCpfLoading, setForgotCpfLoading] = useState(false);
-  const [forgotCpfResult, setForgotCpfResult] = useState<{ email: string; last4Phone: string } | null>(null);
+  const [forgotPhone, setForgotPhone] = useState("");
+  const [forgotCode, setForgotCode] = useState("");
+  const [forgotNewPassword, setForgotNewPassword] = useState("");
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
   const [legacyUserModal, setLegacyUserModal] = useState(false);
   const [legacyEmail, setLegacyEmail] = useState("");
@@ -516,91 +502,45 @@ function CadastroPage() {
     }
   }
 
-  async function onForgot(e: React.FormEvent) {
+  async function onForgotRequestCode(e: React.FormEvent) {
     e.preventDefault();
     setForgotLoading(true);
     try {
-      const { requestPasswordResetSecure } = await import("@/lib/admin-operations.server");
-      await requestPasswordResetSecure({ data: { input: forgotEmail } });
-      toast.success("Senha temporária gerada e enviada para o seu e-mail!");
-      setForgotOpen(false);
-      resetForgotState();
+      const { requestPasswordRescueCode } = await import("@/lib/admin-operations.server");
+      const res = await requestPasswordRescueCode({ data: { email: forgotEmail, phone: forgotPhone } });
+      toast.success(res.message, { duration: 7000 });
+      setForgotStep("codigo");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao redefinir senha.");
+      toast.error(err instanceof Error ? err.message : "Erro ao enviar o código.");
     } finally {
       setForgotLoading(false);
     }
   }
 
-  async function onForgotPhoneLookup(e: React.FormEvent) {
+  async function onForgotConfirmCode(e: React.FormEvent) {
     e.preventDefault();
-    setForgotPhoneLoading(true);
-    try {
-      const { lookupPhoneForReset } = await import("@/lib/admin-operations.server");
-      const result = await lookupPhoneForReset({ data: { phone: forgotPhone } });
-      if (!result.found) {
-        toast.error("Telefone não encontrado. Tente recuperar via e-mail.");
-        setForgotStep("choose");
-        setForgotPhone("");
-        return;
-      }
-      setForgotPhoneResult({ last4: result.last4, email: result.email });
-      setForgotStep("phone_confirm");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao buscar telefone.");
-    } finally {
-      setForgotPhoneLoading(false);
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      toast.error("As senhas não coincidem.");
+      return;
     }
-  }
-
-  async function onForgotPhoneSend() {
-    if (!forgotPhoneResult) return;
+    if (forgotNewPassword.length < 6) {
+      toast.error("A senha nova deve ter pelo menos 6 caracteres.");
+      return;
+    }
     setForgotLoading(true);
     try {
-      const { requestPasswordResetSecure } = await import("@/lib/admin-operations.server");
-      await requestPasswordResetSecure({ data: { input: forgotPhoneResult.email } });
-      toast.success("Senha temporária gerada e enviada para o e-mail cadastrado!");
+      const { confirmPasswordRescueCode } = await import("@/lib/admin-operations.server");
+      await confirmPasswordRescueCode({
+        data: { email: forgotEmail, phone: forgotPhone, code: forgotCode, newPassword: forgotNewPassword },
+      });
+      toast.success("Senha trocada! Entre com seu CPF ou e-mail cadastrado + a senha que você acabou de criar.", { duration: 7000 });
       setForgotOpen(false);
       resetForgotState();
+      setMode("login");
+      setEmail(forgotEmail);
+      setPassword("");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao enviar e-mail.");
-    } finally {
-      setForgotLoading(false);
-    }
-  }
-
-  async function onForgotCpfLookup(e: React.FormEvent) {
-    e.preventDefault();
-    setForgotCpfLoading(true);
-    try {
-      const { lookupCpfForReset } = await import("@/lib/admin-operations.server");
-      const result = await lookupCpfForReset({ data: { cpf: forgotCpf } });
-      if (!result.found) {
-        toast.error("CPF não encontrado. Tente recuperar por outro método.");
-        setForgotStep("choose");
-        setForgotCpf("");
-        return;
-      }
-      setForgotCpfResult({ email: result.email, last4Phone: result.last4Phone });
-      setForgotStep("cpf_confirm");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao buscar CPF.");
-    } finally {
-      setForgotCpfLoading(false);
-    }
-  }
-
-  async function onForgotCpfSend() {
-    if (!forgotCpfResult) return;
-    setForgotLoading(true);
-    try {
-      const { requestPasswordResetSecure } = await import("@/lib/admin-operations.server");
-      await requestPasswordResetSecure({ data: { input: forgotCpfResult.email } });
-      toast.success("Senha temporária gerada e enviada para o e-mail cadastrado!");
-      setForgotOpen(false);
-      resetForgotState();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao enviar e-mail.");
+      toast.error(err instanceof Error ? err.message : "Erro ao trocar a senha.");
     } finally {
       setForgotLoading(false);
     }
@@ -655,43 +595,43 @@ function CadastroPage() {
   }
 
   function resetForgotState() {
-    setForgotStep("choose");
-    setForgotPhone("");
-    setForgotPhoneResult(null);
+    setForgotStep("dados");
     setForgotEmail("");
-    setForgotCpf("");
-    setForgotCpfResult(null);
+    setForgotPhone("");
+    setForgotCode("");
+    setForgotNewPassword("");
+    setForgotConfirmPassword("");
   }
 
   return (
-    <div className="relative mx-auto max-w-md px-4 py-3 md:py-5">
+    <div className="relative mx-auto max-w-md px-3 py-2 md:py-3">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_50%_at_50%_0%,rgba(255,46,136,0.35),transparent_70%),radial-gradient(50%_40%_at_90%_100%,rgba(255,46,136,0.18),transparent_70%)]" />
-      <Link to="/" className="text-xs text-muted-foreground flex items-center gap-1 mb-2.5 hover:text-foreground">
+      <Link to="/" className="text-xs text-muted-foreground flex items-center gap-1 mb-1.5 hover:text-foreground">
         <ArrowLeft className="h-3 w-3" /> Voltar para o início
       </Link>
 
-      <div className="rounded-3xl p-5 md:p-6 shadow-[0_20px_60px_rgba(255,46,136,0.25)] border border-pink-400/30 bg-black/60 backdrop-blur-xl bg-gradient-to-b from-pink-500/15 via-white/5 to-transparent">
+      <div className="rounded-3xl px-4 py-3 md:px-5 md:py-4 shadow-[0_20px_60px_rgba(255,46,136,0.25)] border border-pink-400/30 bg-black/60 backdrop-blur-xl bg-gradient-to-b from-pink-500/15 via-white/5 to-transparent">
           {mode === "signup" && (
-            <div className="mb-1">
+            <div className="-mb-1">
               <CelularesCadastro pausado={campoFocado} />
             </div>
           )}
 
           {mode === "signup" && (
-            <p className="text-right mb-0.5">
+            <p className="text-right -mt-1 mb-0">
               <button type="button" onClick={() => setMode("login")} className="text-sm font-extrabold text-primary hover:underline cursor-pointer">
                 Ir para minha conta →
               </button>
             </p>
           )}
-          <h1 className="flex items-center justify-center gap-2.5 text-2xl md:text-3xl font-display font-bold text-center mb-0.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/20 text-primary-glow">
+          <h1 className="flex items-center justify-center gap-2 text-[26px] leading-8 md:text-3xl font-display font-bold text-center mb-0">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/20 text-primary-glow">
               {mode === "signup" ? <User className="h-5 w-5" /> : <LogIn className="h-5 w-5" />}
             </span>
             {mode === "signup" ? "Criar Conta" : "Fazer Login"}
           </h1>
-        <p className="text-sm text-muted-foreground text-center mb-3.5">
-          {mode === "signup" ? "Cadastre-se para acessar o simulador" : "Insira seus dados para continuar"}
+        <p className="text-[13px] leading-4 text-muted-foreground text-center mb-2">
+          {mode === "signup" ? "Cadastre-se para acessar o simulador" : "Usuário: CPF ou e-mail cadastrado · Senha: a que você criou"}
         </p>
 
         {typeof errorMsg === 'string' && errorMsg.trim() !== '' ? (
@@ -700,7 +640,7 @@ function CadastroPage() {
           </div>
         ) : null}
 
-        <form onSubmit={onSubmit} className="space-y-2.5" onFocus={() => setCampoFocado(true)} onBlur={() => setCampoFocado(false)}>
+        <form onSubmit={onSubmit} className="space-y-1.5 [&_label]:text-[13px] [&_label]:leading-4 [&_input]:h-9 [&_select]:h-9 [&_select]:py-1" onFocus={() => setCampoFocado(true)} onBlur={() => setCampoFocado(false)}>
           {mode === "signup" && (
             <>
               <div>
@@ -727,7 +667,7 @@ function CadastroPage() {
                   className="bg-background/40 border-border/30"
                 />
                 <p className="text-[11px] leading-snug text-amber-400 mt-1">
-                  ⚠️ 📲 Cadastre seu WhatsApp com DDD — ele será usado para notificações e para recuperar sua senha. Verifique se o número está correto, pois as notificações serão recebidas através dele.
+                  ⚠️ 📲 WhatsApp com DDD: é por ele que chegam avisos e a recuperação de senha. Confira o número.
                 </p>
               </div>
             </>
@@ -746,7 +686,7 @@ function CadastroPage() {
 
           <div>
             <Label htmlFor="email">
-              {mode === "signup" ? <>E-mail *<Ajuda texto="É o seu acesso à plataforma e serve para recuperar a senha." /></> : "CPF ou E-mail *"}
+              {mode === "signup" ? <>E-mail *<Ajuda texto="Seu login é o CPF ou este e-mail, mais a senha que você criar." /></> : "CPF ou E-mail *"}
             </Label>
             <Input 
               id="email" 
@@ -781,14 +721,14 @@ function CadastroPage() {
               </button>
             </div>
             {mode === "login" && (
-              <button type="button" onClick={() => { setForgotEmail(email); setForgotStep("choose"); setForgotPhone(""); setForgotPhoneResult(null); setForgotOpen(true); }}
-                className="mt-2 text-xs text-primary hover:underline cursor-pointer">
-                Esqueceu sua senha?
+              <button type="button" onClick={() => { resetForgotState(); setForgotEmail(email.includes("@") ? email : ""); setForgotOpen(true); }}
+                className="mt-2 text-xs font-bold text-primary hover:underline cursor-pointer">
+                Resgatar minha senha
               </button>
             )}
           </div>
 
-          <Button type="submit" disabled={loading} className="w-full h-12 rounded-xl font-bold cursor-pointer mt-2">
+          <Button type="submit" disabled={loading} className="w-full h-11 rounded-xl font-bold cursor-pointer mt-1.5">
             {loading ? (
               <Loader2 className="h-5 w-5 animate-spin mx-auto" />
             ) : mode === "signup" ? (
@@ -799,7 +739,7 @@ function CadastroPage() {
           </Button>
         </form>
 
-        <div className="mt-3.5 text-center text-sm border-t border-border/20 pt-3">
+        <div className="mt-2 text-center text-[13px] border-t border-border/20 pt-2">
           {mode === "signup" ? (
             <p className="text-muted-foreground">
               Já tem uma conta?{" "}
@@ -854,128 +794,66 @@ function CadastroPage() {
       <Dialog open={forgotOpen} onOpenChange={(open) => { setForgotOpen(open); if (!open) resetForgotState(); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Recuperar senha</DialogTitle>
+            <DialogTitle>Resgatar minha senha</DialogTitle>
             <DialogDescription>
-              {forgotStep === "choose" && "Escolha como deseja recuperar sua senha."}
-              {forgotStep === "phone_input" && "Informe o telefone que você cadastrou."}
-              {forgotStep === "phone_confirm" && "Confirme seus dados abaixo."}
-              {forgotStep === "cpf_input" && "Informe o CPF que você cadastrou."}
-              {forgotStep === "cpf_confirm" && "Confirme seus dados abaixo."}
-              {forgotStep === "email_input" && "Informe seu e-mail. Enviaremos um link seguro para redefinir sua senha."}
+              {forgotStep === "dados"
+                ? "Informe o e-mail e o WhatsApp cadastrados. Se conferirem, enviamos um código para o WhatsApp cadastrado."
+                : "Digite o código que chegou no WhatsApp cadastrado e crie sua senha nova. O código vale por 10 minutos."}
             </DialogDescription>
           </DialogHeader>
 
-          {forgotStep === "choose" && (
-            <div className="space-y-3 pt-2">
-              <button type="button" onClick={() => setForgotStep("phone_input")}
-                className="w-full flex items-center gap-3 p-4 rounded-xl border border-border/40 bg-background/40 hover:bg-accent/50 transition-colors text-left cursor-pointer">
-                <span className="text-2xl">📱</span>
-                <div>
-                  <p className="font-semibold text-sm">Recuperar via Telefone</p>
-                  <p className="text-xs text-muted-foreground">Informe o telefone cadastrado</p>
-                </div>
-              </button>
-              <button type="button" onClick={() => setForgotStep("cpf_input")}
-                className="w-full flex items-center gap-3 p-4 rounded-xl border border-border/40 bg-background/40 hover:bg-accent/50 transition-colors text-left cursor-pointer">
-                <span className="text-2xl">🪪</span>
-                <div>
-                  <p className="font-semibold text-sm">Recuperar via CPF</p>
-                  <p className="text-xs text-muted-foreground">Informe o CPF cadastrado</p>
-                </div>
-              </button>
-              <button type="button" onClick={() => setForgotStep("email_input")}
-                className="w-full flex items-center gap-3 p-4 rounded-xl border border-border/40 bg-background/40 hover:bg-accent/50 transition-colors text-left cursor-pointer">
-                <span className="text-2xl">📧</span>
-                <div>
-                  <p className="font-semibold text-sm">Recuperar via E-mail</p>
-                  <p className="text-xs text-muted-foreground">Receba o link no seu e-mail</p>
-                </div>
-              </button>
-            </div>
-          )}
-
-          {forgotStep === "phone_input" && (
-            <form onSubmit={onForgotPhoneLookup} className="space-y-4">
+          {forgotStep === "dados" ? (
+            <form onSubmit={onForgotRequestCode} className="space-y-4">
               <div>
-                <Label htmlFor="forgotPhone">Telefone</Label>
-                <Input id="forgotPhone" type="tel" required placeholder="(00) 00000-0000"
-                  value={forgotPhone} onChange={(e) => setForgotPhone(e.target.value)} />
-              </div>
-              <DialogFooter className="gap-2 sm:gap-0">
-                <Button type="button" variant="outline" onClick={() => setForgotStep("choose")}>Voltar</Button>
-                <Button type="submit" disabled={forgotPhoneLoading}>
-                  {forgotPhoneLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Buscar
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-
-          {forgotStep === "phone_confirm" && forgotPhoneResult && (
-            <div className="space-y-4">
-              <div className="rounded-xl bg-background/40 border border-border/30 p-4 space-y-2">
-                <p className="text-sm text-muted-foreground">Últimos 4 dígitos do telefone:</p>
-                <p className="text-lg font-bold tracking-widest">****{forgotPhoneResult.last4}</p>
-                <p className="text-sm text-muted-foreground mt-2">Link será enviado para o e-mail:</p>
-                <p className="text-sm font-semibold">{maskEmail(forgotPhoneResult.email)}</p>
-              </div>
-              <DialogFooter className="gap-2 sm:gap-0">
-                <Button type="button" variant="outline" onClick={() => { setForgotStep("phone_input"); setForgotPhoneResult(null); }}>Outro telefone</Button>
-                <Button type="button" disabled={forgotLoading} onClick={onForgotPhoneSend}>
-                  {forgotLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Enviar link
-                </Button>
-              </DialogFooter>
-            </div>
-          )}
-
-          {forgotStep === "cpf_input" && (
-            <form onSubmit={onForgotCpfLookup} className="space-y-4">
-              <div>
-                <Label htmlFor="forgotCpf">CPF</Label>
-                <Input id="forgotCpf" type="text" required placeholder="000.000.000-00" maxLength={14}
-                  value={formatCpf(forgotCpf)} onChange={(e) => setForgotCpf(e.target.value)} />
-              </div>
-              <DialogFooter className="gap-2 sm:gap-0">
-                <Button type="button" variant="outline" onClick={() => setForgotStep("choose")}>Voltar</Button>
-                <Button type="submit" disabled={forgotCpfLoading}>
-                  {forgotCpfLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Buscar
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-
-          {forgotStep === "cpf_confirm" && forgotCpfResult && (
-            <div className="space-y-4">
-              <div className="rounded-xl bg-background/40 border border-border/30 p-4 space-y-2">
-                <p className="text-sm text-muted-foreground">Telefone de contato associado:</p>
-                <p className="text-md font-semibold">****{forgotCpfResult.last4Phone}</p>
-                <p className="text-sm text-muted-foreground mt-2">Link será enviado para o e-mail:</p>
-                <p className="text-sm font-semibold">{maskEmail(forgotCpfResult.email)}</p>
-              </div>
-              <DialogFooter className="gap-2 sm:gap-0">
-                <Button type="button" variant="outline" onClick={() => { setForgotStep("cpf_input"); setForgotCpfResult(null); }}>Outro CPF</Button>
-                <Button type="button" disabled={forgotLoading} onClick={onForgotCpfSend}>
-                  {forgotLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Enviar link
-                </Button>
-              </DialogFooter>
-            </div>
-          )}
-
-          {forgotStep === "email_input" && (
-            <form onSubmit={onForgot} className="space-y-4">
-              <div>
-                <Label htmlFor="forgotEmail">E-mail</Label>
-                <Input id="forgotEmail" type="email" required
+                <Label htmlFor="forgotEmail">E-mail cadastrado</Label>
+                <Input id="forgotEmail" type="email" required placeholder="seuemail@exemplo.com"
                   value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
               </div>
+              <div>
+                <Label htmlFor="forgotPhone">WhatsApp cadastrado</Label>
+                <Input id="forgotPhone" type="tel" inputMode="tel" required placeholder="(00) 90000-0000" maxLength={15}
+                  value={formatPhone(forgotPhone)} onChange={(e) => setForgotPhone(cleanPhone(e.target.value))} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Só saber e-mail e WhatsApp não libera a conta: é preciso digitar o código enviado.
+              </p>
               <DialogFooter className="gap-2 sm:gap-0">
-                <Button type="button" variant="outline" onClick={() => setForgotStep("choose")}>Voltar</Button>
+                <Button type="button" variant="outline" onClick={() => setForgotOpen(false)}>Cancelar</Button>
                 <Button type="submit" disabled={forgotLoading}>
                   {forgotLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Enviar link
+                  Enviar código no WhatsApp
+                </Button>
+              </DialogFooter>
+            </form>
+          ) : (
+            <form onSubmit={onForgotConfirmCode} className="space-y-4">
+              <div>
+                <Label htmlFor="forgotCode">Código recebido no WhatsApp</Label>
+                <Input id="forgotCode" type="text" inputMode="numeric" autoComplete="one-time-code" required
+                  placeholder="000000" maxLength={6} className="text-center text-lg tracking-[0.4em]"
+                  value={forgotCode} onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+              </div>
+              <div>
+                <Label htmlFor="forgotNewPassword">Senha nova</Label>
+                <Input id="forgotNewPassword" type="password" required placeholder="Mínimo 6 caracteres"
+                  value={forgotNewPassword} onChange={(e) => setForgotNewPassword(e.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="forgotConfirmPassword">Repita a senha nova</Label>
+                <Input id="forgotConfirmPassword" type="password" required placeholder="Repita a senha nova"
+                  value={forgotConfirmPassword} onChange={(e) => setForgotConfirmPassword(e.target.value)} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Depois, seu login é: usuário = CPF ou e-mail cadastrado, senha = a que você criou aqui.
+              </p>
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button type="button" variant="outline" disabled={forgotLoading}
+                  onClick={() => { setForgotStep("dados"); setForgotCode(""); }}>
+                  Pedir outro código
+                </Button>
+                <Button type="submit" disabled={forgotLoading}>
+                  {forgotLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Trocar minha senha
                 </Button>
               </DialogFooter>
             </form>

@@ -10,7 +10,13 @@
 // Número/CVV nunca são recebidos, guardados ou logados no servidor.
 
 export function isCardEnabled(): boolean {
-  return process.env.EFI_CARD_ENABLED === "true" && !!process.env.EFI_PAYEE_CODE?.trim();
+  // Credenciais PRÓPRIAS do app Cobranças. Reusar EFI_CLIENT_ID/SECRET
+  // (app Pix, com certificado) na API de Cobranças gerava
+  // efi_auth_failed antes de criar qualquer cobrança.
+  return process.env.EFI_CARD_ENABLED === "true" &&
+    !!process.env.EFI_PAYEE_CODE?.trim() &&
+    !!process.env.EFI_CARD_CLIENT_ID?.trim() &&
+    !!process.env.EFI_CARD_CLIENT_SECRET?.trim();
 }
 
 function host(): string {
@@ -21,16 +27,16 @@ function host(): string {
 
 async function getToken(): Promise<string> {
   const auth = Buffer.from(
-    `${process.env.EFI_CLIENT_ID || ""}:${process.env.EFI_CLIENT_SECRET || ""}`,
+    `${process.env.EFI_CARD_CLIENT_ID || ""}:${process.env.EFI_CARD_CLIENT_SECRET || ""}`,
   ).toString("base64");
   const res = await fetch(`https://${host()}/v1/authorize`, {
     method: "POST",
     headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
     body: JSON.stringify({ grant_type: "client_credentials" }),
   });
-  if (!res.ok) throw new Error("efi_auth_failed");
+  if (!res.ok) throw new Error(`efi_card_auth_failed_${res.status}`);
   const data = await res.json().catch(() => ({}));
-  if (!data?.access_token) throw new Error("efi_auth_failed");
+  if (!data?.access_token) throw new Error("efi_card_auth_failed_sem_token");
   return data.access_token;
 }
 
