@@ -44,8 +44,8 @@
   .brand b{font-family:"Sora",sans-serif;font-size:15px;line-height:1.15}
   .login{
     margin-left:auto;
-    font-size:13px;font-weight:800;color:#fff;
-    border:1.5px solid #e61c6e;background:#e61c6e;box-shadow:0 8px 20px rgba(230,28,110,.4);border-radius:999px;
+    font-size:13px;font-weight:700;color:var(--pink-dark);
+    border:1.5px solid var(--line);background:#fff;border-radius:999px;
     padding:9px 14px;white-space:nowrap;min-height:38px;display:inline-flex;align-items:center;
   }
 
@@ -503,7 +503,7 @@
   .proof-pill{background:#fff;border:1.5px solid #f9a8d4;color:#22122e;border-radius:999px;padding:8px 14px;font-weight:800;white-space:nowrap}
   .proof-pill b{color:#ec4899}
   .proof-green{background:#dcfce7;border-color:#22c55e;color:#14532d}.proof-green b{color:#16a34a}
-  @keyframes kitPisca{0%,100%{opacity:1;filter:brightness(1);transform:translateX(-50%) scale(1) rotate(0)}25%{transform:translateX(-50%) scale(1.02) rotate(-1.6deg)}50%{opacity:.78;filter:brightness(1.35);transform:translateX(-50%) scale(.97) rotate(0)}75%{transform:translateX(-50%) scale(1.02) rotate(1.6deg)}}
+  @keyframes kitPisca{0%,100%{opacity:1;filter:brightness(1);transform:translateX(-50%) scale(1)}50%{opacity:.78;filter:brightness(1.35);transform:translateX(-50%) scale(.97)}}
 
   .kit-dark{background:linear-gradient(160deg,#22122e,#17102e 60%);border-radius:24px;padding:20px 18px;box-shadow:0 18px 36px -18px rgba(34,18,46,.7)}
   .kit-checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
@@ -512,6 +512,11 @@
   .kit-checks b{color:#fff}
   @media (max-width:520px){.kit-checks{grid-template-columns:1fr;gap:10px}}
   .proof-pill{font-size:12px;padding:6px 11px}.social-proof{margin:10px auto 4px}
+
+  .bonus-gift{display:flex;align-items:center;gap:12px;margin:14px auto 0;max-width:460px;background:#fdf2f8;border:1.5px solid #f9a8d4;border-radius:18px;padding:12px 16px;color:#831843;font-size:14px;line-height:1.4}
+  .bonus-gift p{margin:0}.bonus-gift b{color:#e61c6e}
+  .gift-box{font-size:30px;display:inline-block;animation:giftPisca 1.6s ease-in-out infinite;transform-origin:center}
+  @keyframes giftPisca{0%,100%{opacity:1;filter:brightness(1);transform:scale(1) rotate(0)}25%{transform:scale(1.08) rotate(-7deg)}50%{opacity:.75;filter:brightness(1.35);transform:scale(.96) rotate(0)}75%{transform:scale(1.08) rotate(7deg)}}
 </style>
 </head>
 <body>
@@ -550,13 +555,6 @@
   
   </div>
 
-  <div class="offer" id="oferta">
-    <h2 class="sec-title">Feito para <span class="pink">você</span></h2>
-    <p class="sub" style="color:#e9d5ff">Para quem quer <strong style="color:#fff">passar de primeira nas provas</strong>, para quem <strong style="color:#fff">já tentou e não conseguiu</strong> e para quem <strong style="color:#fff">não quer enfrentar essa caminhada sozinho</strong>.</p>
-    <a class="cta" href="/cadastro" target="_top">GARANTIR MEU KIT AGORA</a>
-    <p class="micro">Faça seu cadastro e veja a condição especial preparada para você.<br>Comece a treinar hoje mesmo, pelo celular.</p>
-  </div>
-
   <section>
     <h2 class="sec-title">O que vem no kit</h2>
     <p class="sec-sub">Não é um kit qualquer: você recebe <strong>acesso à plataforma CNH Fora da Caixinha</strong>, com todo o material dentro dela para estudar pelo celular, <strong>imprimir</strong> e <strong>ouvir</strong>. Os downloads de <strong>imagem, artigo, PDF e livro têm marca d’água</strong> da aluna. Do psicotécnico à prova prática, tudo para passar de primeira.</p>
@@ -568,14 +566,20 @@
         <li><i>✓</i><span><b>+200 questões do psicotécnico</b></span></li>
         <li><i>✓</i><span><b>Prova teórica</b> com questões comentadas</span></li>
         <li><i>✓</i><span><b>Correção na hora</b> e nível de preparação</span></li>
-        <li><i>✓</i><span><b>BÔNUS: Farol de palavras-chave da prova</b> e macetes de aprovação</span></li>
         <li><i>✓</i><span><b>Aplicativos e jogos de fixação</b></span></li>
         <li><i>✓</i><span><b>Material para imprimir e ouvir</b> — downloads com marca d’água</span></li>
         <li><i>✓</i><span><b>Grupo de apoio</b> e dicas para a prova prática</span></li>
         <li><i>✓</i><span><b>Informações sobre o toxicológico</b></span></li>
       </ul>
     </div>
+    <div class="bonus-gift"><span class="gift-box" aria-hidden="true">🎁</span><p><b>BÔNUS:</b> Farol de palavras-chave da prova e macetes de aprovação</p></div>
   </section>
+
+  <div class="offer" id="oferta">
+    <h2 class="sec-title">Feito para <span class="pink">você</span></h2>
+    <p class="sub" style="color:#e9d5ff">Para quem quer <strong style="color:#fff">passar de primeira nas provas</strong>, para quem <strong style="color:#fff">já tentou e não conseguiu</strong> e para quem <strong style="color:#fff">não quer enfrentar essa caminhada sozinho</strong>.</p>
+    <p class="micro">Faça seu cadastro e veja a condição especial preparada para você.<br>Comece a treinar hoje mesmo, pelo celular.</p>
+  </div>
 
   <section>
     <h2 class="sec-title">Veja como é por dentro</h2>

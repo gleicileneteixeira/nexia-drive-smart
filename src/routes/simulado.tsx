@@ -27,7 +27,7 @@ import { registerAnswer, scheduleReviewSync, reviewStats } from "@/lib/review";
 import {
   Check,
   X,
-  Lightbulb,
+  MessageCircle,
   ArrowRight,
   AlertTriangle,
   BookOpen,
@@ -1004,7 +1004,7 @@ function SimuladoPage() {
                     {selected !== null && (
                       <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
                         className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full border border-pink-400/70 bg-pink-500/15 text-pink-600 transition hover:bg-pink-500/30 dark:text-pink-300">
-                        <Lightbulb className="h-5 w-5" />
+                        <MessageCircle className="h-5 w-5 fill-pink-500 text-pink-600 dark:fill-pink-400 dark:text-pink-300" />
                       </button>
                     )}
                   </div>
@@ -1374,7 +1374,7 @@ function ExplicacaoFlutuante({ q, selected, stage, onOpen, onClose }: {
         ) : (
           <div className="mt-3 text-left">
             <p className="mb-2 flex items-center gap-2 text-base font-black text-foreground">
-              <Lightbulb className="h-5 w-5 shrink-0 text-pink-400" /> Entenda essa questão
+              <MessageCircle className="h-5 w-5 shrink-0 fill-pink-500 text-pink-600" /> Entenda essa questão
             </p>
             <DetailedFeedback q={q} selected={selected} />
             <button type="button" onClick={onClose}
