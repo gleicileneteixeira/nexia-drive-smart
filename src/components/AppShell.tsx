@@ -996,6 +996,13 @@ export function AppShell() {
                         <span>Atualizar a versão</span>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
+                      <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Configurações · Cor da plataforma</p>
+                      <DropdownMenuItem onClick={() => setCor("rosa")} className="flex items-center gap-2 cursor-pointer rounded-xl">
+                        <span className="h-4 w-4 rounded-full bg-pink-500 border border-white/40" /><span className="flex-1">Rosa</span>{cor === "rosa" && <Check className="h-4 w-4 text-primary" />}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setCor("azul")} className="flex items-center gap-2 cursor-pointer rounded-xl">
+                        <span className="h-4 w-4 rounded-full bg-blue-500 border border-white/40" /><span className="flex-1">Azul</span>{cor === "azul" && <Check className="h-4 w-4 text-primary" />}
+                      </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={toggleTheme}
                         className="flex items-center gap-2 cursor-pointer rounded-xl"

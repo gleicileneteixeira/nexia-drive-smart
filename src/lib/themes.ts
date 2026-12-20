@@ -89,3 +89,23 @@ export const themes: Record<ThemeName, ThemeConfig> = {
 
 export const STORAGE_THEME_KEY = "@nexia_theme_v1";
 export const DEFAULT_THEME: ThemeName = "dark";
+
+export type CorPlataforma = "rosa" | "azul";
+export const STORAGE_COR_KEY = "@nexia_cor_v1";
+/** Cor da plataforma (configurações): rosa é a identidade padrão;
+ *  azul troca a cor principal de tudo — plataforma, barra de baixo e
+ *  carrinho de dicas (filtro de matiz na imagem). Claro/escuro continua. */
+export const CORES_PLATAFORMA: Record<CorPlataforma, { label: string; variaveis: Record<string, string> }> = {
+  rosa: { label: "Rosa", variaveis: {} },
+  azul: {
+    label: "Azul",
+    variaveis: {
+      "--primary": "oklch(0.58 0.19 250)",
+      "--primary-glow": "oklch(0.70 0.17 245)",
+      "--pink-accent": "oklch(0.62 0.18 248)",
+      "--ring": "oklch(0.58 0.19 250)",
+      "--chart-1": "oklch(0.58 0.19 250)",
+      "--accent": "oklch(0.92 0.04 250)",
+    },
+  },
+};
