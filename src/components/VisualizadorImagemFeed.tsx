@@ -61,10 +61,20 @@ export function VisualizadorImagemFeed({
 
   // Trava a rolagem da página atrás enquanto o visualizador está aberto.
   useEffect(() => {
-    const anterior = document.body.style.overflow;
+    const anteriorBody = document.body.style.overflow;
+    const anteriorHtml = document.documentElement.style.overflow;
+    const y = window.scrollY;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overscrollBehavior = "none";
+    const travarToque = (e: TouchEvent) => { if ((e.target as HTMLElement)?.closest("[data-visualizador]")) e.preventDefault(); };
+    document.addEventListener("touchmove", travarToque, { passive: false });
     return () => {
-      document.body.style.overflow = anterior;
+      document.body.style.overflow = anteriorBody;
+      document.documentElement.style.overflow = anteriorHtml;
+      document.body.style.overscrollBehavior = "";
+      document.removeEventListener("touchmove", travarToque);
+      window.scrollTo(0, y);
     };
   }, []);
 
@@ -194,7 +204,7 @@ export function VisualizadorImagemFeed({
       role="dialog"
       aria-modal="true"
       aria-label={`Imagem: ${title}`}
-      className="fixed inset-0 z-[80] flex flex-col bg-rose-950/97 text-white"
+      data-visualizador className="fixed inset-0 z-[80] flex flex-col bg-rose-950/97 text-white overscroll-none"
     >
       {/* Barra de ferramentas: sempre visível, botões com nome */}
       <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 bg-rose-950 border-b border-white/15">

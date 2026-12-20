@@ -396,6 +396,28 @@ export function AppShell() {
   // NAVEGAÇÃO — fonte única de ação (bolinhas embaixo, Meu perfil e paleta passam
   // por aqui). Só navegação/estado de UI; nenhuma regra de negócio.
   // ---------------------------------------------------------------------------
+  // Barra de baixo recolhível: some sozinha depois de alguns segundos
+  // sem uso (mais rápido com vídeo/imagem aberta), a setinha recolhe na
+  // hora e ficam só os 3 risquinhos; clicou nos risquinhos, ela volta.
+  const [barraRecolhida, setBarraRecolhida] = useState(false);
+  const barraTimer = useRef<number | null>(null);
+  const agendarRecolherBarra = useCallback((segundos = 5) => {
+    if (barraTimer.current) window.clearTimeout(barraTimer.current);
+    barraTimer.current = window.setTimeout(() => setBarraRecolhida(true), segundos * 1000);
+  }, []);
+  const mostrarBarra = useCallback(() => { setBarraRecolhida(false); agendarRecolherBarra(5); }, [agendarRecolherBarra]);
+  useEffect(() => {
+    agendarRecolherBarra(5);
+    const onMidia = (e: Event) => {
+      const aberta = (e as CustomEvent).detail?.aberta;
+      if (aberta) agendarRecolherBarra(1.5); else mostrarBarra();
+    };
+    const onAlternar = () => setBarraRecolhida((v) => { if (v) agendarRecolherBarra(5); return !v; });
+    window.addEventListener("nexia:midia-aberta", onMidia);
+    window.addEventListener("nexia:barra-alternar", onAlternar);
+    return () => { window.removeEventListener("nexia:midia-aberta", onMidia); window.removeEventListener("nexia:barra-alternar", onAlternar); if (barraTimer.current) window.clearTimeout(barraTimer.current); };
+  }, [agendarRecolherBarra, mostrarBarra]);
+
   const goHome = useCallback(() => {
     setActiveAdminSection(null);
     setActiveModule("hub");
@@ -1286,11 +1308,19 @@ export function AppShell() {
       {verComoUsuaria && (
         <button type="button" onClick={() => definirVerComo("admin")} className="fixed bottom-24 right-3 z-[999] rounded-full bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground shadow-2xl">👁 Vendo como Usuária · Voltar para Admin</button>
       )}
-        <GlassTabBar
-          items={filtrarTabBarPorAcesso(tabBarItems(activeModule), acesso)}
-          activeId={tabBarActiveId}
-          onTab={runAction}
-        />
+        <div className={`transition-all duration-500 ${barraRecolhida ? "translate-y-24 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`} onPointerDown={() => agendarRecolherBarra(5)}>
+          <button type="button" onClick={() => setBarraRecolhida(true)} aria-label="Recolher a barra" title="Recolher a barra" className="fixed bottom-[92px] left-1/2 z-[70] flex h-6 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-primary/90 text-white shadow-lg cursor-pointer">⌄</button>
+          <GlassTabBar
+            items={filtrarTabBarPorAcesso(tabBarItems(activeModule), acesso)}
+            activeId={tabBarActiveId}
+            onTab={(item) => { agendarRecolherBarra(5); runAction(item); }}
+          />
+        </div>
+        {barraRecolhida && (
+          <button type="button" onClick={mostrarBarra} aria-label="Mostrar a barra" title="Mostrar a barra" className="fixed bottom-3 left-1/2 z-[70] flex h-11 w-14 -translate-x-1/2 flex-col items-center justify-center gap-[3px] rounded-full border border-white/40 bg-primary text-white shadow-2xl cursor-pointer">
+            <span className="h-[2.5px] w-5 rounded bg-white" /><span className="h-[2.5px] w-5 rounded bg-white" /><span className="h-[2.5px] w-5 rounded bg-white" />
+          </button>
+        )}
       </>)}
 
       {/* PALETA DE COMANDOS (Ctrl+K) */}

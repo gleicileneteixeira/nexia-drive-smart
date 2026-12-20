@@ -1315,6 +1315,14 @@ function FeedPost({
   onAbrir?: () => void;
 }) {
   const [showLightbox, setShowLightbox] = useState(false);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("nexia:midia-aberta", { detail: { aberta: showLightbox } }));
+    if (!showLightbox) return;
+    const anterior = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    return () => { document.documentElement.style.overflow = anterior; document.body.style.overflow = ""; };
+  }, [showLightbox]);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [menuAdminAberto, setMenuAdminAberto] = useState(false);
   const [burst, setBurst] = useState(0);
@@ -1745,7 +1753,7 @@ function FeedPost({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-            onClick={() => setShowLightbox(false)}
+            onClick={() => { window.dispatchEvent(new Event("nexia:barra-alternar")); }}
           >
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
