@@ -122,3 +122,42 @@ export async function deleteComment(id: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Fixados POR USUÁRIA (favoritos dela no topo do Feed dela).
+ *  Tabela library_pins; sem a tabela, volta vazio e o Feed segue normal. */
+export async function fetchMyPins(userId: string): Promise<Set<string>> {
+  try {
+    const { data, error } = await supabase
+      .from("library_pins")
+      .select("item_id")
+      .eq("user_id", userId);
+    if (error) return new Set();
+    return new Set((data ?? []).map((r: any) => r.item_id as string));
+  } catch {
+    return new Set();
+  }
+}
+
+/** Alterna o fixado dela. Retorna true se salvou. */
+export async function togglePin(
+  itemId: string,
+  userId: string,
+  currentlyPinned: boolean,
+): Promise<boolean> {
+  try {
+    if (currentlyPinned) {
+      const { error } = await supabase
+        .from("library_pins")
+        .delete()
+        .eq("item_id", itemId)
+        .eq("user_id", userId);
+      return !error;
+    }
+    const { error } = await supabase
+      .from("library_pins")
+      .insert({ item_id: itemId, user_id: userId });
+    return !error || error.code === "23505";
+  } catch {
+    return false;
+  }
+}

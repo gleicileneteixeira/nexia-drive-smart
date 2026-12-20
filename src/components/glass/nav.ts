@@ -126,11 +126,21 @@ export function navSections(modulo: ModuloAtivo): NavSection[] {
     modulo === "psicotecnico"
       ? simuladosItem(modulo)
       : { ...simuladosItem(modulo), label: "Simulado completo" };
-  return NAV_SECTIONS.map((s) =>
-    s.id === "treinar"
-      ? { ...s, items: [simulos, ...s.items.filter((i) => i.id !== "simulado")] }
-      : s,
-  );
+  return NAV_SECTIONS.map((s) => {
+    const items = s.id === "treinar"
+      ? [simulos, ...s.items.filter((i) => i.id !== "simulado")]
+      : s.items;
+    // Dentro de uma categoria, o Feed das seções (Meu perfil/paleta)
+    // também fica travado nela — sem cair no Feed de todas.
+    return {
+      ...s,
+      items: items.map((i) =>
+        i.id === "galerias" && modulo !== "hub"
+          ? { ...i, action: { kind: "link" as const, to: "/biblioteca", search: { module_type: modulo } } }
+          : i,
+      ),
+    };
+  });
 }
 
 /** Navegação inferior contextualizada pelo módulo em estudo. */
@@ -172,7 +182,9 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
         id: "aulas",
         label: "Feed",
         icon: FeedBolinha,
-        action: { kind: "link", to: "/biblioteca" },
+        // Único Feed com todas as categorias: pede explicitamente, para
+        // não herdar a categoria ativa salva no aparelho.
+        action: { kind: "link", to: "/biblioteca", search: { module_type: "todas" } },
       },
     ];
   }

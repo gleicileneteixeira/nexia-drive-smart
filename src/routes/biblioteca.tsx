@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchLibraryItems, definirPrivadoLibraryItem, excluirLibraryItem, trocarCapaLibraryItem, SUPER_ADMIN_EMAIL, CRONOGRAMA_BOOK_KEY, fetchCronogramaBookId, type LibraryItem } from "@/lib/library";
@@ -8,6 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   fetchSocialCounts,
   toggleLike,
+  fetchMyPins,
+  togglePin,
   fetchComments,
   postComment,
   deleteComment,
@@ -31,6 +33,7 @@ import {
   Search,
   Heart,
   MessageCircle,
+  Pin,
   Send,
   Trash2,
   SlidersHorizontal,
@@ -45,12 +48,14 @@ import {
   ArrowUp,
   ArrowDown,
   Video,
+  MoreVertical,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { baixarArquivo, nomeArquivoPdf } from "@/lib/download";
 import { useAcessoOferta } from "@/lib/entitlements";
 import { useVerComoUsuaria } from "@/lib/ver-como";
 import { PdfLivrinhoFeed } from "@/components/PdfLivrinhoFeed";
+import { VisualizadorImagemFeed } from "@/components/VisualizadorImagemFeed";
 import { narrarTextoPdf, pararNarracaoPdf } from "@/lib/narracao-pdf";
 import { MATERIAIS_ESTUDO, materialEstudoDeValor } from "@/lib/materiais-estudo";
 
@@ -147,14 +152,33 @@ function BibliotecaPage() {
   }
 
   const [moduleTab, setModuleTab] = useState<"all" | "teorico" | "psicotecnico" | "direcao" | "toxicologico">("all");
-  // Regra dela (2026-12-20): Feed da página inicial (sem module_type) é o
-  // ÚNICO que mostra todas as categorias. Entrou numa categoria, o Feed
-  // leva ?module_type=<categoria> e fica TRAVADO nela: busca, grade,
-  // perfis, hashtags e "limpar filtros" nunca trazem outra categoria
-  // (ex.: estudando Psicotécnico, nada de Teórico aparece).
-  const location = useLocation();
-  const categoriaParam = new URLSearchParams(location.search).get("module_type") || new URLSearchParams(location.search).get("category");
-  const categoriaTravada = categoriaParam === "teorico" || categoriaParam === "psicotecnico" || categoriaParam === "direcao" || categoriaParam === "toxicologico" ? categoriaParam : null;
+  // Regra dela (2026-12-20): Feed da página inicial é o ÚNICO que mostra
+  // todas as categorias — e ele agora pede isso explicitamente com
+  // ?module_type=todas. Dentro de uma categoria o Feed fica TRAVADO nela
+  // por qualquer porta de entrada (barra de baixo, Meu perfil, paleta ou
+  // link antigo sem parâmetro): vale o ?module_type=<categoria> da URL e,
+  // sem parâmetro, a categoria ativa salva no aparelho. Busca, grade,
+  // perfis, hashtags e "limpar filtros" nunca trazem outra categoria e
+  // não existe opção "todos" dentro da categoria.
+  const searchStr = useRouterState({ select: (st) => st.location.searchStr });
+  const [moduloSalvo, setModuloSalvo] = useState<string | null>(() => {
+    try { return localStorage.getItem("nexia:active_module"); } catch { return null; }
+  });
+  useEffect(() => {
+    const atualizar = () => {
+      try { setModuloSalvo(localStorage.getItem("nexia:active_module")); } catch { /* sem storage */ }
+    };
+    window.addEventListener("nexia:active_module:change", atualizar);
+    return () => window.removeEventListener("nexia:active_module:change", atualizar);
+  }, []);
+  const categoriaParam = new URLSearchParams(searchStr).get("module_type") || new URLSearchParams(searchStr).get("category");
+  const CATEGORIAS_FEED = ["teorico", "psicotecnico", "direcao", "toxicologico"] as const;
+  const categoriaDaUrl = CATEGORIAS_FEED.find((c) => c === categoriaParam) ?? null;
+  const categoriaDoAparelho = CATEGORIAS_FEED.find((c) => c === moduloSalvo) ?? null;
+  const categoriaTravada = categoriaParam === "todas" ? null : (categoriaDaUrl ?? categoriaDoAparelho);
+  const rotuloCategoriaTravada = categoriaTravada === "teorico" ? "Teórico"
+    : categoriaTravada === "psicotecnico" ? "Psicotécnico"
+    : categoriaTravada === "toxicologico" ? "Toxicológico" : "Prática";
   const [typeTab, setTypeTab] = useState<"all" | "images" | "videos" | "carousel" | "links" | "pdfs">("all");
   const [topicTab, setTopicTab] = useState<string>("all");
   const [query, setQuery] = useState("");
@@ -163,6 +187,27 @@ function BibliotecaPage() {
     try { return localStorage.getItem("feed-rolagem-auto") === "1"; } catch { return false; }
   });
   const [social, setSocial] = useState<SocialCounts | null>(null);
+  // Fixados POR USUÁRIA: os favoritos dela sobem para o topo do Feed DELA
+  // (não muda o Feed de ninguém). Tabela library_pins, RLS só as linhas dela.
+  const [meusFixados, setMeusFixados] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!user?.id) { setMeusFixados(new Set()); return; }
+    let cancelled = false;
+    fetchMyPins(user.id).then((pins) => { if (!cancelled) setMeusFixados(pins); });
+    return () => { cancelled = true; };
+  }, [user?.id]);
+  async function handleTogglePin(itemId: string) {
+    if (!user) { toast.error("Entre na sua conta para fixar."); return; }
+    const fixado = meusFixados.has(itemId);
+    setMeusFixados((prev) => { const n = new Set(prev); if (fixado) n.delete(itemId); else n.add(itemId); return n; });
+    const ok = await togglePin(itemId, user.id, fixado);
+    if (!ok) {
+      setMeusFixados((prev) => { const n = new Set(prev); if (fixado) n.add(itemId); else n.delete(itemId); return n; });
+      toast.error("Não foi possível fixar agora. Tente de novo.");
+    } else {
+      toast.success(fixado ? "Desfixado do seu Feed." : "Fixado no topo do seu Feed 📌");
+    }
+  }
   // Ver em grade: perfis por material/categoria, sem rolar o Feed inteiro.
   const [visao, setVisao] = useState<"feed" | "grade">(() => {
     try { return localStorage.getItem("feed-visao") === "grade" ? "grade" : "feed"; } catch { return "feed"; }
@@ -289,7 +334,7 @@ function BibliotecaPage() {
     : (data ?? []);
   const topics = [...new Set(baseCategoria.map((i) => i.topic?.trim()).filter(Boolean))] as string[];
   const hashtags = [...new Set(baseCategoria.flatMap((i) => hashtagsDe(i)))].sort();
-  const filtroAtivo = moduleTab !== "all" || typeTab !== "all" || topicTab !== "all" || !!query.trim();
+  const filtroAtivo = (moduleTab !== "all" && moduleTab !== categoriaTravada) || typeTab !== "all" || topicTab !== "all" || !!query.trim();
   function limparFiltros() {
     setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setQuery("");
   }
@@ -298,6 +343,7 @@ function BibliotecaPage() {
   // sort_order + created_at, mas o feed manda a data: reordena aqui.
   const filtrarItens = (lista: LibraryItem[]) => lista
     .filter((i) => {
+      if (categoriaTravada && i.module_type !== categoriaTravada) return false;
       if (moduleTab !== "all" && i.module_type !== moduleTab) return false;
       if (topicTab !== "all" && (i.topic?.trim() ?? "") !== topicTab) return false;
       if (typeTab === "images") return i.item_type === "image";
@@ -312,6 +358,10 @@ function BibliotecaPage() {
     .filter((i) => matchesQuery(i, query));
   const items = filtrarItens((data ?? []).filter((i) => i.published || (isSuper && i.is_private)))
     .sort((a, b) => {
+      // Fixados dela primeiro; dentro de cada grupo, mais novo primeiro.
+      const pa = meusFixados.has(a.id) ? 0 : 1;
+      const pb = meusFixados.has(b.id) ? 0 : 1;
+      if (pa !== pb) return pa - pb;
       const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
       const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
       if (tb !== ta) return tb - ta;
@@ -350,7 +400,7 @@ function BibliotecaPage() {
   const gradeBase = isSuper
     ? filtrarItens(data ?? []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
     : items;
-  const gradeItems = gradeBase.filter((i) => {
+  const gradeItems = [...new Map(gradeBase.map((i) => [i.id, i])).values()].filter((i) => {
     if (!perfil) return true;
     if (perfil.startsWith("modulo:")) return i.module_type === perfil.slice(7);
     if (perfil.startsWith("topico:")) return (i.topic?.trim() ?? "") === perfil.slice(7);
@@ -432,7 +482,7 @@ function BibliotecaPage() {
             está travado naquela categoria. */}
         {categoriaTravada ? (
           <p className="mt-3 w-fit rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-bold px-3 py-1.5">
-            Feed só de {categoriaTravada === "teorico" ? "Teórico" : categoriaTravada === "psicotecnico" ? "Psicotécnico" : categoriaTravada === "toxicologico" ? "Toxicológico" : "Prática"}
+            Feed só de {rotuloCategoriaTravada}
           </p>
         ) : (
         <div className="flex gap-1.5 p-1 rounded-xl bg-background/50 border border-border/20 self-start shrink-0 mt-3 w-fit max-w-full overflow-x-auto">
@@ -479,7 +529,8 @@ function BibliotecaPage() {
         </div>
         )}
 
-        {/* Filtro por tipo — estilo WhatsApp: Todos / Imagens / Vídeos / Documentos */}
+        {/* Filtro por tipo — Todos os tipos / Imagens / Vídeos / Documentos
+            (dentro da categoria, continua só daquela categoria) */}
         <div className="flex gap-1.5 p-1 rounded-xl bg-background/50 border border-border/20 self-start shrink-0 mt-3 w-fit flex-wrap">
           <button
             onClick={() => setTypeTab("all")}
@@ -489,7 +540,7 @@ function BibliotecaPage() {
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Todos
+            Todos os tipos
           </button>
           <button
             onClick={() => setTypeTab("images")}
@@ -616,12 +667,14 @@ function BibliotecaPage() {
 
       {/* Perfis por material/categoria: clicar abre a grade só dele */}
       <nav className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Perfis por material">
+        {!categoriaTravada && (
         <button type="button" onClick={() => abrirPerfil(null)}
           className={`shrink-0 flex flex-col items-center gap-1 w-[76px] cursor-pointer`}>
           <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === null && visao === "grade" ? "border-primary bg-primary/15" : "border-border/40 bg-background/60"}`}>✨</span>
           <span className="text-[11px] font-semibold text-center leading-tight">Todos</span>
           <span className="text-[10px] text-muted-foreground">{visiveis.length}</span>
         </button>
+        )}
         {perfis.map((pf) => (
           <button key={pf.id} type="button" onClick={() => abrirPerfil(pf.id)}
             className="shrink-0 flex flex-col items-center gap-1 w-[76px] cursor-pointer"
@@ -652,10 +705,10 @@ function BibliotecaPage() {
       )}
 
       {visao === "grade" ? (
-        <section aria-label={perfilAtual ? `Grade: ${perfilAtual.label}` : "Grade: todos os materiais"}>
+        <section aria-label={perfilAtual ? `Grade: ${perfilAtual.label}` : categoriaTravada ? `Grade: ${rotuloCategoriaTravada}` : "Grade: todos os materiais"}>
           <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
             <h2 className="font-display font-bold text-lg">
-              {isSuper ? "Grade de postados" : perfilAtual ? `${perfilAtual.icon} ${perfilAtual.label}` : "✨ Todos os materiais"}
+              {isSuper ? "Grade de postados" : perfilAtual ? `${perfilAtual.icon} ${perfilAtual.label}` : categoriaTravada ? `✨ ${rotuloCategoriaTravada}` : "✨ Todos os materiais"}
               {isSuper && perfilAtual ? ` · ${perfilAtual.label}` : ""}
               <span className="text-sm font-normal text-muted-foreground"> · {gradeItems.length} {gradeItems.length === 1 ? "item" : "itens"}</span>
             </h2>
@@ -668,7 +721,7 @@ function BibliotecaPage() {
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3">
             {gradeItems.map((item) => (
-              <div key={item.id} className="min-w-0">
+              <div key={item.id} className="min-w-0 rounded-2xl border border-border/40 bg-card p-1.5 shadow-sm">
               <GradeCard
                 item={item}
                 visto={vistos.has(item.id)}
@@ -702,14 +755,6 @@ function BibliotecaPage() {
                       <input type="file" accept="image/*" className="hidden"
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleChangeCover(item, f); e.currentTarget.value = ""; }} />
                     </label>
-                    <button type="button" className="h-8 rounded-lg border border-border/40 flex items-center justify-center gap-1 cursor-pointer"
-                      onClick={() => toast.success("Capa atual mantida.")}>
-                      <Check className="h-3 w-3" /> Manter capa atual
-                    </button>
-                    <button type="button" className="h-8 rounded-lg border border-border/40 flex items-center justify-center gap-1 cursor-pointer"
-                      onClick={() => { setFormulario({ editing: null }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-                      <Plus className="h-3 w-3" /> Subir novo
-                    </button>
                     <button type="button" className="h-8 rounded-lg border border-destructive/40 text-destructive flex items-center justify-center gap-1 cursor-pointer"
                       onClick={() => void handleDeleteItem(item)}>
                       <Trash2 className="h-3 w-3" /> Excluir
@@ -740,6 +785,8 @@ function BibliotecaPage() {
             commentCount={social?.comments.get(item.id) ?? 0}
             liked={social?.myLikes.has(item.id) ?? false}
             onToggleLike={() => void handleToggleLike(item.id)}
+            pinned={meusFixados.has(item.id)}
+            onTogglePin={() => void handleTogglePin(item.id)}
             onHashtag={searchHashtag}
             onTopic={(t) => {
               setTopicTab(t);
@@ -883,7 +930,7 @@ function GradeCard({
       </span>
     </>
   );
-  const classe = "relative block aspect-[3/4] rounded-2xl overflow-hidden bg-black shadow cursor-pointer text-left";
+  const classe = "relative block w-full aspect-[3/4] rounded-2xl overflow-hidden bg-black shadow cursor-pointer text-left";
   if (item.is_paid) {
     return (
       <button type="button" className={classe} aria-label={`${item.title} (conteúdo premium)`}
@@ -957,7 +1004,10 @@ function formatData(iso: string | null | undefined): string {
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-/** Legenda do post: descrição com hashtags clicáveis e ler mais/ler menos. */
+/** Legenda do post, EMBAIXO da mídia (nunca sobre a imagem):
+ *  o título é a legenda; a descrição é o texto de apoio, recolhido
+ *  em 2 linhas com "ler mais" para quem quiser ler a respeito.
+ *  Fundo sólido (rosa clarinho / rosa escuro) = letra sempre legível. */
 function Legenda({
   title,
   description,
@@ -968,8 +1018,12 @@ function Legenda({
   onHashtag: (tag: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const texto = (description ?? "").trim();
-  const longa = texto.length > 160;
+  // Descrição que repete o título no começo não duplica na tela.
+  let texto = (description ?? "").trim();
+  if (texto.toLowerCase().startsWith(title.trim().toLowerCase())) {
+    texto = texto.slice(title.trim().length).replace(/^[\s:–—-]+/, "").trim();
+  }
+  const longa = texto.length > 160 || texto.split("\n").length > 2;
 
   const renderTexto = (t: string) =>
     t.split(/(#[\p{L}\p{N}][\p{L}\p{N}_-]*)/gu).map((parte, i) =>
@@ -978,7 +1032,7 @@ function Legenda({
           key={i}
           type="button"
           onClick={() => onHashtag(parte)}
-          className="text-rose-300 font-semibold hover:underline cursor-pointer"
+          className="text-rose-600 dark:text-rose-300 font-bold hover:underline cursor-pointer"
         >
           {parte}
         </button>
@@ -988,10 +1042,10 @@ function Legenda({
     );
 
   return (
-    <div className="px-4 md:px-6 text-white">
-      <h2 className="font-bold leading-tight text-lg md:text-2xl drop-shadow">{title}</h2>
+    <div className="bg-rose-50 dark:bg-rose-950 px-4 md:px-6 pt-3.5 pb-1 text-rose-950 dark:text-rose-50">
+      <h2 className="font-extrabold leading-snug text-base md:text-xl">{title}</h2>
       {texto && (
-        <p className={`text-sm md:text-base text-white/90 mt-1 leading-relaxed whitespace-pre-wrap drop-shadow ${longa && !expanded ? "line-clamp-2" : ""}`}>
+        <p className={`text-sm md:text-[15px] text-rose-950/80 dark:text-rose-100/85 mt-1 leading-relaxed whitespace-pre-wrap ${longa && !expanded ? "line-clamp-2" : ""}`}>
           {renderTexto(texto)}
         </p>
       )}
@@ -999,7 +1053,8 @@ function Legenda({
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="text-xs font-semibold text-white/90 hover:text-white mt-1 cursor-pointer"
+          aria-expanded={expanded}
+          className="text-sm font-extrabold text-rose-600 dark:text-rose-300 hover:underline mt-1 cursor-pointer"
         >
           {expanded ? "ler menos" : "ler mais"}
         </button>
@@ -1203,6 +1258,8 @@ function FeedPost({
   commentCount,
   liked,
   onToggleLike,
+  pinned,
+  onTogglePin,
   onHashtag,
   onTopic,
   currentUserId,
@@ -1220,6 +1277,8 @@ function FeedPost({
   commentCount: number;
   liked: boolean;
   onToggleLike: () => void;
+  pinned: boolean;
+  onTogglePin: () => void;
   onHashtag: (tag: string) => void;
   onTopic: (topic: string) => void;
   currentUserId: string | null;
@@ -1234,6 +1293,7 @@ function FeedPost({
 }) {
   const [showLightbox, setShowLightbox] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [menuAdminAberto, setMenuAdminAberto] = useState(false);
   const [burst, setBurst] = useState(0);
   const lastTapRef = useRef(0);
   const isVideo = item.item_type === "video";
@@ -1303,9 +1363,14 @@ function FeedPost({
       {/* Cabeçalho do post */}
       <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-3 px-4 pt-4 md:px-6 pointer-events-none [&_button]:pointer-events-auto">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md text-white text-xs font-semibold shrink-0">
+          <span className="px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md text-white text-xs font-bold shrink-0 border border-white/25" style={{ color: "#fff" }}>
             {typeLabel}
           </span>
+          {pinned && (
+            <span className="px-2.5 py-1 rounded-full bg-rose-600 text-white text-xs font-bold shrink-0 flex items-center gap-1 shadow-lg" style={{ color: "#fff" }}>
+              <Pin className="h-3.5 w-3.5" fill="currentColor" /> Fixado por você
+            </span>
+          )}
           {item.topic?.trim() && (
             <button
               type="button"
@@ -1330,7 +1395,7 @@ function FeedPost({
       {/* Mídia primeiro, igual rede social */}
       <div className="relative w-full" onDoubleClick={handleMediaTap} onTouchEnd={handleMediaTap}>
         {isVideo && videoInline ? (
-          <div className="relative w-full h-[76dvh] md:h-[calc(100dvh-110px)] md:max-h-[940px] min-h-[420px] overflow-hidden bg-black [&_iframe]:w-full [&_iframe]:h-full [&_video]:object-contain">
+          <div className="relative w-full h-[68dvh] md:h-[calc(100dvh-240px)] md:max-h-[820px] min-h-[380px] overflow-hidden bg-black [&_iframe]:w-full [&_iframe]:h-full [&_video]:object-contain">
             <button
               type="button"
               onClick={() => setShowLightbox(true)}
@@ -1390,7 +1455,7 @@ function FeedPost({
             </a>
           )
         ) : isPdf ? (
-          <div className="relative w-full h-[76dvh] md:h-[calc(100dvh-110px)] md:max-h-[940px] min-h-[420px] flex items-center justify-center overflow-hidden bg-gradient-to-br from-primary/30 to-black">
+          <div className="relative w-full h-[68dvh] md:h-[calc(100dvh-240px)] md:max-h-[820px] min-h-[380px] flex items-center justify-center overflow-hidden bg-gradient-to-br from-rose-300 via-pink-500 to-rose-700">
             <PdfLivrinhoFeed
               title={item.title}
               pdfUrl={item.url}
@@ -1422,13 +1487,24 @@ function FeedPost({
             target={externalHref ? "_blank" : undefined}
             rel={externalHref ? "noreferrer" : undefined}
             onClick={handleOpen}
-            className="group block relative w-full h-[76dvh] md:h-[calc(100dvh-110px)] md:max-h-[940px] min-h-[420px] overflow-hidden bg-gradient-to-br from-primary/30 to-black cursor-pointer"
+            className="group block relative w-full h-[68dvh] md:h-[calc(100dvh-240px)] md:max-h-[820px] min-h-[380px] overflow-hidden bg-gradient-to-br from-rose-400 to-rose-700 cursor-pointer"
           >
             {cover ? (
-              <img src={cover} alt={item.title} className="absolute inset-0 w-full h-full object-cover" />
+              <img src={cover} alt={item.title} className="absolute inset-0 w-full h-full object-cover bg-rose-200" />
             ) : (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <Icon className="h-24 w-24 text-white/40" />
+              /* Sem capa NÃO é tela preta: cartão rosa com o título grande,
+                 para ela saber o que é antes de abrir (flipbook/PDF/link). */
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-8 text-center bg-gradient-to-br from-rose-400 via-pink-600 to-rose-700">
+                <span className="w-24 h-24 rounded-full bg-white flex items-center justify-center shadow-2xl">
+                  <Icon className="h-12 w-12 text-rose-600" />
+                </span>
+                {/* Título NÃO vai sobre a mídia: ele é a legenda embaixo. */}
+                <span className="font-extrabold text-lg md:text-2xl leading-tight" style={{ color: "#fff", textShadow: "0 2px 14px rgba(0,0,0,.45)" }}>
+                  {typeLabel}
+                </span>
+                <span className="px-4 py-2 rounded-full bg-white text-rose-700 text-sm font-extrabold shadow-lg">
+                  Toque para abrir
+                </span>
               </div>
             )}
             {(isVideo || isImage) && (
@@ -1443,8 +1519,8 @@ function FeedPost({
               </div>
             )}
             {(isCarousel || isHeyzine || isPdf) && !locked && (
-              <div className="absolute bottom-36 right-20 px-2.5 py-1.5 rounded-full bg-black/60 backdrop-blur-md text-white text-xs font-semibold flex items-center gap-1">
-                <BookOpen className="h-3 w-3" /> {isPdf ? "Ler" : "Abrir"}
+              <div className="absolute bottom-4 right-24 px-4 py-2.5 rounded-full bg-rose-600 text-white text-sm font-extrabold flex items-center gap-1.5 shadow-xl border border-white/40" style={{ color: "#fff" }}>
+                <BookOpen className="h-4 w-4" /> {isPdf ? "Ler" : "Abrir"}
               </div>
             )}
             {podeBaixar && (
@@ -1460,6 +1536,90 @@ function FeedPost({
             )}
           </a>
         )}
+
+      {/* Lateral do Feed: cápsula de vidro rosa, ícones em disquinhos
+          com gradiente e nome/contagem legível em qualquer fundo.
+          Super admin ganha os 3 pontinhos: fixar, ocultar/privado, excluir
+          (antes excluir/ocultar só existiam na Grade — ela não achava). */}
+      <div className="absolute right-3 bottom-4 z-20 flex flex-col items-center gap-1 px-1.5 py-2.5 rounded-[28px] bg-rose-950/60 backdrop-blur-xl border-2 border-white/60 shadow-[0_12px_36px_rgba(0,0,0,.55)]">
+        {isSuper && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuAdminAberto((v) => !v)}
+              aria-label="Opções da super admin: fixar, ocultar, privado, excluir"
+              aria-expanded={menuAdminAberto}
+              className="flex flex-col items-center gap-1 cursor-pointer group"
+              style={{ color: "#fff" }}
+            >
+              <span className="inline-flex p-2.5 rounded-full bg-gradient-to-br from-rose-400 to-rose-700 border border-white/60 shadow-lg group-hover:scale-105 transition-transform">
+                <MoreVertical className="h-6 w-6" style={{ color: "#fff" }} />
+              </span>
+              <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>Opções</span>
+            </button>
+            {menuAdminAberto && (
+              <div className="absolute right-full mr-3 bottom-0 w-60 rounded-3xl bg-white text-rose-950 shadow-2xl border border-rose-100 p-2 space-y-1" role="menu">
+                <p className="px-3 pt-1.5 pb-1 text-[11px] font-extrabold uppercase tracking-wide text-rose-500">Super admin</p>
+                <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-rose-50 font-bold text-sm cursor-pointer text-left"
+                  onClick={() => { setMenuAdminAberto(false); onTogglePin(); }}>
+                  <Pin className="h-5 w-5 text-rose-600" fill={pinned ? "currentColor" : "none"} />
+                  {pinned ? "Desfixar do meu Feed" : "Fixar no topo do meu Feed"}
+                </button>
+                <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-rose-50 font-bold text-sm cursor-pointer text-left"
+                  onClick={() => { setMenuAdminAberto(false); onTogglePrivate?.(!item.is_private); }}>
+                  {item.is_private ? <Eye className="h-5 w-5 text-rose-600" /> : <EyeOff className="h-5 w-5 text-rose-600" />}
+                  {item.is_private ? "Mostrar para as alunas" : "Ocultar · privado (só você vê)"}
+                </button>
+                {item.is_private && (
+                  <p className="px-3 py-1 text-xs font-semibold text-rose-500">🔒 Este post está privado agora.</p>
+                )}
+                <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-red-50 font-bold text-sm text-red-600 cursor-pointer text-left"
+                  onClick={() => { setMenuAdminAberto(false); onDeleteItem?.(); }}>
+                  <Trash2 className="h-5 w-5" /> Excluir do Feed
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onTogglePin}
+          aria-label={pinned ? "Desfixar do meu Feed" : "Fixar no topo do meu Feed"}
+          title={pinned ? "Desfixar" : "Fixar no topo do meu Feed"}
+          className="flex flex-col items-center gap-1 cursor-pointer group"
+          style={{ color: "#fff" }}
+        >
+          <span className={`inline-flex p-2.5 rounded-full border shadow-lg group-hover:scale-105 transition-transform ${pinned ? "bg-gradient-to-br from-amber-300 to-rose-600 border-white/70" : "bg-white border-white shadow-md"}`}>
+            <Pin className="h-6 w-6" style={{ color: pinned ? "#fff" : "#be123c" }} fill={pinned ? "currentColor" : "none"} />
+          </span>
+          <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{pinned ? "Fixado" : "Fixar"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onToggleLike}
+          aria-label={liked ? "Descurtir" : "Curtir"}
+          className="flex flex-col items-center gap-1 cursor-pointer group"
+          style={{ color: "#fff" }}
+        >
+          <motion.span whileTap={{ scale: 1.35 }} className={`inline-flex p-2.5 rounded-full border shadow-lg group-hover:scale-105 transition-transform ${liked ? "bg-gradient-to-br from-rose-400 to-rose-700 border-white/70" : "bg-white border-white shadow-md"}`}>
+            <Heart className="h-6 w-6" style={{ color: liked ? "#fff" : "#be123c" }} fill={liked ? "currentColor" : "none"} />
+          </motion.span>
+          <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{likeCount}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setCommentsOpen((v) => !v)}
+          aria-label="Comentários"
+          className="flex flex-col items-center gap-1 cursor-pointer group"
+          style={{ color: "#fff" }}
+        >
+          <span className="inline-flex p-2.5 rounded-full bg-white border border-white shadow-md group-hover:scale-105 transition-transform">
+            <MessageCircle className="h-6 w-6" style={{ color: "#be123c" }} />
+          </span>
+          <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{commentCount}</span>
+        </button>
+      </div>
+
 
         {/* Coraçãozão do toque duplo */}
         <AnimatePresence>
@@ -1479,40 +1639,12 @@ function FeedPost({
         </AnimatePresence>
       </div>
 
-      {/* Curtir e comentar */}
-      <div className="absolute right-3 bottom-32 md:bottom-36 z-20 flex flex-col items-center gap-5">
-        <button
-          type="button"
-          onClick={onToggleLike}
-          aria-label={liked ? "Descurtir" : "Curtir"}
-          className="flex flex-col items-center gap-1 cursor-pointer group text-white drop-shadow"
-        >
-          <motion.span whileTap={{ scale: 1.35 }} className="inline-flex">
-            <Heart
-              className={`h-9 w-9 md:h-10 md:w-10 transition-colors ${liked ? "text-rose-500" : "text-white group-hover:text-rose-400"}`}
-              fill={liked ? "currentColor" : "none"}
-            />
-          </motion.span>
-          <span className="text-xs font-bold">{likeCount}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setCommentsOpen((v) => !v)}
-          aria-label="Comentários"
-          className="flex flex-col items-center gap-1 cursor-pointer group text-white drop-shadow"
-        >
-          <MessageCircle className="h-9 w-9 md:h-10 md:w-10 text-white group-hover:text-rose-300 transition-colors" />
-          <span className="text-xs font-bold">{commentCount}</span>
-        </button>
-      </div>
-
-      {/* Legenda sobreposta embaixo, estilo TikTok */}
-      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/45 to-transparent pt-20 pb-4 pr-20 pointer-events-none [&_button]:pointer-events-auto [&_a]:pointer-events-auto">
-        <Legenda title={item.title} description={item.description} onHashtag={onHashtag} />
-      </div>
+      {/* Legenda EMBAIXO da mídia: título é a legenda, descrição com
+          "ler mais" — nada de texto sobre a imagem/vídeo. */}
+      <Legenda title={item.title} description={item.description} onHashtag={onHashtag} />
 
       {/* Ações do post */}
-      <div className="flex items-center gap-2 px-4 md:px-6 pt-3">
+      <div className="flex items-center gap-2 bg-rose-50 dark:bg-rose-950 px-4 md:px-6 pt-2.5 pb-4">
         {isPdf && !item.is_paid && (
           <Link
             to="/biblioteca/$id"
@@ -1575,8 +1707,16 @@ function FeedPost({
         />
       )}
 
+      {showLightbox && isImage && (
+        <VisualizadorImagemFeed
+          src={item.url || item.cover_url || ""}
+          title={item.title}
+          description={item.description}
+          onClose={() => setShowLightbox(false)}
+        />
+      )}
       <AnimatePresence>
-        {showLightbox && (
+        {showLightbox && !isImage && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
