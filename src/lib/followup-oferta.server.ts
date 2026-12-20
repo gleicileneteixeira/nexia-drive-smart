@@ -47,6 +47,54 @@ export const listarFollowupOferta = createServerFn({ method: "POST" })
     }));
   });
 
+/**
+ * Aviso de fim do sorteio (kit completo 30 dias): faltando até 3 dias,
+ * uma vez por data de fim, janela 08h–20h Brasília. Só roda dentro de
+ * runFollowupOferta, ou seja: follow-up DESLIGADO = nada dispara.
+ * Quem comprou (access_reason pago) nunca recebe.
+ */
+async function runAvisoFimSorteio(agora: Date): Promise<number> {
+  const horaBrasilia = (agora.getUTCHours() + 24 - 3) % 24;
+  if (horaBrasilia < 8 || horaBrasilia >= 20) return 0;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { sendWhatsAppSequence } = await import("@/lib/viperconnect");
+  const em3Dias = new Date(agora.getTime() + 3 * 24 * 3600_000).toISOString();
+  const { data: sorteadas, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, display_name, phone, expires_at")
+    .eq("access_reason", "sorteio")
+    .eq("status", "ativo")
+    .gt("expires_at", agora.toISOString())
+    .lte("expires_at", em3Dias)
+    .limit(100);
+  if (error) throw new Error(error.message);
+  let enviados = 0;
+  for (const p of sorteadas ?? []) {
+    if (!p.phone?.trim() || !p.expires_at) continue;
+    // Marco único por data de fim: renovou o sorteio, avisa de novo no novo fim.
+    const marco = `sorteio-fim-${p.expires_at.slice(0, 10)}`;
+    const { error: claimErr } = await supabaseAdmin
+      .from("followup_oferta_log").insert({ user_id: p.id, marco, status: "sent" });
+    if (claimErr) continue; // já avisada deste fim
+    const primeiro = (p.display_name ?? "").trim().split(/\s+/)[0] || "aluna";
+    const fimLabel = new Date(p.expires_at).toLocaleDateString("pt-BR");
+    try {
+      await sendWhatsAppSequence({
+        to: p.phone, name: p.display_name ?? "",
+        body:
+          `Oi, ${primeiro}! 💖 Seu kit completo de sorteio da CNH Fora da Caixinha termina em ${fimLabel}.\n\n` +
+          `Não perde seu ritmo de estudos! Garante seu acesso vitalício e continua com simulados, material, pré-teste e ainda entra no grupo de estudos, sem prazo para acabar. 🚗💨`,
+      });
+      enviados++;
+    } catch (e: any) {
+      await supabaseAdmin.from("followup_oferta_log").delete().eq("user_id", p.id).eq("marco", marco);
+      await supabaseAdmin.from("followup_oferta_log")
+        .insert({ user_id: p.id, marco: `${marco}-falha-${Date.now()}`, status: "falhou", erro: String(e?.message ?? e).slice(0, 300) });
+    }
+  }
+  return enviados;
+}
+
 /** Execução automática (agendador). Não envia se followupAtivo=false. */
 export async function runFollowupOferta(agora = new Date()) {
   const cfg = await lerConfig();
@@ -83,6 +131,7 @@ export async function runFollowupOferta(agora = new Date()) {
         .insert({ user_id: p.id, marco: `${marco}-falha-${Date.now()}`, status: "falhou", erro: String(e?.message ?? e).slice(0, 300) });
     }
   }
+  enviados += await runAvisoFimSorteio(agora);
   return { enviados };
 }
 
@@ -106,5 +155,49 @@ export const statusFollowupOferta = createServerFn({ method: "POST" })
       aviso: !cfg.followupAtivo ? "Follow-up DESLIGADO no interruptor acima."
         : !ultima ? "Ligado, mas o agendador nunca chamou o endpoint."
         : null,
+    };
+  });
+
+/**
+ * Alertas da Central (só leitura, super admin):
+ * - sorteioVencendo: kit de sorteio ativo vencendo em até 7 dias
+ *   (o aviso automático no WhatsApp sai faltando 3 dias; aqui ela vê antes).
+ * - pendentesRecuperacao: pendente de pagamento, sem compra, COM telefone
+ *   — ou seja, dá para chamar no WhatsApp para recuperar a venda.
+ * Nada é enviado nem alterado aqui.
+ */
+export const alertasCentralRecuperacao = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const agora = new Date();
+    const em7Dias = new Date(agora.getTime() + 7 * 24 * 3600_000).toISOString();
+
+    const { data: sorteios, error: sortErr } = await supabaseAdmin
+      .from("profiles")
+      .select("expires_at")
+      .eq("access_reason", "sorteio")
+      .eq("status", "ativo")
+      .gt("expires_at", agora.toISOString())
+      .lte("expires_at", em7Dias)
+      .order("expires_at", { ascending: true })
+      .limit(500);
+    if (sortErr) throw new Error(sortErr.message);
+
+    const { data: pendentes, error: pendErr } = await supabaseAdmin
+      .from("profiles")
+      .select("phone, access_reason")
+      .eq("status", "pendente_pagamento")
+      .limit(1000);
+    if (pendErr) throw new Error(pendErr.message);
+    const pendentesRecuperacao = (pendentes ?? []).filter(
+      (p) => p.phone?.trim() && p.access_reason !== "pago",
+    ).length;
+
+    return {
+      sorteioVencendo: (sorteios ?? []).length,
+      sorteioProximoFim: sorteios?.[0]?.expires_at ?? null,
+      pendentesRecuperacao,
     };
   });

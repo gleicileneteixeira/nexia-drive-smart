@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { checkIsAdmin, SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { QUESTIONS, CATEGORY_LABELS, INCIDENCE_META, getQuestionBank, getDisabledQuestionIds, setQuestionOverrides, shuffleOptions, PRE_TESTE_IDS, MATERIAIS_ESTUDO, MATERIAL_ESTUDO_LABELS, materialDaQuestao, contarMateriais, isMaterialEstudoId, materialEstudoDeValor, type MaterialEstudoId, type Question, type Category } from "@/data/questions";
 import { PRE_TESTE_TOTAL, PRE_TESTE_PASS_SCORE } from "@/lib/pre-teste";
+import { definirVerComo } from "@/lib/ver-como";
 import { useQuestionBank } from "@/hooks/use-question-bank";
 import { Placa, PLACA_SVG_IDS, type PlacaId } from "@/components/Placa";
 import { cn } from "@/lib/utils";
@@ -24,21 +25,14 @@ const PLACAS_CATALOGO = catalogoPlacas.map((p) => ({
 // Só as placas com código oficial entram no seletor (o campo "placa" da questão
 // guarda o código — as demais do catálogo não têm código na norma).
 const PLACAS_COM_CODIGO = PLACAS_CATALOGO.filter((p) => p.code);
-import { 
-  fetchVideoTutorials, 
-  addVideoTutorial, 
-  updateVideoTutorial, 
-  deleteVideoTutorial,
-  type VideoTutorial 
-} from "@/lib/video-tutorials";
 import { SimuladoEspelho } from "@/components/SimuladoEspelho";
 import { AdminDetranStats } from "@/components/AdminDetranStats";
 import { AdminMigPreview } from "@/components/AdminMigPreview";
 import { AdminMaisErradas } from "@/components/AdminMaisErradas";
-import { AdminCopiarR2 } from "@/components/AdminCopiarR2";
 import { AdminOferta24h } from "@/components/AdminOferta24h";
 import { comoConheceuLabel } from "@/lib/perfil";
 import { AdminWhatsAppFila } from "@/components/AdminWhatsAppFila";
+import { AdminFluxosPotentes } from "@/components/AdminFluxosPotentes";
 import { FileDrop, caminhoDaUrlPublica, nomeBaseParaBucket, uploadToBucket } from "@/components/FeedPostarForm";
 import { AdminPreTesteConvites } from "@/components/AdminPreTesteConvites";
 import { Button } from "@/components/ui/button";
@@ -57,9 +51,10 @@ import * as XLSX from "xlsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useServerFn } from "@tanstack/react-start";
 import { adminResetUserPassword, getSalesReport, getAdminCentralReport, type SalesReportProfile } from "@/lib/admin-users.functions";
-import { calcularMetricasCentral, type CentralBar } from "@/lib/admin-central-metrics";
+import { calcularMetricasCentral } from "@/lib/admin-central-metrics";
 import { getIndiceVideos, setVideoFeito, setVideoQuestao } from "@/lib/indice-videos.functions";
 import { getFunilSite } from "@/lib/site-events.functions";
+import { alertasCentralRecuperacao } from "@/lib/followup-oferta.server";
 import { montarIndiceVideos, alternarVideoFeito, aplicarVinculoVideo, removerVinculoVideo, normalizarVideoQuestao, type JanelaErradas, validarPeriodo, type VinculoVideoQuestao, type FonteVideoQuestao } from "@/lib/indice-videos";
 import { METODO_PAGAMENTO_LABEL, pacotePagamentoLabel, type MetodoPagamento } from "@/lib/metodo-pagamento";
 import { sendPasswordReset, deleteUser, deactivateUser, sendViperConnectWelcome, sendWaTest, listViperSessions, listPaidNotInGroup, addUsersToGroup, mintPreTesteLink } from "@/lib/admin-operations.server";
@@ -167,12 +162,19 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
-      if (tabParam) return tabParam === "library" ? "central" : tabParam; // Conteúdo mudou para o Feed (botão Postar)
+      if (tabParam) return tabParam === "library" || tabParam === "videos" ? "central" : tabParam === "copiarr2" ? "ferramentas" : tabParam; // Conteúdo/Vídeos no Feed; Copiar R2 removido da tela
     }
     return "central";
   };
   
   const [tab, setTab] = useState(getInitialTab);
+  // Filtro inicial de Pessoas vindo da Central (?tab=users&pessoas=pendentes):
+  // o alerta de pendentes abre Pessoas já na aba Pendentes.
+  const [usersPessoaInicial, setUsersPessoaInicial] = useState<"todos" | "pendentes">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("pessoas") === "pendentes"
+      ? "pendentes"
+      : "todos",
+  );
   const isSuper = email === SUPER_ADMIN_EMAIL;
 
   // A seção ativa vive na URL (?tab=...). Sincroniza aqui: quem navega de
@@ -181,20 +183,26 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
   // preso na primeira seção.
   const locationSearch = useRouterState({ select: (s) => s.location.searchStr });
   useEffect(() => {
-    const t = new URLSearchParams(locationSearch).get("tab");
-    if (t && t !== tab) setTab(t === "library" ? "central" : t);
+    const params = new URLSearchParams(locationSearch);
+    const t = params.get("tab");
+    if (t === "videos") { navigate({ to: "/biblioteca" }); return; }
+    if (t === "users") {
+      setUsersPessoaInicial(params.get("pessoas") === "pendentes" ? "pendentes" : "todos");
+    }
+    if (t && t !== tab) setTab(t === "library" ? "central" : t === "copiarr2" ? "ferramentas" : t);
   }, [locationSearch, tab]);
 
-  /** Troca de seção: atualiza a tela E o endereço (?tab=). */
-  const goTab = (id: string) => {
+  /** Troca de seção: atualiza a tela E o endereço (?tab=). Com
+   *  pessoa="pendentes", Pessoas abre já filtrada em Pendentes. */
+  const goTab = (id: string, pessoa?: "pendentes") => {
     setTab(id);
-    navigate({ to: "/admin", search: { tab: id } });
+    if (id === "users") setUsersPessoaInicial(pessoa ?? "todos");
+    navigate({ to: "/admin", search: pessoa ? { tab: id, pessoas: pessoa } : { tab: id } });
   };
 
   const menuItems = [
     { id: "sales", label: "Vendas", icon: ShoppingBag },
     { id: "users", label: "Pessoas", icon: Users },
-    { id: "videos", label: "Vídeos", icon: Video },
     { id: "questoes", label: "Questões", icon: ListChecks },
     { id: "ratings", label: "Avaliações", icon: Star },
     { id: "settings", label: "Configurações", icon: Settings },
@@ -205,9 +213,9 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "detran", label: "Índices de reprovação", icon: BarChart3 },
     { id: "mig", label: "Teste do psicotécnico", icon: Brain },
     { id: "maiserradas", label: "Mais erradas", icon: TrendingDown },
-    { id: "copiarr2", label: "Copiar arquivos", icon: Copy },
     { id: "oferta", label: "Oferta de 3 horas", icon: Sparkles },
     { id: "whatsappfila", label: "Mensagens do WhatsApp", icon: Sparkles },
+    { id: "fluxos", label: "Fluxos e Kanban", icon: Sparkles },
     { id: "espelho", label: "Simulado para live", icon: Video },
   ];
 
@@ -217,10 +225,9 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "central", label: "Central", icon: BarChart3, tabs: ["central"] },
     { id: "sales", label: "Vendas", icon: ShoppingBag, tabs: ["sales"] },
     { id: "users", label: "Pessoas", icon: Users, tabs: ["users"] },
-    { id: "videos", label: "Vídeos", icon: Video, tabs: ["videos"] },
     { id: "questoes", label: "Questões", icon: ListChecks, tabs: ["questoes", "preteste", "maiserradas"] },
     { id: "ratings", label: "Avaliações", icon: Star, tabs: ["ratings"] },
-    { id: "ferramentas", label: "Ferramentas", icon: Sparkles, tabs: ["ferramentas", "detran", "mig", "espelho", "copiarr2", "oferta", "whatsappfila"] },
+    { id: "ferramentas", label: "Ferramentas", icon: Sparkles, tabs: ["ferramentas", "detran", "mig", "espelho", "oferta", "whatsappfila", "fluxos"] },
     { id: "settings", label: "Configurações", icon: Settings, tabs: ["settings"] },
   ].filter((g) => isSuper || g.id !== "ferramentas");
   const subItems = [...menuItems, ...(isSuper ? superItems : [])].filter((m) =>
@@ -314,19 +321,18 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
           {tab === "central" && <CentralPanel isSuper={isSuper} goTab={goTab} />}
           {tab === "espelho" && <SimuladoEspelho onExit={() => goTab("central")} />}
           {tab === "sales" && <SalesPanel />}
-          {tab === "users" && <UsersPanel />}
+          {tab === "users" && <UsersPanel key={usersPessoaInicial} initialPessoaFilter={usersPessoaInicial} />}
           {tab === "ratings" && <RatingsPanel />}
           {tab === "settings" && <SettingsPanel />}
-          {tab === "videos" && <VideoTutorialsPanel />}
           {tab === "questoes" && <QuestionsPanel />}
           {tab === "ferramentas" && isSuper && <FerramentasPanel goTab={goTab} />}
           {tab === "detran" && <AdminDetranStats />}
           {tab === "mig" && <AdminMigPreview />}
           {tab === "preteste" && isSuper && <PreTestePanel />}
           {tab === "maiserradas" && isSuper && <AdminMaisErradas />}
-          {tab === "copiarr2" && isSuper && <AdminCopiarR2 />}
           {tab === "oferta" && isSuper && <AdminOferta24h isSuper={isSuper} />}
           {tab === "whatsappfila" && isSuper && <AdminWhatsAppFila />}
+          {tab === "fluxos" && isSuper && <AdminFluxosPotentes />}
         </div>
       </main>
     </div>
@@ -440,13 +446,30 @@ export function PreTestePanel() {
   return (
     <div className="space-y-6">
       <div className="glass rounded-2xl p-4 space-y-3">
-        <h2 className="font-display font-bold">Pré-teste por link</h2>
+        <h2 className="font-display font-bold">Pré-teste — escolha qual usar</h2>
         <p className="text-sm text-muted-foreground">
-          Cada aluno faz {PRE_TESTE_TOTAL} questões sorteadas de {PRE_TESTE_IDS.length},
-          com mínimo de {PRE_TESTE_PASS_SCORE} acertos para passar. O aluno não vê o
-          resultado na tela — recebe no WhatsApp com a nota e as questões que errou.
-          Você, como super admin, faz o teste pelo link e vê o resultado na tela.
+          São {PRE_TESTE_TOTAL} questões sorteadas de {PRE_TESTE_IDS.length}, mínimo de{" "}
+          {PRE_TESTE_PASS_SCORE} acertos para passar. Não é o simulado de divulgação:
+          aqui é o pré-teste, e ele tem duas versões.
         </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 space-y-1">
+            <p className="font-display font-bold">🎥 Pré-teste Admin</p>
+            <p className="text-sm text-muted-foreground">
+              <strong>Use na live e na divulgação.</strong> Você abre logada como
+              super admin e o gabarito com a explicação aparece na hora, a cada
+              questão, para você comentar com o pessoal.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-pink-500/40 bg-pink-500/10 p-3 space-y-1">
+            <p className="font-display font-bold">👩‍🎓 Pré-teste Usuária</p>
+            <p className="text-sm text-muted-foreground">
+              <strong>É o link que você manda para a aluna.</strong> Sem gabarito
+              durante as questões: o resultado só chega no final, pelo WhatsApp
+              dela. Não use esse na live.
+            </p>
+          </div>
+        </div>
         <p className="text-sm text-muted-foreground">
           Gere um link válido por <strong>24 horas</strong> e envie para a pessoa. Depois
           do prazo o link expira — inclusive cópias que ela repassar. Gerar outro link
@@ -462,14 +485,18 @@ export function PreTestePanel() {
                 aria-label="Link do pré-teste"
                 className="flex-1"
               />
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button onClick={copyLink}>
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  {copied ? "Copiado!" : "Copiar link"}
+                  {copied ? "Copiado!" : "Copiar link da Usuária"}
                 </Button>
-                <Button variant="outline" onClick={() => window.open(generated.link, "_blank")}>
+                <Button variant="outline" onClick={() => { definirVerComo("admin"); window.open(generated.link, "_blank"); }}>
                   <ExternalLink className="h-4 w-4" />
-                  Abrir pré-teste
+                  Abrir Pré-teste Admin (live)
+                </Button>
+                <Button variant="outline" onClick={() => { definirVerComo("usuaria"); window.open(generated.link, "_blank"); }}>
+                  <ExternalLink className="h-4 w-4" />
+                  Abrir como Usuária (testar)
                 </Button>
                 <Button variant="outline" onClick={generateLink} disabled={generating}>
                   {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -532,31 +559,7 @@ function HourRanking({ title, rows, countLabel }: { title: string; rows: [number
 }
 
 
-function CentralBars({ title, rows, empty = "Sem registro" }: { title: string; rows: CentralBar[]; empty?: string }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return (
-    <section className="glass rounded-2xl p-4 min-w-0">
-      <h3 className="font-display font-bold mb-3">{title}</h3>
-      {rows.length === 0 || rows.every((r) => r.value === 0) ? (
-        <p className="text-sm text-muted-foreground">{empty}</p>
-      ) : (
-        <div className="space-y-2">
-          {rows.map((row) => (
-            <div key={row.label} className="grid grid-cols-[minmax(110px,190px)_1fr_auto] items-center gap-2 text-xs">
-              <span className="truncate font-medium" title={row.label}>{row.label}</span>
-              <span className="h-4 rounded-full bg-muted/50 overflow-hidden">
-                <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(row.value ? 4 : 0, (row.value / max) * 100)}%` }} />
-              </span>
-              <span className="font-bold tabular-nums">{row.value}{row.detail ? <span className="ml-1 font-normal text-muted-foreground">{row.detail}</span> : null}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string) => void }) {
+function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string, pessoa?: "pendentes") => void }) {
   const centralFn = useServerFn(getAdminCentralReport);
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin", "central"],
@@ -568,34 +571,76 @@ function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string
   );
   const bancoCentral = useQuestionBank();
   const materiaisCentral = useMemo(() => contarMateriais(bancoCentral), [bancoCentral]);
-  const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-  const pct = (v: number | null) => v === null ? "sem registro" : `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+  // Funil (7 dias) só para o alerta "pararam na etapa" — o funil completo
+  // continua em Vendas; aqui entra só a maior parada, sem repetir gráfico.
+  const funilFn = useServerFn(getFunilSite);
+  const { data: funil } = useQuery({
+    queryKey: ["admin", "funil-site", 7],
+    queryFn: () => funilFn({ data: { dias: 7 } }),
+    enabled: isSuper,
+  });
+  // Pendentes de recuperação + sorteio vencendo (só leitura, super admin).
+  const recuperacaoFn = useServerFn(alertasCentralRecuperacao);
+  const { data: recuperacao } = useQuery({
+    queryKey: ["admin", "central-recuperacao"],
+    queryFn: () => recuperacaoFn({ data: undefined }),
+    enabled: isSuper,
+  });
 
   if (isLoading) return <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin" /></div>;
   if (error || !metrics) {
     return <div className="glass rounded-2xl p-4 text-sm text-destructive">Não consegui carregar a Central: {error instanceof Error ? error.message : "erro desconhecido"}</div>;
   }
 
-  const kpis = [
-    ["Cadastros hoje", metrics.today.signups], ["Cadastros 7 dias", metrics.last7.signups], ["Cadastros 30 dias", metrics.last30.signups],
-    ["Vendas hoje", metrics.today.sales], ["Vendas 7 dias", metrics.last7.sales], ["Vendas 30 dias", metrics.last30.sales],
-    ["Receita 30 dias", currency.format(metrics.last30.revenue)], ["Ticket médio 30 dias", metrics.last30.ticket === null ? "sem registro" : currency.format(metrics.last30.ticket)],
-    ["Conversão 30 dias", pct(metrics.last30.conversion)], ["Usuários ativos", metrics.active], ["Bloqueados", metrics.blocked], ["Pendentes", metrics.pendingUsers],
-  ] as const;
-  const alerts = [
-    ["Pagos sem acesso", metrics.paidWithoutAccess, "users"],
-    ["Mensagem pendente", metrics.messagePending, "whatsappfila"],
-    ["Mensagem falhou", metrics.messageFailed, "whatsappfila"],
-    ["Mensagem sem registro", metrics.messageNoRecord, "sales"],
-    ["Pagamentos pendentes", metrics.pendingTransactions, "sales"],
-    ["Pagamentos expirados/cancelados", metrics.expiredTransactions, "sales"],
-    ["Acessos expirados", metrics.expiredUsers, "users"],
-    ["Questões sem classificação", materiaisCentral.semClassificacao.length, "questoes"],
-  ] as const;
+  const maiorParada = funil?.tabelaPronta
+    ? funil.etapas.reduce((m, e) => (e.pararamAqui > (m?.pararamAqui ?? -1) ? e : m), funil.etapas[0])
+    : null;
+  const viramLanding = funil?.etapas[0]?.sessoes ?? 0;
+  const pagaramFunil = funil?.etapas.find((e) => e.event === "pagamento_confirmado")?.sessoes ?? 0;
+
+  // Central enxuta: só alertas (com número) e atalhos. Gráficos de
+  // vendas/pessoas ficam nas telas Vendas e Pessoas, sem repetir aqui.
+  const alerts: Array<{
+    label: string;
+    value: number | string;
+    tab: string;
+    pessoa?: "pendentes";
+  }> = [
+    { label: "Pagos sem acesso", value: metrics.paidWithoutAccess, tab: "users" },
+    { label: "Pessoas pendentes", value: metrics.pendingUsers, tab: "users", pessoa: "pendentes" },
+    ...(isSuper ? [
+      {
+        label: "Pendentes de recuperação (com telefone p/ chamar)",
+        value: recuperacao ? recuperacao.pendentesRecuperacao : "sem registro",
+        tab: "users",
+        pessoa: "pendentes" as const,
+      },
+      {
+        label: recuperacao?.sorteioProximoFim
+          ? `Sorteio vencendo em 7 dias (próximo fim ${new Date(recuperacao.sorteioProximoFim).toLocaleDateString("pt-BR")})`
+          : "Sorteio vencendo em 7 dias",
+        value: recuperacao ? recuperacao.sorteioVencendo : "sem registro",
+        tab: "users",
+      },
+      {
+        label: maiorParada && maiorParada.pararamAqui > 0
+          ? `Pararam na etapa (7 dias): ${maiorParada.label}`
+          : "Pararam na etapa (7 dias)",
+        value: !funil ? "sem registro" : !funil.tabelaPronta ? "sem registro" : (maiorParada?.pararamAqui ?? 0),
+        tab: "sales",
+      },
+    ] : []),
+    { label: "Mensagem pendente", value: metrics.messagePending, tab: "whatsappfila" },
+    { label: "Mensagem falhou", value: metrics.messageFailed, tab: "whatsappfila" },
+    { label: "Mensagem sem registro", value: metrics.messageNoRecord, tab: "sales" },
+    { label: "Pagamentos pendentes", value: metrics.pendingTransactions, tab: "sales" },
+    { label: "Pagamentos expirados/cancelados", value: metrics.expiredTransactions, tab: "sales" },
+    { label: "Acessos expirados", value: metrics.expiredUsers, tab: "users" },
+    { label: "Questões sem classificação", value: materiaisCentral.semClassificacao.length, tab: "questoes" },
+  ];
   const shortcuts = [
     ["sales", "Vendas e pagamentos", "Quem pagou, método, pacote e mensagem"],
     ["users", "Pessoas", "Leads e compradores numa tela só: busca, datas, senha, acesso e WhatsApp"],
-    ["videos", "Vídeos", "Tutoriais e vídeos do Feed"],
     ["questoes", "Questões", "Banco, edição e importação"],
     ...(isSuper ? [
       ["preteste", "Pré-teste", "Links e convites"],
@@ -605,7 +650,7 @@ function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string
       ["espelho", "Simulado para live", "Tela grande para mostrar na live e divulgar. Use ao vivo."],
       ["oferta", "Oferta de 3 horas", "Liga/desliga a oferta, preços, cupom da live e follow-up. Use antes e depois da live."],
       ["whatsappfila", "Mensagens do WhatsApp", "Veja mensagens esperando ou que falharam e reenvie."],
-      ["copiarr2", "Copiar arquivos", "Copia arquivos para o armazenamento novo (R2). Só manutenção, raramente."],
+      ["ferramentas", "Ferramentas e índice de vídeos", "Índice para vídeos das mais erradas e ferramentas agrupadas por uso."],
     ] as const : []),
     ["ratings", "Avaliações", "Notas, comentários e contribuições"],
     ["settings", "Configurações", "WhatsApp, grupo, suporte e mensagens"],
@@ -616,51 +661,30 @@ function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string
       <header className="glass rounded-2xl p-4 sm:p-5">
         <p className="text-xs font-bold uppercase tracking-wider text-primary">Super admin</p>
         <h1 className="font-display text-2xl sm:text-3xl font-bold">Central</h1>
-        <p className="text-sm text-muted-foreground mt-1">Tudo num lugar só: vendas, quem pagou, bloqueios, métricas, conteúdo, questões e configurações.</p>
+        <p className="text-sm text-muted-foreground mt-1">Só o que precisa de atenção e os atalhos. Gráficos e números de vendas/pessoas ficam nas telas Vendas e Pessoas.</p>
       </header>
-
-      <section aria-label="Resumo" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-3">
-        {kpis.map(([label, value]) => (
-          <div key={label} className="glass rounded-2xl p-3 sm:p-4 min-w-0">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-            <p className="text-xl sm:text-2xl font-display font-bold mt-1 break-words">{value}</p>
-          </div>
-        ))}
-      </section>
 
       <section className="glass rounded-2xl p-4">
         <h2 className="font-display font-bold mb-3">Precisa de atenção</h2>
         <div className="flex flex-wrap gap-2">
-          {alerts.map(([label, value, tab]) => (
-            <button key={label} type="button" onClick={() => goTab(tab)}
+          {alerts.map(({ label, value, tab, pessoa }) => (
+            <button key={label} type="button" onClick={() => goTab(tab, pessoa)}
               className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold",
-                value > 0 ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border bg-muted/30 text-muted-foreground")}>
+                typeof value === "number" && value > 0 ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border bg-muted/30 text-muted-foreground")}>
               {label}: {value}
             </button>
           ))}
         </div>
+        {isSuper && funil?.tabelaPronta && viramLanding > 0 && (
+          <p className="text-xs text-muted-foreground mt-3">
+            Funil 7 dias: {viramLanding} viram a landing · {pagaramFunil} pagaram
+            {" "}({((pagaramFunil / viramLanding) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% da landing)
+            {maiorParada && maiorParada.pararamAqui > 0
+              ? <> · maior parada: <strong>{maiorParada.label}</strong> ({maiorParada.pararamAqui} não seguiram) — clique no alerta para ver o funil em Vendas.</>
+              : null}
+          </p>
+        )}
       </section>
-
-      <CentralBars
-        title={`Questões por material (${materiaisCentral.total.toLocaleString("pt-BR")} no Geral)`}
-        rows={MATERIAIS_ESTUDO.map((m) => ({ label: m.label, value: materiaisCentral.porMaterial[m.id] }))}
-      />
-      {materiaisCentral.semClassificacao.length > 0 && (
-        <p className="text-xs text-destructive">
-          Sem classificação: {materiaisCentral.semClassificacao.map((q) => q.id).join(", ")} — abra Questões e escolha o material.
-        </p>
-      )}
-
-      {isSuper && <IndiceVideosPanel />}
-
-      <div className="grid gap-3 xl:grid-cols-2">
-        <CentralBars title={`Vendas por dia — últimos 14 dias (média ${metrics.averageSalesPerDay14.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}/dia · pico ${metrics.peakDay14.label}: ${metrics.peakDay14.value})`} rows={metrics.last14} />
-        <CentralBars title="Melhores dias da semana para compra" rows={metrics.weekdays} />
-        <CentralBars title="Melhores horários de compra" rows={metrics.hours} />
-        <CentralBars title="Vendas por método" rows={metrics.methods.map((r) => ({ ...r, label: METODO_PAGAMENTO_LABEL[r.label as MetodoPagamento] ?? r.label }))} />
-        <CentralBars title="Vendas por pacote" rows={metrics.packages.map((r) => ({ ...r, label: r.label === "sem_registro" ? "Sem registro" : salesPlanLabel(r.label) }))} />
-        <CentralBars title="Compradores por origem" rows={metrics.origins.map((r) => ({ ...r, label: r.label === "sem_registro" ? "Sem registro" : comoConheceuLabel(r.label) }))} />
-      </div>
 
       <section className="glass rounded-2xl p-4">
         <h2 className="font-display font-bold mb-3">Todas as funções</h2>
@@ -690,9 +714,6 @@ function FerramentasPanel({ goTab }: { goTab: (id: string) => void }) {
     ["Para conferir dados", [
       ["detran", "Índices de reprovação", "Quanto reprova na teórica e na prática em cada estado (DETRAN). Use para atualizar os números exibidos."],
     ]],
-    ["Manutenção (raramente)", [
-      ["copiarr2", "Copiar arquivos", "Copia arquivos para o armazenamento novo (nome técnico: R2). Só quando for migrar arquivos."],
-    ]],
   ] as const;
   return (
     <div className="space-y-4">
@@ -700,6 +721,7 @@ function FerramentasPanel({ goTab }: { goTab: (id: string) => void }) {
         <h1 className="font-display text-2xl sm:text-3xl font-bold">Ferramentas</h1>
         <p className="text-sm text-muted-foreground mt-1">Escolha pelo que você quer fazer. Cada cartão diz para que serve e quando usar.</p>
       </header>
+      <IndiceVideosPanel />
       {grupos.map(([titulo, itens]) => (
         <section key={titulo} className="glass rounded-2xl p-4">
           <h2 className="font-display font-bold mb-3">{titulo}</h2>
@@ -1432,92 +1454,6 @@ type ProfileRow = {
   como_conheceu?: string | null;
 };
 
-function StatusSelect({ user, isPaid, onRefresh }: { user: ProfileRow; isPaid: boolean; onRefresh: () => void }) {
-  const [saving, setSaving] = useState(false);
-  const [localValue, setLocalValue] = useState<string | null>(null);
-  const qc = useQueryClient();
-
-  const serverValue = user.status === "ativo" && isPaid
-    ? "pago"
-    : user.status === "ativo" && !isPaid
-      ? "liberado"
-      : user.status === "pendente_pagamento"
-        ? "pendente_pagamento"
-        : user.status ?? "pendente_pagamento";
-  // Valor recém-escolhido aparece na hora, sem esperar recarregar a lista.
-  const currentValue = localValue ?? serverValue;
-
-  async function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
-    const newValue = e.target.value;
-    if (newValue === currentValue) return;
-    setSaving(true);
-    try {
-      const ops = await import("@/lib/admin-operations.server");
-      if (newValue === "pago") {
-        // Pago: NÃO passar expiresAt — activateUser calcula do plano (1 ano)
-        await ops.activateUser({
-          data: {
-            userId: user.id,
-            reason: "pago",
-          },
-        });
-      } else if (newValue === "liberado") {
-        // Liberado (trial): sempre 30 dias a partir de agora
-        await ops.activateUser({
-          data: {
-            userId: user.id,
-            reason: "liberado",
-          },
-        });
-      } else if (newValue === "pendente_pagamento") {
-        await ops.deactivateUser({ data: { userId: user.id } });
-      }
-      setLocalValue(newValue);
-      // Atualiza a linha no cache na hora (contadores e filtros acompanham).
-      qc.setQueryData<ProfileRow[]>(["admin", "profiles"], (old) =>
-        (old ?? []).map((u) =>
-          u.id === user.id
-            ? {
-                ...u,
-                status: newValue === "pendente_pagamento" ? "pendente_pagamento" : "ativo",
-                access_reason: newValue === "pendente_pagamento" ? u.access_reason : newValue,
-              }
-            : u,
-        ),
-      );
-      toast.success("Status atualizado");
-      onRefresh();
-    } catch (err) {
-      setLocalValue(null);
-      toast.error(err instanceof Error ? err.message : "Erro ao atualizar");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const colorClass = currentValue === "pago"
-    ? "text-success bg-success/10 border-success/30"
-    : currentValue === "liberado"
-      ? "text-warning bg-warning/10 border-warning/30"
-      : "text-muted-foreground bg-muted/40 border-border/40";
-
-  return (
-    <div className="relative inline-flex items-center">
-      <select
-        value={currentValue}
-        onChange={handleChange}
-        disabled={saving}
-        className={`appearance-none text-[11px] font-bold px-2 py-0.5 pr-5 rounded-full border cursor-pointer hover:opacity-80 transition-opacity bg-transparent ${colorClass} ${saving ? "opacity-50" : ""}`}
-        style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`, backgroundRepeat: "no-repeat", backgroundPosition: "right 4px center" }}
-      >
-        <option value="pago">Pago</option>
-        <option value="liberado">Liberado</option>
-        <option value="pendente_pagamento">Pendente</option>
-      </select>
-    </div>
-  );
-}
-
 // Caixa suspensa do pacote comprado (super admin): Kit completo,
 // só simulador etc. Ela altera na mão quando a pessoa faz um Pix
 // separado; item adicionado dispara WhatsApp de parabéns no servidor.
@@ -1540,6 +1476,41 @@ function pacoteDosRecursos(recursos: string[] | undefined, isPaid: boolean): str
   return "";
 }
 
+function pacoteLabel(recursos: string[] | undefined, isPaid: boolean): string {
+  const value = pacoteDosRecursos(recursos, isPaid);
+  return PACOTE_OPCOES.find((o) => o.value === value)?.label ?? "— sem pacote —";
+}
+
+function motivoAcessoLabel(user: ProfileRow, isPaid: boolean): string {
+  if (user.status !== "ativo") return "Pendente";
+  if (isPaid) return "Pago";
+  if (user.access_reason === "campanha") return "Liberado · campanha";
+  if (user.access_reason === "sorteio") return "Liberado · sorteio";
+  if (user.access_reason === "interno") return "Liberado · interno";
+  return "Liberado grátis";
+}
+
+// Sorteio/presente da live: kit completo por 30 dias, não vitalício.
+// Espelha fimSorteio() de admin-sorteio.server.ts (servidor manda).
+function fimSorteioLabel(): string {
+  const fim = new Date(Date.now() + 30 * 24 * 3600_000);
+  return fim.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+// Boas-vindas da sorteada: prévia editável na confirmação; só envia
+// se ela marcar a aprovação do envio. Nada dispara sozinho.
+function mensagemSorteio(nome: string, motivo: string): string {
+  const primeiro = nome.trim().split(/\s+/)[0] || "aluna";
+  return (
+    `Parabéns, ${primeiro}! 🎉🏆\n\n` +
+    `Você foi a ${motivo.toLowerCase()} e ganhou o *kit completo da CNH Fora da Caixinha* por 30 dias!\n\n` +
+    `✅ Seu acesso já está liberado: simulados, material/Feed e pré-teste.\n` +
+    `📅 Vale até ${fimSorteioLabel()} — depois disso o acesso fecha, então aproveita o máximo, estuda todos os dias!\n\n` +
+    `💬 O grupo de estudos não está incluso no sorteio. Se quiser fazer parte do grupo, ele é um adicional de R$ 9,90 — é só me chamar aqui no WhatsApp que eu te explico e libero para você.\n\n` +
+    `É só entrar na plataforma com seu e-mail/CPF e sua senha. Qualquer dúvida, me chama aqui. Boa sorte na prova! 🚗💨`
+  );
+}
+
 function PacoteSelect({ user, recursos, isPaid, onRefresh }: {
   user: ProfileRow; recursos: string[] | undefined; isPaid: boolean; onRefresh: () => void;
 }) {
@@ -1551,10 +1522,15 @@ function PacoteSelect({ user, recursos, isPaid, onRefresh }: {
     const newValue = e.target.value;
     if (!newValue || newValue === currentValue) return;
     const label = PACOTE_OPCOES.find((o) => o.value === newValue)?.label ?? newValue;
+    const atual = PACOTE_OPCOES.find((o) => o.value === currentValue)?.label ?? "— sem pacote —";
     if (!window.confirm(
-      `Alterar o pacote de "${user.display_name ?? user.email}" para "${label}"?\n\n` +
-      `Use depois de conferir o Pix separado. Se entrar item novo, a pessoa recebe ` +
-      `WhatsApp automático de parabéns e o acesso libera na hora.`,
+      `Confira antes de alterar o pacote\n\n` +
+      `Pessoa: ${user.display_name ?? user.email}\n` +
+      `Pacote atual: ${atual}\n` +
+      `Novo pacote: ${label}\n\n` +
+      `Use só depois de conferir o pagamento do item a mais. ` +
+      `O acesso muda na hora e, se entrar item novo, a pessoa pode receber WhatsApp automático de parabéns.\n\n` +
+      `Confirmar esta alteração?`,
     )) return;
     setSaving(true);
     try {
@@ -1587,8 +1563,8 @@ function PacoteSelect({ user, recursos, isPaid, onRefresh }: {
       value={currentValue}
       onChange={handleChange}
       disabled={saving}
-      title="Pacote comprado — altere na mão após conferir um Pix separado"
-      className={`text-[11px] font-bold px-2 py-0.5 rounded-full border cursor-pointer bg-card text-foreground border-border/60 ${saving ? "opacity-50" : ""}`}
+      title="Pacote da pessoa — ao trocar, aparece um resumo para confirmar"
+      className={`w-full text-xs font-bold px-2.5 py-2 rounded-lg border cursor-pointer bg-card text-foreground border-border/60 ${saving ? "opacity-50" : ""}`}
     >
       <option value="">— sem pacote —</option>
       {PACOTE_OPCOES.map((o) => (
@@ -2972,7 +2948,7 @@ function QuestionForm({ initial, onCancel, onSaved }: { initial: Question | null
   );
 }
 
-export function UsersPanel() {
+export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFilter?: "todos" | "pendentes" } = {}) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<string>("all");
@@ -2980,7 +2956,7 @@ export function UsersPanel() {
   const [passwordFilter, setPasswordFilter] = useState<string>("all");
   const [blockFilter, setBlockFilter] = useState<string>("all");
   const [compraFilter, setCompraFilter] = useState<string>("all");
-  const [pessoaFilter, setPessoaFilter] = useState<"todos" | "leads" | "compradores" | "pendentes" | "sem_senha" | "bloqueados">("todos");
+  const [pessoaFilter, setPessoaFilter] = useState<"todos" | "leads" | "compradores" | "pendentes" | "sem_senha" | "bloqueados">(initialPessoaFilter);
   const [metodoFilter, setMetodoFilter] = useState<string>("all");
   const [purchaseFrom, setPurchaseFrom] = useState("");
   const [purchaseTo, setPurchaseTo] = useState("");
@@ -2996,8 +2972,17 @@ export function UsersPanel() {
   const [newPassword, setNewPassword] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
   const [waResetLoading, setWaResetLoading] = useState(false);
+  const [acessoTarget, setAcessoTarget] = useState<ProfileRow | null>(null);
+  const [testeTarget, setTesteTarget] = useState<ProfileRow | null>(null);
+  const [testeLoading, setTesteLoading] = useState(false);
+  const [sorteioTarget, setSorteioTarget] = useState<ProfileRow | null>(null);
+  const [sorteioLoading, setSorteioLoading] = useState(false);
+  const [sorteioMotivo, setSorteioMotivo] = useState("Vencedora do sorteio");
+  const [sorteioMensagem, setSorteioMensagem] = useState("");
+  const [sorteioEnviar, setSorteioEnviar] = useState(false);
   const [releaseTarget, setReleaseTarget] = useState<ProfileRow | null>(null);
-  const [releaseReason, setReleaseReason] = useState<string>("pago");
+  const [releaseMode, setReleaseMode] = useState<"gratis" | "desbloquear">("gratis");
+  const [releaseReason, setReleaseReason] = useState<string>("interno");
   const [releaseDate, setReleaseDate] = useState<string>("");
   const [releaseLoading, setReleaseLoading] = useState(false);
   const [pixTarget, setPixTarget] = useState<ProfileRow | null>(null);
@@ -3623,12 +3608,13 @@ export function UsersPanel() {
               <p className="break-all">{u.email ?? "—"}</p>
               <p>{u.phone ?? "—"}{u.cpf ? ` · CPF ${u.cpf}` : ""}</p>
               {sale && <p>{salesPlanLabel(sale.plan_type)} · {currency.format(sale.amount ?? 0)} · {sale.status === "CONCLUIDA" ? "Pago" : sale.status} · Acesso: {sale.acesso_liberado === null ? "Sem registro" : sale.acesso_liberado ? "Liberado" : "Não liberado"} · Mensagem: {{ enviada: "Enviada", pendente: "Pendente", falhou: "Falhou", sem_registro: "Sem registro" }[sale.mensagem_compra]}</p>}
-              <div className="grid grid-cols-1 gap-1.5">
-                <PacoteSelect user={u} recursos={pacotesUsuarios[u.id]} isPaid={isPaid(u)} onRefresh={() => { qc.invalidateQueries({ queryKey: ["admin", "pacotes"] }); qc.invalidateQueries({ queryKey: ["admin", "profiles"] }); }} />
-                <div className="flex flex-wrap gap-1.5">
-                  <StatusSelect user={u} isPaid={isPaid(u)} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} />
+              <div className="rounded-lg bg-muted/30 px-2.5 py-2 space-y-1">
+                <p><strong>Pacote:</strong> {pacoteLabel(pacotesUsuarios[u.id], isPaid(u))}</p>
+                <p><strong>Motivo:</strong> {motivoAcessoLabel(u, isPaid(u))}{u.free_trial_enabled === true ? " · Teste grátis ligado" : ""}</p>
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-muted-foreground">Situação:</span>
                   <BlockStatusSelect user={u} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} />
-                  <span className={u.needs_new_password ? "text-destructive font-semibold self-center" : "text-success font-semibold self-center"}>{u.needs_new_password ? "Sem senha" : "Senha OK"}</span>
+                  <span className={u.needs_new_password ? "text-destructive font-semibold" : "text-success font-semibold"}>{u.needs_new_password ? "Sem senha" : "Senha OK"}</span>
                 </div>
               </div>
               <p className="text-muted-foreground">{u.employment_status === "outro" ? `Outro: ${u.employment_other ?? ""}` : EMPLOYMENT_LABELS[u.employment_status ?? ""] ?? (u.employment_status ?? "—")} · {comoConheceuLabel(u.como_conheceu)} · Expira: {u.expires_at ? new Date(u.expires_at).toLocaleDateString("pt-BR") : "—"}</p>
@@ -3638,14 +3624,13 @@ export function UsersPanel() {
                     <MessageCircle className="h-3.5 w-3.5" /> Chamar no WhatsApp
                   </a>
                 ) : <span className="text-[11px] text-muted-foreground self-center">Sem telefone</span>}
-                {u.status === "ativo" && u.access_status !== "blocked" ? (
+                <Button size="sm" onClick={() => setAcessoTarget(u)}><BadgeDollarSign className="h-3.5 w-3.5 mr-1" /> Acesso e pagamento</Button>
+                {u.status === "ativo" && u.access_status !== "blocked" && (
                   <Button variant="outline" size="sm" onClick={async () => {
-                    if (!window.confirm(`Tem certeza que deseja DESATIVAR "${u.display_name ?? u.email}"?`)) return;
+                    if (!window.confirm(`Confira antes de desativar\n\nPessoa: ${u.display_name ?? u.email}\nEfeito: ela perde o acesso e volta para pendente.\n\nConfirmar a desativação?`)) return;
                     try { await deactivateUser({ data: { userId: u.id } }); toast.success("Usuário desativado"); qc.invalidateQueries({ queryKey: ["admin", "profiles"] }); }
                     catch (err) { toast.error(err instanceof Error ? err.message : "Erro ao desativar"); }
                   }}><XCircle className="h-3.5 w-3.5 mr-1" /> Desativar acesso</Button>
-                ) : (
-                  <Button variant="outline" size="sm" onClick={() => { setReleaseReason(u.access_reason ?? "pago"); setReleaseDate(u.expires_at ? new Date(u.expires_at).toISOString().slice(0, 10) : ""); setReleaseTarget(u); }}><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Liberar acesso</Button>
                 )}
                 <Button variant="outline" size="sm" onClick={() => setEditTarget(u)}><Pencil className="h-3.5 w-3.5 mr-1" /> Editar</Button>
                 <Button variant="outline" size="sm" onClick={() => { setResetUser(u); setNewPassword(""); }}><KeyRound className="h-3.5 w-3.5 mr-1" /> Senha</Button>
@@ -3699,7 +3684,7 @@ export function UsersPanel() {
                   <td className="px-1 py-1.5 break-words font-medium">{u.display_name ?? "—"}</td>
                   <td className="px-1 py-1.5 break-all">{u.email ?? "—"}</td>
                   <td className="px-1 py-1.5">
-                    <PacoteSelect user={u} recursos={pacotesUsuarios[u.id]} isPaid={isPaid(u)} onRefresh={() => { qc.invalidateQueries({ queryKey: ["admin", "pacotes"] }); qc.invalidateQueries({ queryKey: ["admin", "profiles"] }); }} />
+                    <span className="font-semibold">{pacoteLabel(pacotesUsuarios[u.id], isPaid(u))}</span>{u.free_trial_enabled === true && <span className="block text-primary font-semibold">Teste grátis ligado</span>}
                     {sale && <p className="text-muted-foreground mt-0.5">{sale.status === "CONCLUIDA" ? "Pago" : sale.status} · {sale.acesso_liberado === null ? "Acesso sem registro" : sale.acesso_liberado ? "Liberado" : "Não liberado"} · Msg: {{ enviada: "Enviada", pendente: "Pendente", falhou: "Falhou", sem_registro: "Sem registro" }[sale.mensagem_compra]}</p>}
                   </td>
                   <td className="px-1 py-1.5">{sale ? <MetodoPagamentoBadge metodo={sale.metodo_pagamento} /> : "—"}</td>
@@ -3712,7 +3697,7 @@ export function UsersPanel() {
                       </a>
                     )}
                   </td>
-                  <td className="px-1 py-1.5"><StatusSelect user={u} isPaid={isPaid(u)} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} /></td>
+                  <td className="px-1 py-1.5"><span className={`inline-flex rounded-full border px-2 py-0.5 font-bold ${isPaid(u) && u.status === "ativo" ? "text-success bg-success/10 border-success/30" : u.status === "ativo" ? "text-warning bg-warning/10 border-warning/30" : "text-muted-foreground bg-muted/40 border-border/40"}`}>{motivoAcessoLabel(u, isPaid(u))}</span></td>
                   <td className="px-1 py-1.5"><BlockStatusSelect user={u} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} /></td>
                   <td className="px-1 py-1.5">
                     <span className={u.needs_new_password ? "text-destructive font-semibold" : "text-success font-semibold"}>{u.needs_new_password ? "Sem senha" : "OK"}</span>
@@ -3721,27 +3706,17 @@ export function UsersPanel() {
                   <td className="px-1 py-1.5 break-words">{comoConheceuLabel(u.como_conheceu)}<br /><span className="text-muted-foreground">{u.expires_at ? new Date(u.expires_at).toLocaleDateString("pt-BR") : "—"}</span></td>
                   <td className="px-1 py-1.5 text-right">
                     <div className="flex flex-wrap justify-end gap-0.5">
-                      {u.status === "ativo" ? (
-                        <button title="Usuário ativo — clique para desativar" onClick={async () => {
-                          if (!window.confirm(`Tem certeza que deseja DESATIVAR "${u.display_name ?? u.email}"?`)) return;
+                      <button title="Abrir Acesso e pagamento desta pessoa" onClick={() => setAcessoTarget(u)} className="inline-flex items-center gap-1 h-7 px-2 rounded-md bg-primary text-primary-foreground text-[10px] font-bold hover:opacity-90"><BadgeDollarSign className="h-3.5 w-3.5" /> Acesso</button>
+                      {u.status === "ativo" && (
+                        <button title="Desativar acesso" onClick={async () => {
+                          if (!window.confirm(`Confira antes de desativar\n\nPessoa: ${u.display_name ?? u.email}\nEfeito: ela perde o acesso e volta para pendente.\n\nConfirmar a desativação?`)) return;
                           try { await deactivateUser({ data: { userId: u.id } }); toast.success("Usuário desativado"); qc.invalidateQueries({ queryKey: ["admin", "profiles"] }); }
                           catch (err) { toast.error(err instanceof Error ? err.message : "Erro ao desativar"); }
                         }} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-success hover:bg-success/10"><CheckCircle2 className="h-4 w-4" /></button>
-                      ) : (
-                        <button title="Usuário inativo — clique para liberar acesso" onClick={() => { setReleaseReason(u.access_reason ?? "pago"); setReleaseDate(u.expires_at ? new Date(u.expires_at).toISOString().slice(0, 10) : ""); setReleaseTarget(u); }} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-destructive hover:bg-destructive/10"><XCircle className="h-4 w-4" /></button>
                       )}
                       {u.access_status === "blocked" && (
-                        <button title="Desbloquear conta" onClick={() => { setReleaseReason(u.access_reason ?? "pago"); setReleaseDate(u.expires_at ? new Date(u.expires_at).toISOString().slice(0, 10) : ""); setReleaseTarget(u); }} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-warning hover:bg-warning/10"><LockOpen className="h-4 w-4" /></button>
+                        <button title="Desbloquear conta" onClick={() => { setReleaseMode("desbloquear"); setReleaseReason(u.access_reason ?? "interno"); setReleaseDate(u.expires_at ? new Date(u.expires_at).toISOString().slice(0, 10) : ""); setReleaseTarget(u); }} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-warning hover:bg-warning/10"><LockOpen className="h-4 w-4" /></button>
                       )}
-                      <button title="Baixa por confirmação de Pix" onClick={() => { setPixAmount("29.90"); setPixPlan("6_months"); setPixDate(u.expires_at ? new Date(u.expires_at).toISOString().slice(0, 10) : ""); setPixTarget(u); }} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-success hover:bg-success/10"><BadgeDollarSign className="h-4 w-4" /></button>
-                      <button title={u.free_trial_enabled === true ? "Teste grátis liberado — clique para remover" : "Liberar teste grátis para este usuário"} onClick={async () => {
-                        try {
-                          const next = u.free_trial_enabled === true ? null : true;
-                          await supabase.from("profiles").update({ free_trial_enabled: next }).eq("id", u.id);
-                          toast.success(next === true ? "Teste grátis liberado para este usuário" : "Teste grátis removido do usuário");
-                          qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
-                        } catch (err) { toast.error(err instanceof Error ? err.message : "Erro ao atualizar"); }
-                      }} className={`inline-flex items-center justify-center h-7 w-7 rounded-md ${u.free_trial_enabled === true ? "text-primary hover:bg-primary/10" : "text-muted-foreground hover:text-primary hover:bg-primary/10"}`}><Gift className="h-4 w-4" /></button>
                       <button title="Editar dados (nome, e-mail, CPF, telefone, ocupação, expiração)" onClick={() => setEditTarget(u)} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:bg-background/80"><Pencil className="h-4 w-4" /></button>
                       <button title="Redefinir senha" onClick={() => { setResetUser(u); setNewPassword(""); }} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:bg-background/80"><KeyRound className="h-4 w-4" /></button>
                       <button title="Excluir usuário" onClick={() => setDeleteTarget(u)} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-background/80"><UserX className="h-4 w-4" /></button>
@@ -3825,13 +3800,258 @@ export function UsersPanel() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!releaseTarget} onOpenChange={(o) => { if (!o) { setReleaseTarget(null); } }}>
+
+      <Dialog open={!!acessoTarget} onOpenChange={(o) => { if (!o) setAcessoTarget(null); }}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Acesso e pagamento</DialogTitle>
+            <DialogDescription>
+              Escolha pelo que aconteceu de verdade. Nada é executado neste clique: cada opção abre um resumo para você confirmar.
+            </DialogDescription>
+          </DialogHeader>
+          {acessoTarget && (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-border/50 bg-muted/30 p-3 text-sm">
+                <p className="font-bold">{acessoTarget.display_name ?? "Sem nome"}</p>
+                <p className="break-all text-muted-foreground">{acessoTarget.email ?? "Sem e-mail"}</p>
+                <p className="mt-1">
+                  Hoje: <strong>{motivoAcessoLabel(acessoTarget, isPaid(acessoTarget))}</strong>
+                  {" · "}Pacote: <strong>{pacoteLabel(pacotesUsuarios[acessoTarget.id], isPaid(acessoTarget))}</strong>
+                  {acessoTarget.free_trial_enabled === true ? " · Teste grátis ligado" : ""}
+                </p>
+                {latestSale(acessoTarget) && (
+                  <p className="text-muted-foreground">
+                    Última compra registrada: {currency.format(latestSale(acessoTarget)!.amount ?? 0)} · {METODO_PAGAMENTO_LABEL[latestSale(acessoTarget)!.metodo_pagamento]}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <section className="rounded-xl border-2 border-primary/50 bg-primary/5 p-3 space-y-2 sm:col-span-2">
+                  <h3 className="font-bold">🎁 Sorteio/presente — kit completo por 30 dias</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Para a sorteada da live: <strong>kit completo</strong> (simulado, material/Feed e pré-teste; sem grupo do WhatsApp)
+                    por <strong>30 dias, até {fimSorteioLabel()}</strong>. <strong>Não é vitalício</strong> e{" "}
+                    <strong>não registra venda</strong>. Quando acabar, o acesso fecha sozinho e ela volta para a oferta.
+                  </p>
+                  <Button className="w-full" onClick={() => {
+                    setSorteioMotivo("Vencedora do sorteio");
+                    setSorteioMensagem(mensagemSorteio(acessoTarget.display_name ?? "", "Vencedora do sorteio"));
+                    setSorteioEnviar(false);
+                    setSorteioTarget(acessoTarget);
+                    setAcessoTarget(null);
+                  }}>Dar kit completo de sorteio (30 dias)</Button>
+                </section>
+
+                <section className="rounded-xl border border-warning/40 bg-warning/5 p-3 space-y-2">
+                  <h3 className="font-bold">Liberar grátis</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Use para campanha ou liberação interna. <strong>Não registra venda nem pagamento.</strong>
+                    Sorteada da live é o cartão rosa acima (kit completo, 30 dias).
+                    Se a pessoa pagou, use “Registrar Pix/manual”.
+                  </p>
+                  <Button variant="outline" className="w-full" onClick={() => {
+                    setReleaseMode("gratis");
+                    setReleaseReason("interno");
+                    setReleaseDate(acessoTarget.expires_at ? new Date(acessoTarget.expires_at).toISOString().slice(0, 10) : "");
+                    setReleaseTarget(acessoTarget);
+                    setAcessoTarget(null);
+                  }}>Liberar sem pagamento</Button>
+                </section>
+
+                <section className="rounded-xl border border-success/40 bg-success/5 p-3 space-y-2">
+                  <h3 className="font-bold">Registrar Pix/manual</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Use somente quando você conferiu que a pessoa pagou fora do caminho automático.
+                    Registra a compra como concluída e libera o acesso.
+                  </p>
+                  <Button variant="outline" className="w-full" onClick={() => {
+                    setPixAmount("29.90");
+                    setPixPlan("6_months");
+                    setPixDate(acessoTarget.expires_at ? new Date(acessoTarget.expires_at).toISOString().slice(0, 10) : "");
+                    setPixTarget(acessoTarget);
+                    setAcessoTarget(null);
+                  }}>Registrar pagamento conferido</Button>
+                </section>
+
+                <section className="rounded-xl border border-primary/40 bg-primary/5 p-3 space-y-2">
+                  <h3 className="font-bold">Pacote da pessoa</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Use para mudar o que ela pode acessar depois de conferir um pagamento a mais.
+                    Ao escolher outro pacote, aparece o resumo “atual → novo” antes de salvar.
+                  </p>
+                  <PacoteSelect
+                    user={acessoTarget}
+                    recursos={pacotesUsuarios[acessoTarget.id]}
+                    isPaid={isPaid(acessoTarget)}
+                    onRefresh={() => {
+                      qc.invalidateQueries({ queryKey: ["admin", "pacotes"] });
+                      qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
+                    }}
+                  />
+                </section>
+
+                <section className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-2">
+                  <h3 className="font-bold">Teste grátis</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Liga ou remove só a permissão de teste desta pessoa. <strong>Não vira compra</strong> e não substitui liberar o acesso pago.
+                  </p>
+                  <Button variant="outline" className="w-full" onClick={() => {
+                    setTesteTarget(acessoTarget);
+                    setAcessoTarget(null);
+                  }}>
+                    <Gift className="h-4 w-4 mr-1" />
+                    {acessoTarget.free_trial_enabled === true ? "Remover teste grátis" : "Liberar teste grátis"}
+                  </Button>
+                </section>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Ficou em dúvida? Feche sem confirmar. Cancelar qualquer resumo não altera a pessoa.
+              </p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!testeTarget} onOpenChange={(o) => { if (!o && !testeLoading) setTesteTarget(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Liberar acesso</DialogTitle>
+            <DialogTitle>{testeTarget?.free_trial_enabled === true ? "Remover teste grátis" : "Liberar teste grátis"}</DialogTitle>
+            <DialogDescription>Confira o resumo antes de executar.</DialogDescription>
+          </DialogHeader>
+          {testeTarget && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-border/50 bg-muted/30 p-3 text-sm space-y-1">
+                <p><strong>Pessoa:</strong> {testeTarget.display_name ?? testeTarget.email}</p>
+                <p><strong>Agora:</strong> {testeTarget.free_trial_enabled === true ? "teste grátis ligado para ela" : "sem teste grátis individual"}</p>
+                <p><strong>Depois:</strong> {testeTarget.free_trial_enabled === true ? "volta a valer a configuração geral do teste" : "teste grátis ligado só para ela"}</p>
+                <p className="text-muted-foreground">Isso não registra pagamento, não muda o pacote e não libera o acesso pago.</p>
+              </div>
+              <DialogFooter className="gap-2 sm:gap-2">
+                <Button variant="outline" disabled={testeLoading} onClick={() => setTesteTarget(null)}>Cancelar, não mexer</Button>
+                <Button disabled={testeLoading} onClick={async () => {
+                  setTesteLoading(true);
+                  try {
+                    const next = testeTarget.free_trial_enabled === true ? null : true;
+                    const { error } = await supabase.from("profiles").update({ free_trial_enabled: next }).eq("id", testeTarget.id);
+                    if (error) throw error;
+                    toast.success(next === true ? "Teste grátis liberado para esta pessoa" : "Teste grátis individual removido");
+                    setTesteTarget(null);
+                    qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Erro ao atualizar o teste grátis");
+                  } finally {
+                    setTesteLoading(false);
+                  }
+                }}>
+                  {testeLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Confirmar {testeTarget.free_trial_enabled === true ? "remoção" : "teste grátis"}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!sorteioTarget} onOpenChange={(o) => { if (!o && !sorteioLoading) setSorteioTarget(null); }}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>🎁 Sorteio — kit completo por 30 dias</DialogTitle>
+            <DialogDescription>Confira tudo antes de confirmar. Nada é enviado sem você aprovar abaixo.</DialogDescription>
+          </DialogHeader>
+          {sorteioTarget && (
+            <div className="space-y-4">
+              <div className="rounded-xl border-2 border-primary/50 bg-primary/5 p-3 text-sm space-y-1">
+                <p><strong>Pessoa:</strong> {sorteioTarget.display_name ?? sorteioTarget.email}</p>
+                <p><strong>Ganha:</strong> kit completo (simulado, material/Feed e pré-teste). <strong>Grupo de estudos não incluso</strong> — opcional por +R$ 9,90, chamando no WhatsApp (sem link de pagamento automático).</p>
+                <p><strong>Começa:</strong> hoje · <strong>Termina:</strong> {fimSorteioLabel()} (30 dias)</p>
+                <p><strong>Não é vitalício</strong> e <strong>não registra venda</strong>. Ao vencer, o acesso fecha sozinho.</p>
+                {isPaid(sorteioTarget) && (
+                  <p className="font-bold text-destructive">⚠️ Esta pessoa já pagou (vitalício). O sorteio será recusado para não rebaixar o acesso dela.</p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="sorteio-motivo">Motivo (pode editar)</Label>
+                <div className="flex flex-wrap gap-2 my-2">
+                  {["Vencedora do sorteio", "Mais toques na live"].map((m) => (
+                    <Button key={m} type="button" size="sm" variant={sorteioMotivo === m ? "default" : "outline"}
+                      onClick={() => {
+                        setSorteioMotivo(m);
+                        setSorteioMensagem(mensagemSorteio(sorteioTarget.display_name ?? "", m));
+                      }}>{m}</Button>
+                  ))}
+                </div>
+                <Input id="sorteio-motivo" value={sorteioMotivo} maxLength={120}
+                  placeholder="Ou escreva outro motivo"
+                  onChange={(e) => setSorteioMotivo(e.target.value)} />
+                <p className="text-xs text-muted-foreground mt-1">Outro motivo: escreva aqui e ajuste a mensagem abaixo do seu jeito.</p>
+              </div>
+
+              <div>
+                <Label htmlFor="sorteio-mensagem">Mensagem de boas-vindas no WhatsApp (prévia editável)</Label>
+                <textarea id="sorteio-mensagem" value={sorteioMensagem} rows={12}
+                  onChange={(e) => setSorteioMensagem(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                <label className="mt-2 flex items-start gap-2 text-sm font-semibold">
+                  <input type="checkbox" checked={sorteioEnviar} onChange={(e) => setSorteioEnviar(e.target.checked)} className="mt-1 h-4 w-4" />
+                  Aprovo enviar esta mensagem no WhatsApp dela ao confirmar
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {sorteioEnviar
+                    ? "Ao confirmar, o acesso libera e esta mensagem é enviada."
+                    : "Desmarcado: o acesso libera e nenhuma mensagem é disparada."}
+                </p>
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-2">
+                <Button variant="outline" disabled={sorteioLoading} onClick={() => setSorteioTarget(null)}>Cancelar, não mexer</Button>
+                <Button disabled={sorteioLoading || !sorteioMotivo.trim()} onClick={async () => {
+                  setSorteioLoading(true);
+                  try {
+                    const { concederSorteioKit30 } = await import("@/lib/admin-sorteio.server");
+                    const res = await concederSorteioKit30({
+                      data: {
+                        userId: sorteioTarget.id,
+                        motivo: sorteioMotivo.trim(),
+                        mensagem: sorteioMensagem,
+                        enviarMensagem: sorteioEnviar,
+                      },
+                    });
+                    const fim = new Date(res.expiresAt).toLocaleDateString("pt-BR");
+                    toast.success(`🎁 Kit completo liberado por 30 dias, até ${fim}. Nenhuma venda registrada.`, {
+                      description:
+                        res.whatsapp === "enviado" ? "Mensagem de boas-vindas enviada no WhatsApp."
+                        : res.whatsapp === "sem-telefone" ? "Acesso liberado, mas ela não tem telefone no cadastro — mensagem não enviada."
+                        : res.whatsapp === "falhou" ? `Acesso liberado, mas a mensagem falhou: ${res.whatsappErro ?? "erro desconhecido"}`
+                        : "Nenhuma mensagem foi disparada (envio não aprovado).",
+                    });
+                    setSorteioTarget(null);
+                    qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
+                    qc.invalidateQueries({ queryKey: ["admin", "pacotes"] });
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Erro ao conceder o sorteio");
+                  } finally {
+                    setSorteioLoading(false);
+                  }
+                }}>
+                  {sorteioLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Confirmar sorteio de 30 dias
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!releaseTarget} onOpenChange={(o) => { if (!o && !releaseLoading) { setReleaseTarget(null); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{releaseMode === "gratis" ? "Liberar grátis" : "Desbloquear e liberar acesso"}</DialogTitle>
             <DialogDescription>
-              Liberar acesso para <strong>{releaseTarget?.display_name ?? releaseTarget?.email}</strong>.
-              Informe o motivo e até quando o acesso vale.
+              {releaseMode === "gratis"
+                ? <>Liberação sem pagamento para <strong>{releaseTarget?.display_name ?? releaseTarget?.email}</strong>. Não cria venda nem registra Pix/manual.</>
+                : <>Desbloquear <strong>{releaseTarget?.display_name ?? releaseTarget?.email}</strong> mantendo o motivo informado abaixo.</>}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -3849,7 +4069,7 @@ export function UsersPanel() {
                     expiresAt: releaseDate ? `${releaseDate}T23:59:59` : null,
                   },
                 });
-                toast.success("Acesso liberado com sucesso!");
+                toast.success(releaseMode === "gratis" ? "Acesso grátis liberado. Nenhum pagamento foi registrado." : "Conta desbloqueada e acesso liberado.");
                 setReleaseTarget(null);
                 qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
               } catch (err) {
@@ -3866,7 +4086,7 @@ export function UsersPanel() {
                   <SelectValue placeholder="Selecione o motivo" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="pago">Pagou</SelectItem>
+                  {releaseMode === "desbloquear" && <SelectItem value="pago">Pagou (já era o motivo dela)</SelectItem>}
                   <SelectItem value="interno">Liberado internamente</SelectItem>
                   <SelectItem value="campanha">Campanha</SelectItem>
                   <SelectItem value="sorteio">Sorteio</SelectItem>
@@ -3885,23 +4105,31 @@ export function UsersPanel() {
                 Deixe em branco para manter a data atual ou calcular pelo plano.
               </p>
             </div>
-            <DialogFooter>
-              <Button type="submit" disabled={releaseLoading} className="w-full">
+            <div className="rounded-xl border border-border/50 bg-muted/30 p-3 text-sm space-y-1">
+              <p className="font-bold">Confira antes de confirmar</p>
+              <p><strong>Pessoa:</strong> {releaseTarget?.display_name ?? releaseTarget?.email}</p>
+              <p><strong>Ação:</strong> {releaseMode === "gratis" ? "liberar grátis, sem registrar pagamento" : "desbloquear e liberar o acesso"}</p>
+              <p><strong>Motivo:</strong> {{ pago: "Pagou", interno: "Liberado internamente", campanha: "Campanha", sorteio: "Sorteio" }[releaseReason] ?? releaseReason}</p>
+              <p><strong>Vale até:</strong> {releaseDate ? new Date(`${releaseDate}T12:00:00`).toLocaleDateString("pt-BR") : "data atual/plano"}</p>
+            </div>
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button type="button" variant="outline" disabled={releaseLoading} onClick={() => setReleaseTarget(null)}>Cancelar, não mexer</Button>
+              <Button type="submit" disabled={releaseLoading}>
                 {releaseLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Liberar acesso
+                Confirmar {releaseMode === "gratis" ? "liberação grátis" : "desbloqueio"}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!pixTarget} onOpenChange={(o) => { if (!o) { setPixTarget(null); } }}>
+      <Dialog open={!!pixTarget} onOpenChange={(o) => { if (!o && !pixLoading) { setPixTarget(null); } }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Baixa por confirmação de Pix</DialogTitle>
+            <DialogTitle>Registrar Pix/manual</DialogTitle>
             <DialogDescription>
-              Registrar que <strong>{pixTarget?.display_name ?? pixTarget?.email}</strong> pagou, mesmo sem o comprovante automático
-              (caso de pagamento feito durante o desenvolvimento). Isso cria a transação como CONCLUÍDA e libera o acesso.
+              Use só depois de conferir o pagamento de <strong>{pixTarget?.display_name ?? pixTarget?.email}</strong> fora do caminho automático.
+              Isso registra a compra como concluída e libera o acesso. Se não houve pagamento, volte e use “Liberar grátis”.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -3909,14 +4137,18 @@ export function UsersPanel() {
             onSubmit={async (e) => {
               e.preventDefault();
               if (!pixTarget) return;
+              const parsed = parseFloat(pixAmount.replace(",", "."));
+              if (!Number.isFinite(parsed) || parsed <= 0) {
+                toast.error("Informe o valor conferido do pagamento antes de registrar.");
+                return;
+              }
               setPixLoading(true);
               try {
                 const { registerPixPayment } = await import("@/lib/admin-operations.server");
-                const parsed = parseFloat(pixAmount.replace(",", "."));
                 await registerPixPayment({
                   data: {
                     userId: pixTarget.id,
-                    amount: isNaN(parsed) ? undefined : parsed,
+                    amount: parsed,
                     planType: pixPlan,
                     expiresAt: pixDate ? `${pixDate}T23:59:59` : null,
                   },
@@ -3969,10 +4201,19 @@ export function UsersPanel() {
                 Em branco = calculada automaticamente pelo plano escolhido.
               </p>
             </div>
-            <DialogFooter>
-              <Button type="submit" disabled={pixLoading} className="w-full">
+            <div className="rounded-xl border border-success/40 bg-success/5 p-3 text-sm space-y-1">
+              <p className="font-bold">Confira antes de confirmar</p>
+              <p><strong>Pessoa:</strong> {pixTarget?.display_name ?? pixTarget?.email}</p>
+              <p><strong>Pagamento:</strong> {currency.format(parseFloat(pixAmount.replace(",", ".")) || 0)} · Pix/manual conferido por você</p>
+              <p><strong>Plano:</strong> {pixPlan === "1_month" ? "1 mês legado" : "1 ano"}</p>
+              <p><strong>Vale até:</strong> {pixDate ? new Date(`${pixDate}T12:00:00`).toLocaleDateString("pt-BR") : "calculado pelo plano"}</p>
+              <p className="text-muted-foreground">Efeito: cria a compra concluída e libera o acesso desta pessoa.</p>
+            </div>
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button type="button" variant="outline" disabled={pixLoading} onClick={() => setPixTarget(null)}>Cancelar, não mexer</Button>
+              <Button type="submit" disabled={pixLoading}>
                 {pixLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Confirmar baixa
+                Confirmar registro e liberar
               </Button>
             </DialogFooter>
           </form>
@@ -4472,322 +4713,6 @@ function ContributionsPanel({ dateFrom, dateTo }: { dateFrom: string; dateTo: st
               Próxima
             </Button>
           </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function VideoTutorialsPanel() {
-  const qc = useQueryClient();
-  const [videos, setVideos] = useState<VideoTutorial[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<VideoTutorial | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [url, setUrl] = useState("");
-  const [thumbnailUrl, setThumbnailUrl] = useState("");
-  const [module, setModule] = useState<"hub" | "psicotecnico" | "teorico" | "direcao">("hub");
-
-  useEffect(() => {
-    loadVideos();
-  }, []);
-
-  async function loadVideos() {
-    setLoading(true);
-    const data = await fetchVideoTutorials();
-    setVideos(data.sort((a, b) => a.sort_order - b.sort_order));
-    setLoading(false);
-  }
-
-  function resetForm() {
-    setTitle("");
-    setDescription("");
-    setUrl("");
-    setThumbnailUrl("");
-    setModule("hub");
-    setEditing(null);
-    setShowForm(false);
-  }
-
-  function startEdit(video: VideoTutorial) {
-    setEditing(video);
-    setTitle(video.title);
-    setDescription(video.description);
-    setUrl(video.url);
-    setThumbnailUrl(video.thumbnail_url);
-    setModule(video.module);
-    setShowForm(true);
-  }
-
-  async function handleSave() {
-    if (!title || !url) {
-      toast.error("Título e URL são obrigatórios");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      if (editing) {
-        await updateVideoTutorial(editing.id, {
-          title,
-          description,
-          url,
-          thumbnail_url: thumbnailUrl,
-          module,
-        });
-        toast.success("Vídeo atualizado!");
-      } else {
-        await addVideoTutorial({
-          title,
-          description,
-          url,
-          thumbnail_url: thumbnailUrl,
-          module,
-          sort_order: videos.length,
-        });
-        toast.success("Vídeo adicionado!");
-      }
-      resetForm();
-      await loadVideos();
-      qc.invalidateQueries({ queryKey: ["video-tutorials"] });
-    } catch (error) {
-      toast.error("Erro ao salvar vídeo");
-    }
-    setSaving(false);
-  }
-
-  async function handleDelete(id: string) {
-    if (!confirm("Apagar este vídeo?")) return;
-    
-    try {
-      await deleteVideoTutorial(id);
-      toast.success("Vídeo apagado!");
-      await loadVideos();
-      qc.invalidateQueries({ queryKey: ["video-tutorials"] });
-    } catch (error) {
-      toast.error("Erro ao apagar vídeo");
-    }
-  }
-
-  async function handleMove(id: string, direction: "up" | "down") {
-    const index = videos.findIndex((v) => v.id === id);
-    if (index === -1) return;
-    
-    const newIndex = direction === "up" ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= videos.length) return;
-    
-    const newVideos = [...videos];
-    [newVideos[index], newVideos[newIndex]] = [newVideos[newIndex], newVideos[index]];
-    
-    const orderedIds = newVideos.map((v) => v.id);
-    const { reorderVideoTutorials } = await import("@/lib/video-tutorials");
-    await reorderVideoTutorials(orderedIds);
-    setVideos(newVideos);
-  }
-
-  const moduleLabels = {
-    hub: "Início",
-    psicotecnico: "Psicotécnico",
-    teorico: "Teórico",
-    direcao: "Prático",
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-display font-bold flex items-center gap-2">
-            <Video className="h-5 w-5 text-primary" />
-            Vídeos Tutoriais
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Gerencie os vídeos que aparecem na página inicial
-          </p>
-        </div>
-        <Button 
-          onClick={() => setShowForm(true)}
-          className="gradient-primary"
-        >
-          <Video className="h-4 w-4 mr-2" /> Adicionar Vídeo
-        </Button>
-      </div>
-
-      {/* Form Dialog */}
-      <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{editing ? "Editar Vídeo" : "Adicionar Vídeo"}</DialogTitle>
-            <DialogDescription>
-              Adicione um vídeo do YouTube ou outra plataforma
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Título *</Label>
-              <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex: Como funciona o sistema"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label>Descrição</Label>
-              <Textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Breve descrição do vídeo"
-                rows={2}
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label>URL do Vídeo *</Label>
-              <Input
-                value={url}
-                onChange={(e) => {
-                  const newUrl = e.target.value;
-                  setUrl(newUrl);
-                  // Auto-fetch thumbnail for YouTube URLs
-                  const ytMatch = newUrl.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-                  if (ytMatch && !thumbnailUrl) {
-                    setThumbnailUrl(`https://img.youtube.com/vi/${ytMatch[1]}/maxresdefault.jpg`);
-                  }
-                }}
-                placeholder="https://www.youtube.com/watch?v=... ou https://www.tiktok.com/..."
-              />
-              <p className="text-xs text-muted-foreground">
-                YouTube (busca capa automática), TikTok, Instagram, Facebook ou qualquer URL de vídeo.
-              </p>
-            </div>
-            
-            <div className="space-y-2">
-              <Label>URL da Thumbnail (opcional)</Label>
-              <Input
-                value={thumbnailUrl}
-                onChange={(e) => setThumbnailUrl(e.target.value)}
-                placeholder="Buscada automaticamente do YouTube"
-              />
-              {thumbnailUrl && (
-                <div className="mt-2 rounded-lg overflow-hidden border border-border/40 w-full h-24">
-                  <img src={thumbnailUrl} alt="Prévia da capa" className="w-full h-full object-cover" />
-                </div>
-              )}
-            </div>
-            
-            <div className="space-y-2">
-              <Label>Módulo</Label>
-              <Select value={module} onValueChange={(v) => setModule(v as any)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="hub">Início</SelectItem>
-                  <SelectItem value="psicotecnico">Psicotécnico</SelectItem>
-                  <SelectItem value="teorico">Teórico</SelectItem>
-                  <SelectItem value="direcao">Prático</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={resetForm}>
-              Cancelar
-            </Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-              {editing ? "Salvar" : "Adicionar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Videos List */}
-      {loading ? (
-        <div className="flex justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>
-      ) : videos.length === 0 ? (
-        <div className="glass rounded-2xl p-8 text-center">
-          <Video className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground">
-            Nenhum vídeo cadastrado. Clique em "Adicionar Vídeo" para começar.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {videos.map((video, index) => (
-            <div
-              key={video.id}
-              className="glass rounded-xl p-4 flex items-center gap-4"
-            >
-              <div className="w-32 h-20 rounded-lg overflow-hidden bg-background/50 shrink-0">
-                {video.thumbnail_url ? (
-                  <img 
-                    src={video.thumbnail_url} 
-                    alt={video.title}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Play className="h-8 w-8 text-muted-foreground" />
-                  </div>
-                )}
-              </div>
-              
-              <div className="flex-1 min-w-0">
-                <h3 className="font-semibold truncate">{video.title}</h3>
-                <p className="text-xs text-muted-foreground truncate">
-                  {video.description || "Sem descrição"}
-                </p>
-                <div className="flex items-center gap-2 mt-1">
-                  <Badge variant="outline" className="text-xs">
-                    {moduleLabels[video.module]}
-                  </Badge>
-                </div>
-              </div>
-              
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleMove(video.id, "up")}
-                  disabled={index === 0}
-                >
-                  <ChevronUp className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleMove(video.id, "down")}
-                  disabled={index === videos.length - 1}
-                >
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => startEdit(video)}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDelete(video.id)}
-                  className="text-destructive hover:text-destructive"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ))}
         </div>
       )}
     </div>
