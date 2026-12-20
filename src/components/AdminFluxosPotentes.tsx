@@ -88,6 +88,23 @@ export function AdminFluxosPotentes() {
         </span>
       </div>
 
+      <div className={`flex flex-wrap items-center gap-3 rounded-2xl border-4 p-4 ${cfg.followupRecuperacaoAtivo ? "border-red-500 bg-red-50" : "border-gray-400 bg-gray-50"}`}>
+        <strong className="text-base">🚨 Emergência — follow-up e recuperação</strong>
+        <button type="button"
+          className={`rounded-full px-5 py-2 text-sm font-black text-white ${cfg.followupRecuperacaoAtivo ? "bg-red-600" : "bg-green-600"}`}
+          onClick={() => void salvar({ ...cfg, followupRecuperacaoAtivo: !cfg.followupRecuperacaoAtivo },
+            cfg.followupRecuperacaoAtivo
+              ? "Follow-up e recuperação DESLIGADOS agora. Os outros disparos continuam como estão."
+              : "Follow-up e recuperação liberados (ainda precisa geral + fluxo + coluna + sua aprovação).")}>
+          {cfg.followupRecuperacaoAtivo ? "⛔ DESLIGAR follow-up/recuperação AGORA" : "▶ Ligar follow-up/recuperação"}
+        </button>
+        <span className="text-xs font-semibold">
+          {cfg.followupRecuperacaoAtivo
+            ? "Ligado. Um toque desliga só follow-up e recuperação, sem mexer nos outros disparos."
+            : "DESLIGADO (nasce assim): follow-up e recuperação não disparam. Os outros disparos não são afetados."}
+        </span>
+      </div>
+
       <div className="flex flex-wrap items-end gap-3 rounded-xl border-2 border-green-400 p-3">
         <strong className="text-sm">Fila anti-ban (protege seu número)</strong>
         <label className="text-xs font-semibold">Pessoas por rodada (máx. 2)

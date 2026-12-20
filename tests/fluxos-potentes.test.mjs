@@ -18,6 +18,7 @@ const pessoa = (extra = {}) => ({
 const tudoLigado = () => {
   const cfg = parseConfigGestao(structuredClone(CONFIG_PADRAO));
   cfg.disparoGeral = true;
+  cfg.followupRecuperacaoAtivo = true;
   cfg.colunas.forEach((c) => (c.ativo = true));
   cfg.fluxos.forEach((f) => {
     f.ativo = true;
@@ -274,4 +275,17 @@ test("fila alternada: 1 atrasado 15dias + 1 do dia, a cada 30min, 08–20", asyn
   // 19h30 Brasília ainda pode; 20h não
   assert.equal(podeEnviarFilaAgora(cfg, null, new Date("2026-12-20T22:30:00Z")).pode, true);
   assert.equal(podeEnviarFilaAgora(cfg, null, new Date("2026-12-20T23:00:00Z")).pode, false);
+});
+
+test("emergência: nasce desligado, para só follow-up/recuperação", () => {
+  assert.equal(CONFIG_PADRAO.followupRecuperacaoAtivo, false);
+  assert.equal(parseConfigGestao(null).followupRecuperacaoAtivo, false);
+  const cfg = tudoLigado();
+  cfg.followupRecuperacaoAtivo = false;
+  for (const id of ["followup-oferta", "recuperacao-pendente"]) {
+    const f = cfg.fluxos.find((x) => x.id === id);
+    assert.equal(podeDisparar(cfg, f, primeiroTexto(f), null, MEIO_DIA_BR).pode, false, id);
+  }
+  const compra = cfg.fluxos.find((x) => x.id === "compra-boas-vindas");
+  assert.equal(podeDisparar(cfg, compra, primeiroTexto(compra), null, MEIO_DIA_BR).pode, true);
 });
