@@ -142,6 +142,12 @@ export const Route = createFileRoute("/api/pix/create")({
                 valorCentavos: Math.round(amount * 100),
                 compradora: { userId, nome: profileName, email: profileEmail, cpf: profileCpf, telefone: profilePhone },
               });
+              // Parcerias: repasse pendente (ex.: Yasmim R$ 5 todas as vendas).
+              const { registrarRepassesParceriasPendentes } = await import("@/lib/parcerias-venda.server");
+              await registrarRepassesParceriasPendentes({
+                ref: body?.ref, transacaoId: pix.txid,
+                valorCentavos: Math.round(amount * 100), origem: "pix",
+              });
             } catch (saveErr) {
               console.warn("Não foi possível salvar transação:", (saveErr as Error).message);
               return new Response(JSON.stringify({ error: "Não foi possível gerar a cobrança. Tente de novo." }), {

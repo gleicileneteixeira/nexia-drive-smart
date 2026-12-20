@@ -110,6 +110,8 @@ export const Route = createFileRoute("/api/pix/status")({
             }
             { const { confirmarComissaoAfiliada } = await import("@/lib/afiliadas-venda.server");
               await confirmarComissaoAfiliada(txid); }
+            { const { confirmarRepassesParcerias } = await import("@/lib/parcerias-venda.server");
+              await confirmarRepassesParcerias({ transacaoId: txid, valorCentavos: Math.round(Number(tx.amount) * 100), origem: "pix" }); }
             if (transicionou) {
               try {
                 const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");

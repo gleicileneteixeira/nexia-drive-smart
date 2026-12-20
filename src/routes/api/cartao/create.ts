@@ -140,6 +140,11 @@ export const Route = createFileRoute("/api/cartao/create")({
             compradora: { userId, nome: profile.display_name, email: profile.email ?? customer.email,
               cpf: profile.cpf ?? customer.cpf, telefone: profile.phone ?? customer.phone },
           });
+          const { registrarRepassesParceriasPendentes } = await import("@/lib/parcerias-venda.server");
+          await registrarRepassesParceriasPendentes({
+            ref: body?.ref, transacaoId: txid,
+            valorCentavos: Math.round(amount * 100), origem: "cartao",
+          });
 
           // Libera só confirmando na Efí (paid + valor inteiro do
           // pedido + perfil ativado e conferido), nunca só pelo
