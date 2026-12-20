@@ -47,7 +47,7 @@ export function PainelAfiliada({ afiliada = null, vendas = [], pixAutomaticoLiga
     return (
       <section className="mx-auto max-w-2xl space-y-4 p-4">
         <header>
-          <h1 className="font-display text-2xl font-bold">Seja afiliada 💸</h1>
+          <h1 className="font-display text-2xl font-bold">Indique e ganhe 💸</h1>
           <p className="text-sm text-muted-foreground">
             Indique o CNH Fora da Caixinha pelo seu link e ganhe <strong>{COMISSAO_PCT}% de cada venda</strong>:
             no kit de {fmtBRL(VALOR_BASE_CENTAVOS)} são <strong>{fmtBRL(comissaoCentavos(VALOR_BASE_CENTAVOS))}</strong> direto no seu Pix.
@@ -67,7 +67,7 @@ export function PainelAfiliada({ afiliada = null, vendas = [], pixAutomaticoLiga
           setCriada({ ...form, codigo: gerarCodigo(form.nome, Math.random().toString(36).slice(2, 8)), ativa: true, aprovada: false });
           setChave(form.chavePix); setTipo(form.chavePixTipo); setBanco(form.bancoNome ?? "");
         }}>
-          <h2 className="font-bold">Seu cadastro de afiliada</h2>
+          <h2 className="font-bold">Seu cadastro — Indique e ganhe</h2>
           <input className={inputCls} placeholder="Seu nome completo" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
           <input className={inputCls} placeholder="Seu e-mail" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <input className={inputCls} placeholder="Seu WhatsApp com DDD" value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} />
@@ -92,7 +92,7 @@ export function PainelAfiliada({ afiliada = null, vendas = [], pixAutomaticoLiga
   return (
     <section className="mx-auto max-w-3xl space-y-4 p-4">
       <header>
-        <h1 className="font-display text-2xl font-bold">Meu painel de afiliada 💸</h1>
+        <h1 className="font-display text-2xl font-bold">Indique e ganhe 💸</h1>
         <p className="text-sm text-muted-foreground">
           Oi, {nomeCurto(afiliadaAtual.nome)}! Comissão de <strong>{COMISSAO_PCT}% sobre o valor realmente pago</strong>.
           {!afiliadaAtual.aprovada && " Seu link já foi gerado e seu cadastro está aguardando aprovação para a comissão valer."}

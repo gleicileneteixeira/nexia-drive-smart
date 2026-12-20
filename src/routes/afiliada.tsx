@@ -7,5 +7,5 @@ import { PainelAfiliada } from "@/components/PainelAfiliada";
 // autenticado. Sem isso, a tela mostra o cadastro (nenhum Pix é enviado aqui).
 export const Route = createFileRoute("/afiliada")({
   component: () => <PainelAfiliada />,
-  head: () => ({ meta: [{ title: "Meu painel de afiliada — CNH Fora da Caixinha" }] }),
+  head: () => ({ meta: [{ title: "Indique e ganhe — CNH Fora da Caixinha" }] }),
 });

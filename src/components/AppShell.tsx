@@ -840,7 +840,7 @@ export function AppShell() {
                         className="flex items-center gap-2 cursor-pointer rounded-xl"
                       >
                         <ShoppingBag className="h-4 w-4" />
-                        <span>Afiliada — ganhe 15%</span>
+                        <span>Indique e ganhe — 15%</span>
                       </DropdownMenuItem>
                       <div>
                         <DropdownMenuSeparator />
