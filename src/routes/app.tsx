@@ -11,7 +11,6 @@ import { InstalarAppPrimeiroAcesso, BotaoBaixarApp } from "@/components/Instalar
 import { useAcessoOferta } from "@/lib/entitlements";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { NativePdfModal } from "@/components/NativePdfModal";
-import { RankingAprovacao } from "@/components/RankingAprovacao";
 import { RankingUsuarios } from "@/components/RankingUsuarios";
 import { ScoreProntidao } from "@/components/ScoreProntidao";
 import { HCarousel } from "@/components/HCarousel";
@@ -177,8 +176,6 @@ function ModuleHub({
   onSelect: (mod: "teorico" | "psicotecnico" | "direcao") => void;
   temMaterial: boolean;
 }) {
-  const { profile } = useAuth();
-
   return (
     <div className="relative mx-auto max-w-5xl space-y-5 px-4 py-4 text-center sm:py-6 md:space-y-6 md:py-8">
       <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-48 w-full max-w-3xl -translate-x-1/2">
@@ -195,59 +192,9 @@ function ModuleHub({
           O que você deseja estudar?
         </h1>
         <p className="text-sm text-muted-foreground">
-          Escolha um módulo para começar sua preparação.
+          Escolha a categoria na setinha do topo ou na barra de baixo.
         </p>
       </motion.header>
-
-      <div className="flex flex-wrap justify-center gap-3 sm:gap-5">
-        {temMaterial && (
-        <motion.button
-          type="button"
-          initial={{ opacity: 0, scale: 0.85 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, delay: 0.05 }}
-          onClick={() => onSelect("psicotecnico")}
-          aria-label="Estudar Psicotécnico"
-          className="group flex h-28 w-28 flex-col items-center justify-center gap-2 rounded-full border border-pink-400/25 bg-pink-500/10 text-pink-300 shadow-lg shadow-pink-950/20 backdrop-blur-xl transition duration-200 hover:scale-105 hover:bg-pink-500/15 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:h-32 sm:w-32"
-        >
-          <Brain className="h-7 w-7 transition-transform group-hover:scale-110" />
-          <span className="text-xs font-bold sm:text-sm">Psicotécnico</span>
-        </motion.button>
-        )}
-
-        <motion.button
-          type="button"
-          initial={{ opacity: 0, scale: 0.85 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, delay: 0.1 }}
-          onClick={() => onSelect("teorico")}
-          aria-label="Estudar Teórico"
-          className="group flex h-28 w-28 flex-col items-center justify-center gap-2 rounded-full border border-primary/25 bg-primary/10 text-primary shadow-lg shadow-primary/10 backdrop-blur-xl transition duration-200 hover:scale-105 hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:h-32 sm:w-32"
-        >
-          <BookOpen className="h-7 w-7 transition-transform group-hover:scale-110" />
-          <span className="text-xs font-bold sm:text-sm">Teórico</span>
-        </motion.button>
-
-        {temMaterial && (
-        <motion.button
-          type="button"
-          initial={{ opacity: 0, scale: 0.85 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, delay: 0.15 }}
-          onClick={() => onSelect("direcao")}
-          aria-label="Estudar Direção Prática"
-          className="group flex h-28 w-28 flex-col items-center justify-center gap-1 rounded-full border border-white/10 bg-white/5 text-muted-foreground backdrop-blur-xl transition duration-200 hover:scale-105 hover:border-primary/40 hover:text-foreground sm:h-32 sm:w-32"
-        >
-          <TrafficCone className="h-7 w-7 transition-transform group-hover:scale-110" />
-          <span className="text-xs font-bold sm:text-sm">Direção Prática</span>
-          <span className="text-[9px] font-semibold uppercase tracking-wide text-primary-glow">Acessar</span>
-        </motion.button>
-        )}
-      </div>
-
-      <div className="mx-auto max-w-4xl">
-        <RankingAprovacao userUF={profile?.uf} />
-      </div>
 
       <div className="mx-auto max-w-4xl">
         <RankingUsuarios />
