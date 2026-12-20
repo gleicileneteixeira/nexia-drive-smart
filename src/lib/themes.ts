@@ -11,8 +11,8 @@ export interface ThemeConfig {
 export const themes: Record<ThemeName, ThemeConfig> = {
   dark: {
     name: "dark",
-    label: "Escuro",
-    description: "Tema escuro em tons de slate",
+    label: "Rosa escuro",
+    description: "Tema rosa escuro",
     icon: "🌙",
     variables: {
       "--background": "oklch(0.15 0.04 290)",
@@ -49,8 +49,8 @@ export const themes: Record<ThemeName, ThemeConfig> = {
   },
   light: {
     name: "light",
-    label: "Claro",
-    description: "Tema claro com alto contraste",
+    label: "Rosa claro",
+    description: "Tema rosa claro",
     icon: "☀️",
     variables: {
       "--background": "oklch(0.98 0.004 250)",
@@ -59,9 +59,9 @@ export const themes: Record<ThemeName, ThemeConfig> = {
       "--card-foreground": "oklch(0.20 0.02 260)",
       "--popover": "oklch(1 0 0)",
       "--popover-foreground": "oklch(0.20 0.02 260)",
-      "--primary": "oklch(0.52 0.18 250)",
+      "--primary": "oklch(0.55 0.22 350)",
       "--primary-foreground": "oklch(0.99 0 0)",
-      "--primary-glow": "oklch(0.62 0.16 265)",
+      "--primary-glow": "oklch(0.68 0.20 350)",
       "--pink-accent": "oklch(0.62 0.20 350)",
       "--secondary": "oklch(0.94 0.01 250)",
       "--secondary-foreground": "oklch(0.25 0.02 260)",
@@ -77,8 +77,8 @@ export const themes: Record<ThemeName, ThemeConfig> = {
       "--destructive-foreground": "oklch(0.99 0 0)",
       "--border": "oklch(0.84 0.012 255)",
       "--input": "oklch(0.88 0.01 255)",
-      "--ring": "oklch(0.52 0.18 250)",
-      "--chart-1": "oklch(0.52 0.18 250)",
+      "--ring": "oklch(0.55 0.22 350)",
+      "--chart-1": "oklch(0.55 0.22 350)",
       "--chart-2": "oklch(0.49 0.15 150)",
       "--chart-3": "oklch(0.72 0.14 75)",
       "--chart-4": "oklch(0.55 0.20 25)",
