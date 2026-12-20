@@ -22,7 +22,12 @@ function LandingPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!loading && user && profile) {
+    // A raiz é a primeira tela pública: a landing aprovada, sem valores.
+    // Só o app instalado (source=pwa) entra direto na plataforma.
+    const isPwa =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("source") === "pwa";
+    if (isPwa && !loading && user && profile) {
       if (profile.status === "ativo" && !isProfileExpired(profile)) {
         navigate({ to: "/app", replace: true });
       } else if (profile.status === "pendente_pagamento" || isProfileExpired(profile)) {
