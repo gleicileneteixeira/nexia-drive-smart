@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchLibraryItems, definirPrivadoLibraryItem, excluirLibraryItem, trocarCapaLibraryItem, SUPER_ADMIN_EMAIL, CRONOGRAMA_BOOK_KEY, fetchCronogramaBookId, type LibraryItem } from "@/lib/library";
 import { FeedItemForm } from "@/components/FeedPostarForm";
+import { VideoTutorialsPanel } from "@/components/FeedVideosTutoriais";
 import { supabase } from "@/integrations/supabase/client";
 import {
   fetchSocialCounts,
@@ -43,6 +44,7 @@ import {
   ImagePlus,
   ArrowUp,
   ArrowDown,
+  Video,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { baixarArquivo, nomeArquivoPdf } from "@/lib/download";
@@ -103,6 +105,7 @@ function BibliotecaPage() {
 
   // Formulário de postar/editar dentro do Feed (só super admin).
   const [formulario, setFormulario] = useState<{ editing: LibraryItem | null } | null>(null);
+  const [videosAbertos, setVideosAbertos] = useState(false);
   const { data: cronogramaBookId = null } = useQuery({
     queryKey: ["admin", "cronograma-book"],
     queryFn: fetchCronogramaBookId,
@@ -347,7 +350,7 @@ function BibliotecaPage() {
     <div className="mx-auto w-full max-w-[1150px] px-2 sm:px-4 py-3 md:py-5 space-y-4">
       <header>
         {/* Busca pela descrição e hashtags (ex.: cadeirinha, #placas) */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <input
@@ -386,6 +389,12 @@ function BibliotecaPage() {
           <button type="button" onClick={() => setFormulario({ editing: null })}
             className="h-11 px-4 rounded-full font-bold text-sm flex items-center gap-2 shrink-0 cursor-pointer bg-primary text-primary-foreground shadow-glow">
             <Plus className="h-4 w-4" /> Postar
+          </button>
+        )}
+        {isSuper && (
+          <button type="button" onClick={() => setVideosAbertos((v) => !v)} aria-expanded={videosAbertos}
+            className="h-11 px-4 rounded-full font-bold text-sm flex items-center gap-2 shrink-0 cursor-pointer border border-primary/40 bg-primary/10 text-primary">
+            <Video className="h-4 w-4" /> Vídeos
           </button>
         )}
         </div>
@@ -577,6 +586,12 @@ function BibliotecaPage() {
               void queryClient.invalidateQueries({ queryKey: ["library"] });
             }}
           />
+        </section>
+      )}
+
+      {isSuper && videosAbertos && (
+        <section aria-label="Vídeos da tela inicial" className="glass rounded-3xl p-4 sm:p-6">
+          <VideoTutorialsPanel />
         </section>
       )}
 

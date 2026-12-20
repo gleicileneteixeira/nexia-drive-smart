@@ -9,8 +9,9 @@ import {
   type Question,
   type Category,
 } from "@/data/questions";
-import { PRE_TESTE_TOTAL, PRE_TESTE_PASS_SCORE } from "@/lib/pre-teste";
+import { PRE_TESTE_TOKEN, PRE_TESTE_TOTAL, PRE_TESTE_PASS_SCORE } from "@/lib/pre-teste";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
+import { useVerComoUsuaria } from "@/lib/ver-como";
 import { normalizePhone } from "@/lib/viperconnect";
 import { Placa } from "@/components/Placa";
 import { OptionImage } from "@/components/OptionImage";
@@ -33,9 +34,8 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 
-// Pré-teste por link: banco fixo (PRE_TESTE_IDS), cada tentativa
-// sorteia 30 delas, sem repetir e sem cair duas do mesmo grupo (mesmo fato,
-// ex.: as 5 de instrumentos do painel). NÃO aparece em nenhum menu, aba ou tela do
+// Pré-teste por link: banco fixo de 90 questões (PRE_TESTE_IDS), cada tentativa
+// sorteia 30 delas, sem repetir. NÃO aparece em nenhum menu, aba ou tela do
 // app — só abre quem tem o link com o código certo.
 // Regra de resultado: quem abre pelo link NÃO vê o resultado na tela — a tela
 // final só avisa que o resultado foi enviado, e o resultado completo (acertos,
@@ -63,12 +63,7 @@ function getMemoryHook(q: Question): string {
   return CATEGORY_HOOKS[q.category];
 }
 
-/**
- * Sorteia 30 questões do banco do pré-teste, sem repetir e sem cair duas
- * do mesmo `group` (variantes do mesmo fato nunca juntas, igual ao
- * simulado geral). Se o banco um dia ficar pequeno demais para fechar 30
- * respeitando os grupos, completa com as restantes para nunca travar.
- */
+/** Sorteia 30 questões do banco de 90 do pré-teste, sem repetir. */
 function drawPreTeste(): Question[] {
   const byId = new Map(getQuestionBank().map((q) => [q.id, q]));
   const ids = [...PRE_TESTE_IDS];
@@ -76,25 +71,11 @@ function drawPreTeste(): Question[] {
     const j = Math.floor(Math.random() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
-  const picked: Question[] = [];
-  const usedGroups = new Set<string>();
-  const skipped: Question[] = [];
-  for (const id of ids) {
-    if (picked.length >= PRE_TESTE_TOTAL) break;
-    const q = byId.get(id);
-    if (!q) continue;
-    if (q.group && usedGroups.has(q.group)) {
-      skipped.push(q);
-      continue;
-    }
-    if (q.group) usedGroups.add(q.group);
-    picked.push(q);
-  }
-  for (const q of skipped) {
-    if (picked.length >= PRE_TESTE_TOTAL) break;
-    picked.push(q);
-  }
-  return picked.map(shuffleOptions);
+  return ids
+    .slice(0, PRE_TESTE_TOTAL)
+    .map((id) => byId.get(id))
+    .filter((q): q is Question => !!q)
+    .map(shuffleOptions);
 }
 
 function validWhatsApp(raw: string): boolean {
@@ -107,25 +88,13 @@ type SendStatus = "idle" | "sending" | "sent" | "error";
 
 export function SimuladoPreTeste({ codigo }: { codigo: string }) {
   const { user, profile } = useAuth();
-  const isSuper = user?.email === SUPER_ADMIN_EMAIL;
-
-  // Link válido por 24h: a conferência é no servidor (assinatura + prazo).
-  const [linkStatus, setLinkStatus] = useState<"checking" | "valid" | "expired" | "invalid">("checking");
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { validatePreTesteCodigo } = await import("@/lib/admin-operations.server");
-        const res = await validatePreTesteCodigo({ data: { codigo } });
-        if (!cancelled) setLinkStatus(res.status);
-      } catch {
-        if (!cancelled) setLinkStatus("invalid");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [codigo]);
+  const isSuperReal = user?.email === SUPER_ADMIN_EMAIL;
+  // Pré-teste Admin x Usuária: Admin (super logada, Ver como Admin) vê o
+  // gabarito na hora — é o de live/divulgação. Usuária (aluna pelo link, ou
+  // super em Ver como Usuária) só vê o resultado no final, pelo WhatsApp.
+  const verComoUsuaria = useVerComoUsuaria(isSuperReal);
+  const isSuper = isSuperReal && !verComoUsuaria;
+  const valid = codigo === PRE_TESTE_TOKEN;
 
   const [phase, setPhase] = useState<Phase>("intro");
   const [name, setName] = useState("");
@@ -248,29 +217,20 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, isSuper]);
 
-  if (linkStatus !== "valid") {
-    const expired = linkStatus === "expired";
+  if (!valid) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
         <div className="glass rounded-3xl p-8 shadow-card">
-          <h1 className="text-xl font-display font-bold mb-2">
-            {linkStatus === "checking" ? "Verificando o link…" : expired ? "Este link expirou" : "Link inválido"}
-          </h1>
+          <h1 className="text-xl font-display font-bold mb-2">Link inválido</h1>
           <p className="text-sm text-muted-foreground mb-6">
-            {linkStatus === "checking"
-              ? "Um instante."
-              : expired
-                ? "Este link do pré-teste valia por 24 horas e já venceu. Peça um link novo para quem te enviou."
-                : "Este link do pré-teste não existe ou foi alterado. Peça o link atualizado para quem te enviou."}
+            Este link do pré-teste não existe ou foi alterado. Peça o link atualizado para quem te enviou.
           </p>
-          {linkStatus !== "checking" && (
-            <Link
-              to="/"
-              className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground shadow"
-            >
-              Voltar ao início
-            </Link>
-          )}
+          <Link
+            to="/"
+            className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground shadow"
+          >
+            Voltar ao início
+          </Link>
         </div>
       </div>
     );
@@ -286,7 +246,7 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
             <ClipboardCheck className="h-8 w-8 text-primary-glow" />
           </div>
           <p className="text-xs uppercase tracking-widest text-primary-glow font-semibold">CNH Fora da Caixinha</p>
-          <h1 className="text-2xl md:text-3xl font-display font-bold mt-1">Pré-teste</h1>
+          <h1 className="text-2xl md:text-3xl font-display font-bold mt-1">{isSuper ? "Pré-teste Admin" : "Pré-teste Usuária"}</h1>
           <p className="text-sm text-muted-foreground mt-2">
             {PRE_TESTE_TOTAL} questões sorteadas do banco do pré-teste, como na prova oficial.
             Mínimo {PRE_TESTE_PASS_SCORE} acertos para passar.
@@ -294,7 +254,7 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
 
           {isSuper ? (
             <p className="text-sm mt-4 rounded-xl border border-primary/30 bg-primary/10 p-3">
-              Você está logada como super admin: o resultado aparece na tela ao final.
+              <strong>Pré-teste Admin — para live e divulgação:</strong> gabarito e explicação aparecem na hora, a cada questão, e o resultado completo no final.
             </p>
           ) : (
             <div className="mt-6 text-left space-y-4">
@@ -326,7 +286,7 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
                   className="mt-1 w-full h-11 rounded-2xl border border-border bg-background px-3 text-sm"
                 />
                 <p className="text-xs text-muted-foreground mt-1.5">
-                  O resultado e as questões que você errar chegam no seu WhatsApp ao final — nada aparece na tela.
+                  <strong>Pré-teste Usuária:</strong> sem gabarito durante as questões. O resultado e as que você errar chegam no seu WhatsApp só no final.
                 </p>
                 {phoneTouched && phone.trim() !== "" && !validWhatsApp(phone) && (
                   <p className="text-xs text-destructive mt-1">Confira o número: use DDD + número (ex.: 11999999999).</p>
