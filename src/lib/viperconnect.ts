@@ -36,7 +36,7 @@ const VIPER_KEYS = [
  * UMA mensagem — o split de caixas acontece apenas em linha em branco.
  */
 export const WELCOME_ACCESS_DEFAULT =
-  "🔐 *Seus dados de acesso* — tire um print e guarde!\n👤 Usuário / Acesso: {email}\n🔒 Senha: a que você criou no cadastro\n⚠️ Esqueceu? Mande aqui a palavra *SENHA* que eu gero uma nova na hora.";
+  "🔐 *Seus dados de acesso* — tire um print e guarde!\n👤 Usuário: seu CPF ou e-mail cadastrado\n🔒 Senha: a que você criou no cadastro\n⚠️ Esqueceu? Toque em *Resgatar minha senha* na tela de login que enviamos um código para o seu WhatsApp cadastrado.";
 
 export async function getViperConnectSettings(): Promise<ViperConnectSettings> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -178,7 +178,7 @@ export interface WaTemplate {
 export const WA_TEMPLATE_META: Record<WaTemplateKey, { title: string; description: string }> = {
   reset: {
     title: "Reset de senha",
-    description: "Gera senha temporária e envia no WhatsApp (use {senha} e {email} no texto).",
+    description: "Reset manual do admin: gera senha temporária e envia no WhatsApp (use {senha} e {email} no texto).",
   },
   reminder: {
     title: "Lembrete de estudo",
@@ -195,7 +195,7 @@ export const WA_TEMPLATE_META: Record<WaTemplateKey, { title: string; descriptio
 };
 
 export const WA_DEFAULT_MESSAGES: Record<WaTemplateKey, string> = {
-  reset: "Olá {nome}! Tudo bem? 🔑\n\nSegue sua senha temporária da CNH Fora da Caixinha:\n\n👤 Usuário / Acesso: {email}\n🔒 Senha: *{senha}*\n\nEntre com ela + seu e-mail de login e crie uma nova senha em seguida.",
+  reset: "Olá {nome}! Tudo bem? 🔑\n\nSegue sua senha temporária da CNH Fora da Caixinha:\n\n👤 Usuário: seu CPF ou e-mail cadastrado ({email})\n🔒 Senha temporária: *{senha}*\n\nEntre com ela e crie uma nova senha em seguida. Depois, seu login é CPF ou e-mail cadastrado + a senha que você criou.",
   reminder: "Olá {nome}! 📚 Sua meta de leitura de hoje na CNH Fora da Caixinha está te esperando. Bora manter o ritmo? 💪",
   billing: "Olá {nome}! ⚠️ Seu acesso à CNH Fora da Caixinha está pendente de pagamento ou expirado. Regularize para continuar estudando. Qualquer dúvida, chama aqui! 💳",
   abandoned: "Olá {nome}! 👋 Vimos que você criou sua conta na CNH Fora da Caixinha mas ainda não concluiu o pagamento. Sua vaga continua reservada! Precisa de ajuda? Chama aqui. 🚀",

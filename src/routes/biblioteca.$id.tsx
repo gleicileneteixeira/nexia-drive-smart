@@ -1,10 +1,12 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { fetchLibraryItem, fetchPdfModos, type LibraryItem, type PdfModo } from "@/lib/library";
+import { fetchLibraryItem, SUPER_ADMIN_EMAIL, type LibraryItem } from "@/lib/library";
 import { ArrowLeft, ExternalLink, Loader2, Lock, Volume2, VolumeX, ArrowRight, BookOpen, Download } from "lucide-react";
-import { PdfReader } from "@/components/PdfReader";
 import { GateAcesso } from "@/components/GateAcesso";
-import { PdfFlipbook } from "@/components/PdfFlipbook";
+import { PdfLivrinhoFeed } from "@/components/PdfLivrinhoFeed";
+import { narrarTextoPdf, pararNarracaoPdf } from "@/lib/narracao-pdf";
+import { useAuth } from "@/hooks/use-auth";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { baixarArquivo, nomeArquivoPdf } from "@/lib/download";
 import { useState, useEffect, useRef } from "react";
@@ -61,13 +63,15 @@ function playSwoosh() {
 
 function ItemViewer() {
   const { id } = Route.useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const isSuper = user?.email === SUPER_ADMIN_EMAIL;
+  // Privado/rascunho: fetchLibraryItem devolve null para aluna (link
+  // direto barrado antes de assinar URL); super admin abre normal.
   const { data: item, isLoading } = useQuery({
-    queryKey: ["library", id],
-    queryFn: () => fetchLibraryItem(id),
+    queryKey: ["library", id, isSuper],
+    queryFn: () => fetchLibraryItem(id, { isSuperAdmin: isSuper }),
   });
-  const { data: pdfModos } = useQuery({ queryKey: ["pdf-modos"], queryFn: fetchPdfModos });
-  const [modoOverride, setModoOverride] = useState<PdfModo | null>(null);
-  const pdfModo: PdfModo = modoOverride ?? pdfModos?.[id] ?? "livrinho";
 
   if (isLoading) {
     return (
@@ -141,25 +145,24 @@ function ItemViewer() {
       ) : (
         <>
           {item.item_type === "pdf" && (
-            <div className="space-y-3">
-              <div className="flex justify-center gap-2">
-                <button type="button" onClick={() => setModoOverride("livrinho")}
-                  className={`px-4 py-1.5 rounded-full text-sm font-semibold ${pdfModo === "livrinho" ? "gradient-primary text-primary-foreground" : "glass text-muted-foreground"}`}>
-                  📖 Livrinho
-                </button>
-                <button type="button" onClick={() => setModoOverride("normal")}
-                  className={`px-4 py-1.5 rounded-full text-sm font-semibold ${pdfModo === "normal" ? "gradient-primary text-primary-foreground" : "glass text-muted-foreground"}`}>
-                  PDF normal
-                </button>
-              </div>
-              {pdfModo === "livrinho" ? (
-                <PdfFlipbook url={item.url} title={item.title} />
-              ) : (
-                <div className="h-[calc(100dvh-7rem)] min-h-[520px]">
-                  <PdfReader url={item.url} title={item.title} limpo className="h-full" />
-                </div>
-              )}
-            </div>
+            /* Molde único: todo PDF abre no mesmo livrinho do Feed
+               (narração existente, baixar com marca d'água na cópia).
+               Fechar volta para o Feed. */
+            <PdfLivrinhoFeed
+              title={item.title}
+              pdfUrl={item.url}
+              coverUrl={item.cover_url}
+              somenteAberto
+              defaultOpen
+              onClose={() => void navigate({ to: "/biblioteca" })}
+              onDownload={() => void baixarArquivo(item.url, nomeArquivoPdf(item.title))}
+              onNarrationToggle={(enabled, _page, texto, aoTerminar) => {
+                if (enabled) narrarTextoPdf(texto, { onEnd: aoTerminar, onError: (m) => toast.error(m) });
+                else pararNarracaoPdf();
+              }}
+              isPrivate={!!item.is_private}
+              isSuperAdmin={isSuper}
+            />
           )}
 
           {item.item_type === "heyzine" && (

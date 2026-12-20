@@ -40,17 +40,17 @@ export function itensDoPlanType(planType: string | null | undefined): ItemOferta
   return planType.slice(7).split("+").filter((i): i is ItemOferta => validos.includes(i as ItemOferta));
 }
 
-/** Grava entitlements + uso do cupom; tabela ausente não quebra a liberação. */
+/** Grava entitlements. Erro SOBE: pago sem entitlement é acesso quebrado. */
 export async function registrarCompraOferta(userId: string, txid: string, planType: string, cupomCodigo?: string, desconto?: number) {
-  try {
+  {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const recursos = [...new Set(itensDoPlanType(planType).flatMap((i) => ENTITLEMENTS[i] ?? []))];
     if (recursos.length) {
       const { error } = await supabaseAdmin.from("user_entitlements").upsert(
         recursos.map((recurso) => ({ user_id: userId, recurso, origem: planType, txid })),
         { onConflict: "user_id,recurso" });
-      if (error) console.warn("entitlements não gravados:", error.message);
+      if (error) throw new Error(`entitlements não gravados: ${error.message}`);
     }
     // Código da live NÃO fica armazenado (pedido dela): sem histórico.
-  } catch (e) { console.warn("registrarCompraOferta falhou:", e); }
+  }
 }

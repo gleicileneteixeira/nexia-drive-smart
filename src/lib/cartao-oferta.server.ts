@@ -147,7 +147,9 @@ export async function confirmarPagamentoCartao(txid: string): Promise<ResultadoC
     const { registrarCompraOferta } = await import("@/lib/oferta-servidor.server");
     await registrarCompraOferta(tx.user_id, txid, tx.plan_type ?? "6_months");
   } catch (err) {
+    // Pago sem entitlement = acesso quebrado: não declarar concluído.
     console.error("Pós-confirmação cartão (entitlements):", err);
+    return { status: "ATIVA", liberacaoPendente: true };
   }
 
   if (tx.status === "CONCLUIDA") return { status: "CONCLUIDA" }; // reparo, sem boas-vindas de novo

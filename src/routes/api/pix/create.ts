@@ -96,7 +96,10 @@ export const Route = createFileRoute("/api/pix/create")({
               status: 500, headers: { "Content-Type": "application/json" },
             });
           } else {
-            console.warn("Supabase admin não configurado — usando dados de simulação.");
+            // Sem banco a cobrança nasceria órfã: pagaria e não liberaria.
+            return new Response(JSON.stringify({ error: "Não foi possível gerar a cobrança. Tente de novo." }), {
+              status: 500, headers: { "Content-Type": "application/json" },
+            });
           }
           if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
             return new Response(JSON.stringify({ error: "Não foi possível gerar a cobrança. Tente de novo." }), {

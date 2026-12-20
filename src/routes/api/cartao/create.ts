@@ -146,6 +146,10 @@ export const Route = createFileRoute("/api/cartao/create")({
               402,
             );
           }
+          if (err instanceof Error && err.message.startsWith("efi_card_auth_failed")) {
+            console.error("Erro /api/cartao/create: autenticação Efí Cobranças recusada:", err.message);
+            return json({ error: "Cartão indisponível no momento. Pague no Pix ou tente mais tarde." }, 503);
+          }
           console.error("Erro /api/cartao/create:", err instanceof Error ? err.message : err);
           return json({ error: "Não foi possível processar o cartão. Tente de novo." }, 500);
         }

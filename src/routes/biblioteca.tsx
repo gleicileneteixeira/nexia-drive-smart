@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { fetchLibraryItems, SUPER_ADMIN_EMAIL, type LibraryItem } from "@/lib/library";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchLibraryItems, definirPrivadoLibraryItem, excluirLibraryItem, trocarCapaLibraryItem, SUPER_ADMIN_EMAIL, type LibraryItem } from "@/lib/library";
 import {
   fetchSocialCounts,
   toggleLike,
@@ -31,10 +31,16 @@ import {
   Send,
   Trash2,
   SlidersHorizontal,
+  LayoutGrid,
+  Rows3,
+  Check,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { baixarArquivo, nomeArquivoPdf } from "@/lib/download";
 import { useAcessoOferta } from "@/lib/entitlements";
+import { PdfLivrinhoFeed } from "@/components/PdfLivrinhoFeed";
+import { narrarTextoPdf, pararNarracaoPdf } from "@/lib/narracao-pdf";
+import { MATERIAIS_ESTUDO, materialEstudoDeValor } from "@/lib/materiais-estudo";
 
 export const Route = createFileRoute("/biblioteca")({
   component: BibliotecaPage,
@@ -53,10 +59,44 @@ function BibliotecaPage() {
   const { user, profile } = useAuth();
   const isSuper = user?.email === SUPER_ADMIN_EMAIL;
   const acesso = useAcessoOferta(user?.id, profile?.access_reason, isSuper);
+  const queryClient = useQueryClient();
+  // Super admin vê também os privados (published=false + is_private/mapa);
+  // aluna só recebe publicado e não-privado (filtro em fetchLibraryItems,
+  // antes de assinar URL). Rascunho comum não entra no Feed nem para ela.
   const { data, isLoading, error } = useQuery({
-    queryKey: ["library", "published"],
-    queryFn: () => fetchLibraryItems(false),
+    queryKey: ["library", "published", isSuper],
+    queryFn: () => fetchLibraryItems(isSuper, { isSuperAdmin: isSuper }),
   });
+
+  async function handleTogglePrivate(item: LibraryItem, privado: boolean) {
+    try {
+      await definirPrivadoLibraryItem(item, privado);
+      toast.success(privado ? "Ocultado: privado, só você vê." : "Visível para as alunas de novo.");
+      await queryClient.invalidateQueries({ queryKey: ["library"] });
+    } catch (e: any) {
+      toast.error(`Não foi possível ${privado ? "ocultar" : "mostrar"}: ${e?.message ?? "erro"}`);
+    }
+  }
+
+  async function handleChangeCover(item: LibraryItem, file: File | null) {
+    try {
+      await trocarCapaLibraryItem(item, file);
+      toast.success(file ? "Capa trocada." : "Voltou a capa do PDF.");
+      await queryClient.invalidateQueries({ queryKey: ["library"] });
+    } catch (e: any) {
+      toast.error(`Não foi possível trocar a capa: ${e?.message ?? "erro"}`);
+    }
+  }
+
+  async function handleDeleteItem(item: LibraryItem) {
+    try {
+      await excluirLibraryItem(item);
+      toast.success("Post/PDF excluído.");
+      await queryClient.invalidateQueries({ queryKey: ["library"] });
+    } catch (e: any) {
+      toast.error(`Não foi possível excluir: ${e?.message ?? "erro"}`);
+    }
+  }
 
   const [moduleTab, setModuleTab] = useState<"all" | "teorico" | "psicotecnico" | "direcao">("all");
   const [typeTab, setTypeTab] = useState<"all" | "images" | "videos" | "carousel" | "links" | "pdfs">("all");
@@ -67,6 +107,40 @@ function BibliotecaPage() {
     try { return localStorage.getItem("feed-rolagem-auto") === "1"; } catch { return false; }
   });
   const [social, setSocial] = useState<SocialCounts | null>(null);
+  // Ver em grade: perfis por material/categoria, sem rolar o Feed inteiro.
+  const [visao, setVisao] = useState<"feed" | "grade">(() => {
+    try { return localStorage.getItem("feed-visao") === "grade" ? "grade" : "feed"; } catch { return "feed"; }
+  });
+  const [perfil, setPerfil] = useState<string | null>(null);
+  // "Já visto" com dado real: só o que ESTA usuária abriu neste aparelho
+  // (não há tabela de visualizações no servidor — sem registro, sem selo).
+  const [vistos, setVistos] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`feed-vistos-${user?.id ?? "anon"}`);
+      setVistos(new Set(raw ? (JSON.parse(raw) as string[]) : []));
+    } catch { setVistos(new Set()); }
+  }, [user?.id]);
+  function marcarVisto(itemId: string) {
+    setVistos((prev) => {
+      if (prev.has(itemId)) return prev;
+      const next = new Set(prev);
+      next.add(itemId);
+      try { localStorage.setItem(`feed-vistos-${user?.id ?? "anon"}`, JSON.stringify([...next])); } catch { /* sem storage */ }
+      return next;
+    });
+  }
+  function trocarVisao(v: "feed" | "grade") {
+    setVisao(v);
+    try { localStorage.setItem("feed-visao", v); } catch { /* sem storage */ }
+  }
+  function abrirPerfil(id: string | null) {
+    setPerfil(id);
+    trocarVisao("grade");
+    // Grade só daquele perfil: limpa os outros filtros que esconderiam itens.
+    setModuleTab("all"); setTypeTab("all"); setTopicTab("all"); setQuery("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   // Filtro de módulo vem da URL (?module_type=teorico|psicotecnico|direcao)
   // e é reaplicado a cada mudança: assim "Estudar" cai direto no material
@@ -165,6 +239,7 @@ function BibliotecaPage() {
   // Feed: mais novo primeiro (created_at desc). O fetch já ordena por
   // sort_order + created_at, mas o feed manda a data: reordena aqui.
   const items = (data ?? [])
+    .filter((i) => i.published || (isSuper && i.is_private))
     .filter((i) => {
       if (moduleTab !== "all" && i.module_type !== moduleTab) return false;
       if (topicTab !== "all" && (i.topic?.trim() ?? "") !== topicTab) return false;
@@ -184,6 +259,39 @@ function BibliotecaPage() {
       if (tb !== ta) return tb - ta;
       return (a.sort_order ?? 0) - (b.sort_order ?? 0);
     });
+
+  // Perfis clicáveis: os 9 materiais + categorias existentes (módulos e
+  // tópicos que não são um dos 9). Contagem real dos itens visíveis.
+  const visiveis = (data ?? []).filter((i) => i.published || (isSuper && i.is_private));
+  const perfis = [
+    ...MATERIAIS_ESTUDO.map((m) => ({
+      id: m.id as string,
+      label: m.label,
+      icon: m.icon,
+      count: visiveis.filter((i) => materialDoItem(i) === m.id).length,
+    })),
+    ...(["psicotecnico", "direcao"] as const).map((mod) => ({
+      id: `modulo:${mod}`,
+      label: mod === "psicotecnico" ? "Psicotécnico" : "Prático",
+      icon: mod === "psicotecnico" ? "🧠" : "🚗",
+      count: visiveis.filter((i) => i.module_type === mod).length,
+    })),
+    ...topics
+      .filter((t) => !materialEstudoDeValor(t))
+      .map((t) => ({
+        id: `topico:${t}`,
+        label: t,
+        icon: "🏷️",
+        count: visiveis.filter((i) => (i.topic?.trim() ?? "") === t).length,
+      })),
+  ].filter((pf) => pf.count > 0 || MATERIAIS_ESTUDO.some((m) => m.id === pf.id));
+  const perfilAtual = perfis.find((pf) => pf.id === perfil) ?? null;
+  const gradeItems = items.filter((i) => {
+    if (!perfil) return true;
+    if (perfil.startsWith("modulo:")) return i.module_type === perfil.slice(7);
+    if (perfil.startsWith("topico:")) return (i.topic?.trim() ?? "") === perfil.slice(7);
+    return materialDoItem(i) === perfil;
+  });
 
   return (
     <div className="mx-auto w-full max-w-[1150px] px-2 sm:px-4 py-3 md:py-5 space-y-4">
@@ -209,6 +317,16 @@ function BibliotecaPage() {
               <X className="h-4 w-4" />
             </button>
           )}
+        </div>
+        <div className="flex rounded-full border border-border/40 overflow-hidden shrink-0" role="tablist" aria-label="Ver como Feed ou grade">
+          <button type="button" role="tab" aria-selected={visao === "feed"} onClick={() => trocarVisao("feed")}
+            className={`h-11 px-3 font-bold text-sm flex items-center gap-1.5 cursor-pointer ${visao === "feed" ? "bg-primary text-primary-foreground" : "bg-background/60 text-muted-foreground"}`}>
+            <Rows3 className="h-4 w-4" /> Feed
+          </button>
+          <button type="button" role="tab" aria-selected={visao === "grade"} onClick={() => trocarVisao("grade")}
+            className={`h-11 px-3 font-bold text-sm flex items-center gap-1.5 cursor-pointer ${visao === "grade" ? "bg-primary text-primary-foreground" : "bg-background/60 text-muted-foreground"}`}>
+            <LayoutGrid className="h-4 w-4" /> Grade
+          </button>
         </div>
         <button type="button" onClick={() => setFiltrosAbertos((v) => !v)} aria-expanded={filtrosAbertos}
           className={`h-11 px-4 rounded-full font-bold text-sm flex items-center gap-2 shrink-0 cursor-pointer border transition-colors ${filtrosAbertos || filtroAtivo ? "bg-primary text-primary-foreground border-primary" : "bg-background/60 border-border/40 hover:border-primary/60"}`}>
@@ -385,6 +503,25 @@ function BibliotecaPage() {
         </div>)}
       </header>
 
+      {/* Perfis por material/categoria: clicar abre a grade só dele */}
+      <nav className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Perfis por material">
+        <button type="button" onClick={() => abrirPerfil(null)}
+          className={`shrink-0 flex flex-col items-center gap-1 w-[76px] cursor-pointer`}>
+          <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === null && visao === "grade" ? "border-primary bg-primary/15" : "border-border/40 bg-background/60"}`}>✨</span>
+          <span className="text-[11px] font-semibold text-center leading-tight">Todos</span>
+          <span className="text-[10px] text-muted-foreground">{visiveis.length}</span>
+        </button>
+        {perfis.map((pf) => (
+          <button key={pf.id} type="button" onClick={() => abrirPerfil(pf.id)}
+            className="shrink-0 flex flex-col items-center gap-1 w-[76px] cursor-pointer"
+            aria-label={`Ver grade de ${pf.label} (${pf.count})`}>
+            <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === pf.id && visao === "grade" ? "border-primary bg-primary/15" : "border-border/40 bg-background/60"}`}>{pf.icon}</span>
+            <span className="text-[11px] font-semibold text-center leading-tight line-clamp-2">{pf.label}</span>
+            <span className="text-[10px] text-muted-foreground">{pf.count}</span>
+          </button>
+        ))}
+      </nav>
+
       {isLoading && (
         <div className="flex items-center justify-center py-20 text-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin mr-2" /> Carregando...
@@ -392,7 +529,7 @@ function BibliotecaPage() {
       )}
       {error && <p className="text-destructive">Erro ao carregar biblioteca.</p>}
 
-      {!isLoading && items.length === 0 && (
+      {!isLoading && (visao === "grade" ? gradeItems.length === 0 : items.length === 0) && (
         <div className="glass rounded-3xl p-12 text-center">
           <Book className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
           <p className="text-muted-foreground">
@@ -403,7 +540,31 @@ function BibliotecaPage() {
         </div>
       )}
 
-      {/* Feed vertical: um post por item, do mais novo para o mais antigo */}
+      {visao === "grade" ? (
+        <section aria-label={perfilAtual ? `Grade: ${perfilAtual.label}` : "Grade: todos os materiais"}>
+          <h2 className="font-display font-bold text-lg mb-3">
+            {perfilAtual ? `${perfilAtual.icon} ${perfilAtual.label}` : "✨ Todos os materiais"}
+            <span className="text-sm font-normal text-muted-foreground"> · {gradeItems.length} {gradeItems.length === 1 ? "item" : "itens"}</span>
+          </h2>
+          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3">
+            {gradeItems.map((item) => (
+              <GradeCard
+                key={item.id}
+                item={item}
+                visto={vistos.has(item.id)}
+                onAbrir={() => marcarVisto(item.id)}
+                onVerNoFeed={() => {
+                  trocarVisao("feed");
+                  window.setTimeout(() => {
+                    document.getElementById(`post-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }, 80);
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      ) : (
+      /* Feed vertical: um post por item, do mais novo para o mais antigo */
       <div className="space-y-4 md:space-y-6">
         {items.map((item) => (
           <FeedPost
@@ -423,10 +584,161 @@ function BibliotecaPage() {
             isSuper={isSuper}
             onCommentDelta={(delta) => handleCommentDelta(item.id, delta)}
             rolagemAuto={rolagemAuto}
+            onTogglePrivate={isSuper ? (privado) => void handleTogglePrivate(item, privado) : undefined}
+            onDeleteItem={isSuper ? () => void handleDeleteItem(item) : undefined}
+            onChangeCover={isSuper ? (file) => void handleChangeCover(item, file) : undefined}
+            onAbrir={() => marcarVisto(item.id)}
           />
         ))}
       </div>
+      )}
     </div>
+  );
+}
+
+/** Material (dos 9) de um post: tópico escolhido no admin manda; sem ele,
+ *  palavra-chave no tópico/título (Legislação cai em Normas). Sem casar,
+ *  null — aparece em Todos/categoria, nunca chute. */
+function materialDoItem(item: LibraryItem): string | null {
+  const direto = materialEstudoDeValor(item.topic);
+  if (direto) return direto;
+  const texto = normalizar(`${item.topic ?? ""} ${item.title ?? ""}`);
+  const regras: [string, string[]][] = [
+    ["direcao-defensiva", ["direcao defensiva"]],
+    ["primeiros-socorros", ["primeiros socorros"]],
+    ["mecanica-basica", ["mecanica"]],
+    ["infracoes-penalidades", ["infracoes", "penalidades", "multa"]],
+    ["sinalizacao-viaria", ["sinalizacao", "placas", "placa"]],
+    ["cidadania-meio-ambiente", ["cidadania", "meio ambiente"]],
+    ["conceitos-definicoes", ["conceitos", "definicoes"]],
+    ["processo-habilitacao", ["processo de habilitacao", "habilitacao", "cnh"]],
+    ["normas-circulacao-conduta", ["normas de circulacao", "legislacao", "circulacao e conduta", "normas"]],
+  ];
+  for (const [id, termos] of regras) {
+    if (termos.some((t) => texto.includes(t))) return id;
+  }
+  return null;
+}
+
+/** Capa da grade: capa própria (cover_url) ou capa do post; PDF sem capa
+ *  própria mostra a 1ª página do PDF (render leve, só quando aparece na
+ *  tela). Pago não renderiza página — só capa/cadeado, igual ao Feed. */
+function CapaGrade({ item }: { item: LibraryItem }) {
+  const [pdfCapa, setPdfCapa] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const capaPropria = item.cover_url || (item.item_type === "image" || item.item_type === "carousel" ? item.url : null);
+  useEffect(() => {
+    if (capaPropria || item.item_type !== "pdf" || item.is_paid || !item.url) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    let vivo = true;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries[0]?.isIntersecting) return;
+      io.disconnect();
+      (async () => {
+        try {
+          // @ts-ignore - pdfjs-dist já é dependência do projeto
+          const pdfjsLib: any = await import("pdfjs-dist");
+          try {
+            // @ts-ignore - worker do Vite, mesmo padrão do PdfFlipbook
+            const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+            pdfjsLib.GlobalWorkerOptions.workerSrc = worker.default;
+          } catch { /* fallback do pdf.js */ }
+          const resp = await fetch(item.url);
+          if (!resp.ok) return;
+          const pdf = await pdfjsLib.getDocument({ data: await resp.arrayBuffer() }).promise;
+          const pg = await pdf.getPage(1);
+          const vp = pg.getViewport({ scale: 0.6 });
+          const canvas = document.createElement("canvas");
+          canvas.width = vp.width;
+          canvas.height = vp.height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+          if (vivo) setPdfCapa(canvas.toDataURL("image/jpeg", 0.8));
+        } catch { /* sem capa do PDF: fica o fundo com ícone */ }
+      })();
+    }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => { vivo = false; io.disconnect(); };
+  }, [capaPropria, item.item_type, item.is_paid, item.url]);
+  const src = capaPropria || pdfCapa;
+  return (
+    <div ref={ref} className="absolute inset-0 bg-gradient-to-br from-primary/30 to-black">
+      {src ? (
+        <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <BookOpen className="h-10 w-10 text-white/40" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GradeCard({
+  item,
+  visto,
+  onAbrir,
+  onVerNoFeed,
+}: {
+  item: LibraryItem;
+  visto: boolean;
+  onAbrir: () => void;
+  onVerNoFeed: () => void;
+}) {
+  const abreLivrinho =
+    item.item_type === "pdf" || item.item_type === "carousel" ||
+    (item.item_type === "image" && item.narrated);
+  const conteudo = (
+    <>
+      <CapaGrade item={item} />
+      {item.is_paid && (
+        <span className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-md bg-warning/90 text-warning-foreground text-[10px] font-bold flex items-center gap-0.5">
+          <Lock className="h-2.5 w-2.5" /> R$ {((item.price_cents ?? 0) / 100).toFixed(2)}
+        </span>
+      )}
+      {item.is_private && (
+        <span className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded-md bg-pink-600 text-white text-[10px] font-bold">
+          Privado
+        </span>
+      )}
+      {visto && (
+        <span className="absolute bottom-9 left-1.5 z-10 px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[10px] font-semibold flex items-center gap-0.5">
+          <Check className="h-3 w-3 text-emerald-300" /> Já visto
+        </span>
+      )}
+      <span className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 to-transparent px-2 pt-6 pb-1.5">
+        <span className="block text-[11px] sm:text-xs font-semibold text-white leading-tight line-clamp-2">{item.title}</span>
+        <span className="block text-[10px] text-white/70">
+          {item.item_type === "pdf" ? "Livrinho" : item.item_type === "video" ? "Vídeo" : item.item_type === "image" ? "Imagem" : item.item_type === "carousel" ? "Carrossel" : item.item_type === "audio" ? "Áudio" : "Link"}
+          {item.topic?.trim() ? ` · ${item.topic.trim()}` : ""}
+        </span>
+      </span>
+    </>
+  );
+  const classe = "relative block aspect-[3/4] rounded-2xl overflow-hidden bg-black shadow cursor-pointer text-left";
+  if (item.is_paid) {
+    return (
+      <button type="button" className={classe} aria-label={`${item.title} (conteúdo premium)`}
+        onClick={() => alert("Conteúdo premium — em breve disponível para compra.")}>
+        {conteudo}
+      </button>
+    );
+  }
+  if (abreLivrinho) {
+    return (
+      <Link to="/biblioteca/$id" params={{ id: item.id }} className={classe}
+        aria-label={`Abrir livrinho: ${item.title}`} onClick={onAbrir}>
+        {conteudo}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" className={classe} aria-label={`Ver no Feed: ${item.title}`}
+      onClick={() => { onAbrir(); onVerNoFeed(); }}>
+      {conteudo}
+    </button>
   );
 }
 
@@ -732,6 +1044,10 @@ function FeedPost({
   isSuper,
   onCommentDelta,
   rolagemAuto,
+  onTogglePrivate,
+  onDeleteItem,
+  onChangeCover,
+  onAbrir,
 }: {
   item: LibraryItem;
   likeCount: number;
@@ -745,6 +1061,10 @@ function FeedPost({
   isSuper: boolean;
   onCommentDelta: (delta: number) => void;
   rolagemAuto: boolean;
+  onTogglePrivate?: (privado: boolean) => void;
+  onDeleteItem?: () => void;
+  onChangeCover?: (file: File | null) => void;
+  onAbrir?: () => void;
 }) {
   const [showLightbox, setShowLightbox] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -773,6 +1093,7 @@ function FeedPost({
 
   // Toque duplo na mídia = curtir (estilo Instagram), com coraçãozão.
   function handleMediaTap() {
+    if (isPdf) return; // clique no PDF abre o livrinho, sem coraçãozão junto
     const now = Date.now();
     if (now - lastTapRef.current < 320) {
       lastTapRef.current = 0;
@@ -812,7 +1133,7 @@ function FeedPost({
   const externalHref = isVideo && !videoInline ? item.url : undefined;
 
   return (
-    <article className="relative rounded-[24px] md:rounded-[28px] overflow-hidden bg-black text-white shadow-2xl scroll-mt-3">
+    <article id={`post-${item.id}`} className="relative rounded-[24px] md:rounded-[28px] overflow-hidden bg-black text-white shadow-2xl scroll-mt-3">
       {/* Cabeçalho do post */}
       <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-3 px-4 pt-4 md:px-6 pointer-events-none [&_button]:pointer-events-auto">
         <div className="flex items-center gap-2 min-w-0">
@@ -902,6 +1223,33 @@ function FeedPost({
               </span>
             </a>
           )
+        ) : isPdf ? (
+          <div className="relative w-full h-[76dvh] md:h-[calc(100dvh-110px)] md:max-h-[940px] min-h-[420px] flex items-center justify-center overflow-hidden bg-gradient-to-br from-primary/30 to-black">
+            <PdfLivrinhoFeed
+              title={item.title}
+              pdfUrl={item.url}
+              coverUrl={item.cover_url}
+              locked={locked}
+              onLockedClick={() =>
+                alert("Conteúdo premium — em breve disponível para compra.")
+              }
+              onDownload={
+                podeBaixar
+                  ? () => void baixarArquivo(item.url, nomeArquivoPdf(item.title))
+                  : undefined
+              }
+              onNarrationToggle={(enabled, _page, texto, aoTerminar) => {
+                if (enabled) narrarTextoPdf(texto, { onEnd: aoTerminar, onError: (m) => toast.error(m) });
+                else pararNarracaoPdf();
+              }}
+              isPrivate={!!item.is_private}
+              isSuperAdmin={isSuper}
+              onTogglePrivate={onTogglePrivate}
+              onDelete={onDeleteItem}
+              onChangeCover={onChangeCover}
+              className="w-full max-w-[560px]"
+            />
+          </div>
         ) : (
           <a
             href={viewerHref ?? externalHref}
@@ -1003,6 +1351,7 @@ function FeedPost({
           <Link
             to="/biblioteca/$id"
             params={{ id: item.id }}
+            onClick={onAbrir}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-primary text-primary-foreground text-sm font-semibold shadow-glow"
           >
             <BookOpen className="h-4 w-4" /> Ler livrinho
@@ -1021,6 +1370,7 @@ function FeedPost({
           <Link
             to="/biblioteca/$id"
             params={{ id: item.id }}
+            onClick={onAbrir}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-primary text-primary-foreground text-sm font-semibold shadow-glow"
           >
             <BookOpen className="h-4 w-4" /> Ver carrossel
@@ -1040,6 +1390,7 @@ function FeedPost({
           <Link
             to="/biblioteca/$id"
             params={{ id: item.id }}
+            onClick={onAbrir}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-primary text-primary-foreground text-sm font-semibold shadow-glow"
           >
             <BookOpen className="h-4 w-4" /> Ver com narração

@@ -264,13 +264,8 @@ export async function createPixCharge(params: {
 
 // 3. Query Pix Charge Status (GET /v2/cob/:txid)
 export async function getPixChargeStatus(txid: string): Promise<string> {
-  if (txid.startsWith("sim_") || txid.startsWith("mock_")) {
-    return "CONCLUIDA";
-  }
-
-  if (!isEfiConfigured()) {
-    return "CONCLUIDA";
-  }
+  // Nunca fingir pagamento: sem Efí configurada, erro visível.
+  if (!isEfiConfigured()) throw new Error("EFI não configurada para verificar cobrança.");
 
   try {
     const config = getEfiConfig();
@@ -305,11 +300,6 @@ export async function getPixChargeStatus(txid: string): Promise<string> {
 export async function getPixCharge(
   txid: string
 ): Promise<{ status: string; valorOriginal: number; valorPago: number }> {
-  if (txid.startsWith("sim_") || txid.startsWith("mock_")) {
-    // Simulação local legada (nenhum txid sim_/mock_ é criado pelo
-    // checkout atual): sem valor fixo, para não travar pedido > 29,90.
-    return { status: "CONCLUIDA", valorOriginal: 0, valorPago: Number.POSITIVE_INFINITY };
-  }
   if (!isEfiConfigured()) throw new Error("EFI não configurada para verificar cobrança.");
   const config = getEfiConfig();
   const token = await getAccessToken();

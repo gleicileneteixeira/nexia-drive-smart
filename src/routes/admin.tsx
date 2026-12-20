@@ -59,6 +59,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { useServerFn } from "@tanstack/react-start";
 import { adminResetUserPassword, getSalesReport, getAdminCentralReport, type SalesReportProfile } from "@/lib/admin-users.functions";
 import { calcularMetricasCentral, type CentralBar } from "@/lib/admin-central-metrics";
+import { getIndiceVideos, setVideoFeito, setVideoQuestao } from "@/lib/indice-videos.functions";
+import { montarIndiceVideos, alternarVideoFeito, aplicarVinculoVideo, removerVinculoVideo, normalizarVideoQuestao, type JanelaErradas, type VinculoVideoQuestao, type FonteVideoQuestao } from "@/lib/indice-videos";
 import { METODO_PAGAMENTO_LABEL, pacotePagamentoLabel, type MetodoPagamento } from "@/lib/metodo-pagamento";
 import { sendPasswordReset, deleteUser, deactivateUser, sendViperConnectWelcome, sendWaTest, listViperSessions, listPaidNotInGroup, addUsersToGroup, mintPreTesteLink } from "@/lib/admin-operations.server";
 import {
@@ -791,6 +793,8 @@ function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string
         </p>
       )}
 
+      {isSuper && <IndiceVideosPanel />}
+
       <div className="grid gap-3 xl:grid-cols-2">
         <CentralBars title={`Vendas por dia — últimos 14 dias (média ${metrics.averageSalesPerDay14.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}/dia · pico ${metrics.peakDay14.label}: ${metrics.peakDay14.value})`} rows={metrics.last14} />
         <CentralBars title="Melhores dias da semana para compra" rows={metrics.weekdays} />
@@ -812,6 +816,221 @@ function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string
         </div>
       </section>
     </div>
+  );
+}
+
+function IndiceVideosPanel() {
+  const buscar = useServerFn(getIndiceVideos);
+  const marcar = useServerFn(setVideoFeito);
+  const salvarVideo = useServerFn(setVideoQuestao);
+  const banco = useQuestionBank();
+  const [janela, setJanela] = useState<JanelaErradas>(30);
+  const [material, setMaterial] = useState<string | null>(null);
+  const [feitos, setFeitos] = useState<Set<string>>(new Set());
+  const [vinculos, setVinculos] = useState<Map<string, VinculoVideoQuestao>>(new Map());
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const [enviando, setEnviando] = useState<string | null>(null);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["admin", "indice-videos", janela],
+    queryFn: () => buscar({ data: { janela } }),
+  });
+  useEffect(() => {
+    if (data) {
+      setFeitos(new Set(data.videosFeitos));
+      setVinculos(new Map((data.videos ?? []).map((v) => [v.question_id, v])));
+    }
+  }, [data]);
+  const preTeste = useMemo(() => new Set(PRE_TESTE_IDS), []);
+  const itens = useMemo(() => {
+    if (!data) return [];
+    const porId = new Map(banco.map((q) => [q.id, q]));
+    const lista = montarIndiceVideos(
+      banco.map((q) => ({
+        id: q.id,
+        statement: q.statement,
+        material: materialDaQuestao(q),
+        preTeste: preTeste.has(q.id),
+        prova: q.incidence === "altissima" || q.incidence === "alta",
+      })),
+      data.stats,
+      feitos,
+      material,
+      30,
+      vinculos,
+    );
+    return lista.map((item) => ({ ...item, q: porId.get(item.id) }));
+  }, [banco, data, feitos, material, preTeste, vinculos]);
+
+  async function alternar(questionId: string) {
+    // Desmarcar com vídeo postado = remover o vínculo (com confirmação).
+    if (vinculos.has(questionId)) { await removerVideo(questionId); return; }
+    const antes = feitos;
+    const depois = alternarVideoFeito(feitos, questionId);
+    setFeitos(depois);
+    try {
+      await marcar({ data: { questionId, feito: depois.has(questionId) } });
+    } catch (err) {
+      setFeitos(antes);
+      toast.error(err instanceof Error ? err.message : "Não consegui salvar a marcação.");
+    }
+  }
+
+  async function gravarVinculo(questionId: string, url: string, fonte: FonteVideoQuestao) {
+    await salvarVideo({ data: { questionId, videoUrl: url, videoSource: fonte } });
+    setVinculos((m) => aplicarVinculoVideo(m, { question_id: questionId, video_url: url, video_source: fonte }));
+    setFeitos((f) => new Set(f).add(questionId)); // anexou = vídeo feito
+    toast.success("Vídeo postado na questão. A aluna vê o play ao lado da cartinha.");
+  }
+
+  async function carregarVideo(questionId: string, file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("video/") && !/\.(mp4|webm|mov|m4v)$/i.test(file.name)) {
+      toast.error("Escolha um arquivo de vídeo (MP4, WebM ou MOV)."); return;
+    }
+    setEnviando(questionId);
+    try {
+      const url = await uploadToBucket(file, "videos", { fileName: `questao-${questionId}-${Date.now().toString(36)}` });
+      await gravarVinculo(questionId, url, "upload");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não consegui carregar o vídeo.");
+    } finally { setEnviando(null); }
+  }
+
+  async function salvarLink(questionId: string) {
+    const url = normalizarVideoQuestao(links[questionId]);
+    if (!url) { toast.error("Cole um link https do YouTube, TikTok ou Instagram."); return; }
+    setEnviando(questionId);
+    try { await gravarVinculo(questionId, url, "link"); setLinks((l) => ({ ...l, [questionId]: "" })); }
+    catch (err) { toast.error(err instanceof Error ? err.message : "Não consegui salvar o link."); }
+    finally { setEnviando(null); }
+  }
+
+  async function removerVideo(questionId: string) {
+    if (!window.confirm("Remover o vídeo desta questão? O arquivo não é apagado, só sai o vínculo e o play some para a aluna.")) return;
+    setEnviando(questionId);
+    try {
+      await salvarVideo({ data: { questionId, videoUrl: null } });
+      setVinculos((m) => removerVinculoVideo(m, questionId));
+      setFeitos((f) => { const n = new Set(f); n.delete(questionId); return n; });
+      toast.success("Vínculo removido. O arquivo continua guardado.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não consegui remover o vínculo.");
+    } finally { setEnviando(null); }
+  }
+
+  const semTabela = Boolean(data && !data.tabelaPeriodoPronta);
+
+  return (
+    <section className="glass rounded-2xl p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-display font-bold">Índice para vídeos — mais erradas</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Ranking das 30 mais erradas, juntando prova/pré-teste. Clique numa questão para carregar, substituir ou ver o vídeo de explicação. Só você, super admin, vê estes números.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-3" aria-label="Filtrar por material">
+        <button type="button" onClick={() => setMaterial(null)}
+          className={cn("shrink-0 h-7 px-2.5 rounded-full text-[11px] font-semibold border",
+            material === null ? "bg-primary/15 border-primary/40 text-primary" : "bg-white/6 border-white/12 text-muted-foreground")}>
+          Todos
+        </button>
+        {MATERIAIS_ESTUDO.map((m) => (
+          <button key={m.id} type="button" onClick={() => setMaterial(m.id)}
+            className={cn("shrink-0 h-7 px-2.5 rounded-full text-[11px] font-semibold border",
+              material === m.id ? "bg-primary/15 border-primary/40 text-primary" : "bg-white/6 border-white/12 text-muted-foreground")}>
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div>
+      ) : error ? (
+        <p className="text-sm text-destructive mt-3">Não consegui carregar o índice: {error instanceof Error ? error.message : "erro desconhecido"}</p>
+      ) : (
+        <>
+          {semTabela && (
+            <p className="rounded-xl border border-amber-400/50 bg-amber-400/10 p-3 text-sm mt-3">
+"O agregado ainda não existe: cole uma vez o SQL do índice de vídeos e o ranking começa a encher conforme as alunas respondem. Sem inventar número; questões de prova/pré-teste seguem listadas abaixo."
+            </p>
+          )}
+          {data && !data.tabelaVideoPronta && (
+            <p className="text-xs text-muted-foreground mt-2">Postar vídeo aguarda o mesmo SQL; a lista funciona sem ele e nada é salvo até colar.</p>
+          )}
+          {itens.length === 0 ? (
+            <p className="text-sm text-muted-foreground mt-3">Sem registro neste recorte.</p>
+          ) : (
+            <ol className="mt-3 space-y-2">
+              {itens.map((item, i) => (
+                <li key={item.id} className="rounded-xl border border-border/60 bg-background/40 p-3">
+                  <div className="flex items-start gap-3">
+                    <span className="font-display font-bold text-primary w-7 shrink-0">{i + 1}º</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium leading-snug line-clamp-2">{item.statement}</p>
+                      <p className="text-[11px] text-muted-foreground mt-1 flex flex-wrap gap-x-2 gap-y-1">
+                        <span>{item.material ? MATERIAL_ESTUDO_LABELS[item.material as MaterialEstudoId] : "Sem classificação"}</span>
+                        {item.preTeste && <span className="font-bold text-primary">Pré-teste/prova</span>}
+                        {!item.preTeste && item.prova && <span className="font-bold text-primary">Cai na prova</span>}
+                        {item.stat ? (
+                          <span>{item.stat.erros} erros em {item.stat.respostas} respostas ({String(item.stat.pctErro).replace(".", ",")}%){item.stat.alunos !== null ? ` · ${item.stat.alunos} alunas` : ""}</span>
+                        ) : (
+                          <span>sem registro ainda</span>
+                        )}
+                      </p>
+                      {item.q && (
+                        <details className="mt-2 text-sm">
+                          <summary className="cursor-pointer text-xs font-semibold text-primary">Gabarito, explicação e macete</summary>
+                          <p className="mt-2 font-semibold">{"ABCD"[item.q.correctIndex]}) {item.q.options[item.q.correctIndex]}</p>
+                          <p className="text-muted-foreground mt-1">{item.q.detailedExplanation ?? item.q.explanation}</p>
+                          {(item.q.memoryHook ?? item.q.tip ?? item.q.commonMistake) && (
+                            <p className="mt-1">🧠 {item.q.memoryHook ?? item.q.tip ?? item.q.commonMistake}</p>
+                          )}
+                        </details>
+                      )}
+                    </div>
+                    <div className="shrink-0 w-44 space-y-2">
+                      <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold", item.videoUrl ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" : "bg-white/8 text-muted-foreground")}>
+                        {item.videoUrl ? "▶ Vídeo postado" : "Sem vídeo"}
+                      </span>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold">
+                        <input type="checkbox" checked={item.videoFeito} onChange={() => alternar(item.id)} className="h-4 w-4 accent-pink-500" />
+                        Vídeo feito
+                      </label>
+                      <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary px-2 py-1.5 text-xs font-bold text-primary-foreground hover:opacity-90">
+                        {enviando === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                        {item.videoUrl ? "Substituir vídeo" : "Carregar vídeo"}
+                        <input type="file" accept="video/*,.mp4,.webm,.mov,.m4v" className="hidden" disabled={enviando === item.id}
+                          onChange={(e) => { void carregarVideo(item.id, e.target.files?.[0]); e.target.value = ""; }} />
+                      </label>
+                      {item.videoUrl && (
+                        <div className="flex gap-1.5">
+                          <a href={item.videoUrl} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2 py-1.5 text-xs font-bold hover:border-primary/50">
+                            <Play className="h-3.5 w-3.5" /> Ver vídeo
+                          </a>
+                          <button type="button" disabled={enviando === item.id} onClick={() => void removerVideo(item.id)}
+                            className="rounded-lg border border-border px-2 py-1.5 text-xs font-bold text-destructive hover:border-destructive/60">
+                            Remover
+                          </button>
+                        </div>
+                      )}
+                      <div className="flex gap-1.5">
+                        <input value={links[item.id] ?? ""} onChange={(e) => setLinks((l) => ({ ...l, [item.id]: e.target.value }))}
+                          placeholder="ou cole o link do vídeo" className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1.5 text-xs" />
+                        <button type="button" disabled={enviando === item.id} onClick={() => void salvarLink(item.id)}
+                          className="shrink-0 rounded-lg border border-border px-2 py-1.5 text-xs font-bold hover:border-primary/50">Salvar</button>
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 
