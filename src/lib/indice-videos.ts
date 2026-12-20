@@ -9,7 +9,25 @@
  * nenhum número inventado. Tabelas são Postgres comum, migram junto.
  */
 
-export type JanelaErradas = 7 | 15 | 30;
+export type JanelaErradas = 1 | 7 | 15 | 30;
+
+/** Período personalizado (De/Até), datas YYYY-MM-DD inclusive. */
+export interface PeriodoErradas { inicio: string; fim: string }
+
+const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Valida De/Até: formato, ordem e teto de 366 dias. Null = inválido. */
+export function validarPeriodo(periodo: PeriodoErradas | null | undefined): PeriodoErradas | null {
+  if (!periodo || !DATA_RE.test(periodo.inicio) || !DATA_RE.test(periodo.fim)) return null;
+  const ini = Date.parse(periodo.inicio + 'T00:00:00Z');
+  const fim = Date.parse(periodo.fim + 'T00:00:00Z');
+  if (!Number.isFinite(ini) || !Number.isFinite(fim) || fim < ini) return null;
+  if ((fim - ini) / 86400000 > 365) return null;
+  // Rejeita data inexistente (ex.: 2026-02-31 vira março no parse).
+  if (new Date(ini).toISOString().slice(0,10) !== periodo.inicio) return null;
+  if (new Date(fim).toISOString().slice(0,10) !== periodo.fim) return null;
+  return { inicio: periodo.inicio, fim: periodo.fim };
+}
 
 export interface EstatisticaQuestao {
   question_id: string;
@@ -53,6 +71,35 @@ export function agregarDiarias(
   const mapa = new Map<string, { acertos: number; erros: number }>();
   for (const l of linhas) {
     if (!dentroDaJanela(l.dia, dias, agora)) continue;
+    const cur = mapa.get(l.question_id) ?? { acertos: 0, erros: 0 };
+    cur.acertos += Math.max(0, l.acertos || 0);
+    cur.erros += Math.max(0, l.erros || 0);
+    mapa.set(l.question_id, cur);
+  }
+  return ordenarRanking(
+    [...mapa.entries()].map(([question_id, v]) => ({
+      question_id,
+      acertos: v.acertos,
+      erros: v.erros,
+      respostas: v.acertos + v.erros,
+      alunos: null,
+      pctErro: pct(v.erros, v.acertos + v.erros),
+    })),
+    limite,
+  );
+}
+
+/** Agrega linhas diárias só do período personalizado De/Até. */
+export function agregarPeriodo(
+  linhas: LinhaDiaria[],
+  periodo: PeriodoErradas,
+  limite = 300,
+): EstatisticaQuestao[] {
+  const valido = validarPeriodo(periodo);
+  if (!valido) return [];
+  const mapa = new Map<string, { acertos: number; erros: number }>();
+  for (const l of linhas) {
+    if (l.dia < valido.inicio || l.dia > valido.fim) continue;
     const cur = mapa.get(l.question_id) ?? { acertos: 0, erros: 0 };
     cur.acertos += Math.max(0, l.acertos || 0);
     cur.erros += Math.max(0, l.erros || 0);

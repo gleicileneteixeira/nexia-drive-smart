@@ -72,36 +72,13 @@ export function proximoBump(decididos: ItemOferta[], cfg: ConfigOferta): "materi
   return ORDEM_BUMPS.find((b) => !decididos.includes(b) && precoServidor(b, cfg) !== null) ?? null;
 }
 export function parseConfig(raw: unknown): ConfigOferta {
-  const bruto = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as any;
-  const c = { ...CONFIG_PADRAO, ...bruto } as ConfigOferta;
-  // Config salva antiga/corrompida nunca vira preço zero, negativo ou
-  // NaN no servidor: valor inválido volta ao preço fechado por ela.
-  const precoOk = (v: unknown, padrao: number) =>
-    typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : padrao;
-  c.ativa = typeof bruto.ativa === "boolean" ? bruto.ativa : CONFIG_PADRAO.ativa;
-  c.followupAtivo = bruto.followupAtivo === true;
-  c.precoKit = precoOk(bruto.precoKit, CONFIG_PADRAO.precoKit);
-  c.precoSimulado = precoOk(bruto.precoSimulado, CONFIG_PADRAO.precoSimulado);
-  c.precoAncora = Math.max(c.precoKit, precoOk(bruto.precoAncora, CONFIG_PADRAO.precoAncora));
-  const ofertasBrutas = bruto.ofertas ?? {};
-  c.ofertas = {
-    oferta1: typeof ofertasBrutas.oferta1 === "boolean" ? ofertasBrutas.oferta1 : true,
-    oferta2: typeof ofertasBrutas.oferta2 === "boolean" ? ofertasBrutas.oferta2 : true,
-    oferta3: typeof ofertasBrutas.oferta3 === "boolean" ? ofertasBrutas.oferta3 : true,
-  };
-  const adicional = (v: any, padrao: { ativo: boolean; preco: number | null }) => ({
-    ativo: typeof v?.ativo === "boolean" ? v.ativo : padrao.ativo,
-    // preco null = sem preço, não vende; inválido também não vende.
-    preco: v && "preco" in v
-      ? (typeof v.preco === "number" && Number.isFinite(v.preco) && v.preco > 0
-          ? Math.round(v.preco * 100) / 100 : null)
-      : padrao.preco,
-  });
+  const c = { ...CONFIG_PADRAO, ...(raw as object ?? {}) } as ConfigOferta;
+  c.ofertas = { ...CONFIG_PADRAO.ofertas, ...((raw as any)?.ofertas ?? {}) };
   c.adicionais = {
-    material: adicional(bruto.adicionais?.material, CONFIG_PADRAO.adicionais.material),
-    grupo: adicional(bruto.adicionais?.grupo, CONFIG_PADRAO.adicionais.grupo),
+    material: { ...CONFIG_PADRAO.adicionais.material, ...((raw as any)?.adicionais?.material ?? {}) },
+    grupo: { ...CONFIG_PADRAO.adicionais.grupo, ...((raw as any)?.adicionais?.grupo ?? {}) },
   };
-  const f = bruto.followup ?? {};
+  const f = (raw as any)?.followup ?? {};
   c.followup = { ...FOLLOWUP_PADRAO, ...f,
     // Tempos são os fechados por ela (15min / faltando 1h15): config
     // salva antiga só reaproveita liga/desliga e texto de cada marco.
@@ -115,9 +92,7 @@ export function parseConfig(raw: unknown): ConfigOferta {
 }
 export function dentroDaJanela(cadastroEm: string | Date, cfg: ConfigOferta, agora = new Date()): boolean {
   const inicio = new Date(cadastroEm).getTime();
-  const diff = agora.getTime() - inicio;
-  // Tolerância de 5 min p/ relógio; cadastro no futuro não estica a janela.
-  return Number.isFinite(inicio) && diff >= -5 * 60_000 && diff <= cfg.janelaHoras * 3600_000;
+  return Number.isFinite(inicio) && agora.getTime() - inicio <= cfg.janelaHoras * 3600_000;
 }
 export function itensPermitidos(dentro: boolean, cfg: ConfigOferta): ItemOferta[] {
   if (!cfg.ativa) return ["kit"]; // venda simples atual
@@ -140,8 +115,8 @@ export const LISTA_KIT = [
 ];
 // Preço SEMPRE no servidor; valor do navegador é ignorado.
 export function precoServidor(item: ItemOferta, cfg: ConfigOferta): number | null {
-  if (item === "kit") return cfg.precoKit > 0 ? cfg.precoKit : null;
-  if (item === "simulado") return cfg.precoSimulado > 0 ? cfg.precoSimulado : null;
+  if (item === "kit") return cfg.precoKit;
+  if (item === "simulado") return cfg.precoSimulado;
   const a = cfg.adicionais[item];
   return a.ativo && a.preco && a.preco > 0 ? a.preco : null; // sem preço = não vende
 }
@@ -183,11 +158,9 @@ export function gerarCodigoLive(): string {
   return [...buf].map((n) => chars[n % chars.length]).join("");
 }
 export function cupomValido(cupom: Cupom | null, codigoDigitado: string): boolean {
-  if (!cupom || cupom.ativo !== true || typeof cupom.codigo !== "string" || !cupom.codigo) return false;
-  if (typeof codigoDigitado !== "string" || !codigoDigitado.trim()) return false;
+  if (!cupom || !cupom.ativo || !cupom.codigo) return false;
   if (normalizarCodigo(codigoDigitado) !== normalizarCodigo(cupom.codigo)) return false;
-  if (typeof cupom.maxUsos === "number" && Number.isFinite(cupom.maxUsos)
-      && typeof cupom.usos === "number" && cupom.usos >= cupom.maxUsos) return false;
+  if (cupom.maxUsos !== null && cupom.usos >= cupom.maxUsos) return false;
   return true;
 }
 // Desconto sobre o total do servidor; nunca abaixo de R$0,01.

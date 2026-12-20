@@ -12,6 +12,7 @@ import { GroupPopups } from "@/components/WhatsAppGroupPopup";
 import { OfertaCheckout } from "@/components/OfertaCheckout";
 import { CompletarPerfil } from "@/components/CompletarPerfil";
 import { InstalarAppPrimeiroAcesso } from "@/components/InstalarAppPopup";
+import { trackSite } from "@/lib/track-site";
 import { parseConfig, CONFIG_PADRAO, dentroDaJanela, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
 
 // Símbolo do Pix (losango verde-água oficial), par do ícone de cartão.
@@ -138,6 +139,7 @@ function CheckoutPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading, refreshProfile } = useAuth();
 
+  useEffect(() => { trackSite("oferta_view"); }, []);
   const [pedidoCartao, setPedidoCartao] = useState<PedidoCartao | null>(null);
   const [pixLoading, setPixLoading] = useState(false);
   const [pixData, setPixData] = useState<{
@@ -282,7 +284,7 @@ function CheckoutPage() {
         const res = await receivePixConfirmation({ data: { userId: user.id } });
         if (!cancelled && res.activated) {
           await refreshProfile();
-          toast.success("Pagamento confirmado com sucesso!");
+          trackSite("pagamento_confirmado"); toast.success("Pagamento confirmado com sucesso!");
           setTimeout(() => navigate({ to: "/app", replace: true }), 1200);
           return true;
         }
@@ -338,7 +340,7 @@ function CheckoutPage() {
           // Confirma a tela ANTES de atualizar o perfil: se o refresh
           // travar, a pessoa não fica presa no QR já tendo pago.
           stopPolling(); stopTimer(); setPaymentConfirmed(true); setModalOpen(false);
-          toast.success("Pagamento confirmado com sucesso!");
+          trackSite("pagamento_confirmado"); toast.success("Pagamento confirmado com sucesso!");
           void refreshProfile().catch(() => {});
           // Sem navegar sozinho: primeiro baixar app, depois grupo.
         }
@@ -365,6 +367,7 @@ function CheckoutPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Não foi possível gerar a cobrança Pix.");
+      trackSite("pix_gerado", false);
       setPixData({ txid: data.txid, pixCopiaECola: data.pixCopiaECola, qrcodeBase64: data.qrcodeBase64 || null });
       startTimer(); startPolling(data.txid);
     } catch (err) {
@@ -396,7 +399,7 @@ function CheckoutPage() {
   const confirmarPagamentoNaTela = () => {
     stopPolling(); stopTimer(); stopCardPoll();
     setPaymentConfirmed(true); setModalOpen(false);
-    toast.success("Pagamento confirmado com sucesso!");
+    trackSite("pagamento_confirmado"); trackSite("acesso_liberado"); toast.success("Pagamento confirmado com sucesso!");
     void refreshProfile().catch(() => {});
   };
 
@@ -482,6 +485,7 @@ function CheckoutPage() {
         .getPaymentToken();
       if (!payment_token) throw new Error("Não foi possível validar o cartão. Confira os dados e tente de novo.");
       // Sem "amount": o total é calculado no servidor (calcularPedido).
+      trackSite("cartao_tentativa", false);
       const response = await fetch("/api/cartao/create", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

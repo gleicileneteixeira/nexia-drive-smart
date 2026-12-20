@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchLibraryItems, definirPrivadoLibraryItem, excluirLibraryItem, trocarCapaLibraryItem, SUPER_ADMIN_EMAIL, type LibraryItem } from "@/lib/library";
+import { fetchLibraryItems, definirPrivadoLibraryItem, excluirLibraryItem, trocarCapaLibraryItem, SUPER_ADMIN_EMAIL, CRONOGRAMA_BOOK_KEY, fetchCronogramaBookId, type LibraryItem } from "@/lib/library";
+import { FeedItemForm } from "@/components/FeedPostarForm";
+import { supabase } from "@/integrations/supabase/client";
 import {
   fetchSocialCounts,
   toggleLike,
@@ -34,10 +36,18 @@ import {
   LayoutGrid,
   Rows3,
   Check,
+  Plus,
+  Pencil,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { baixarArquivo, nomeArquivoPdf } from "@/lib/download";
 import { useAcessoOferta } from "@/lib/entitlements";
+import { useVerComoUsuaria } from "@/lib/ver-como";
 import { PdfLivrinhoFeed } from "@/components/PdfLivrinhoFeed";
 import { narrarTextoPdf, pararNarracaoPdf } from "@/lib/narracao-pdf";
 import { MATERIAIS_ESTUDO, materialEstudoDeValor } from "@/lib/materiais-estudo";
@@ -54,10 +64,13 @@ export const Route = createFileRoute("/biblioteca")({
 
 // Feed da Galeria estilo rede social: vídeo/imagem primeiro, legenda embaixo
 // (com ler mais/ler menos e hashtags), curtir e comentar em cada post, e
-// busca pela descrição/hashtags. A postagem continua no painel admin.
+// busca pela descrição/hashtags. Postar/editar é aqui no Feed (super
+// admin): botão Postar abre os mesmos campos de antes; a grade de
+// postados concentra editar/ocultar/privado/excluir/capa/subir novo.
 function BibliotecaPage() {
   const { user, profile } = useAuth();
-  const isSuper = user?.email === SUPER_ADMIN_EMAIL;
+  const isSuperReal = user?.email === SUPER_ADMIN_EMAIL;
+  const isSuper = isSuperReal && !useVerComoUsuaria(isSuperReal);
   const acesso = useAcessoOferta(user?.id, profile?.access_reason, isSuper);
   const queryClient = useQueryClient();
   // Super admin vê também os privados (published=false + is_private/mapa);
@@ -88,13 +101,45 @@ function BibliotecaPage() {
     }
   }
 
+  // Formulário de postar/editar dentro do Feed (só super admin).
+  const [formulario, setFormulario] = useState<{ editing: LibraryItem | null } | null>(null);
+  const { data: cronogramaBookId = null } = useQuery({
+    queryKey: ["admin", "cronograma-book"],
+    queryFn: fetchCronogramaBookId,
+    enabled: isSuper,
+  });
+
   async function handleDeleteItem(item: LibraryItem) {
+    if (!confirm(`Excluir "${item.title}" do Feed?`)) return;
     try {
       await excluirLibraryItem(item);
+      if (cronogramaBookId === item.id) {
+        await supabase.from("app_settings").delete().eq("key", CRONOGRAMA_BOOK_KEY);
+        await queryClient.invalidateQueries({ queryKey: ["admin", "cronograma-book"] });
+      }
       toast.success("Post/PDF excluído.");
       await queryClient.invalidateQueries({ queryKey: ["library"] });
     } catch (e: any) {
       toast.error(`Não foi possível excluir: ${e?.message ?? "erro"}`);
+    }
+  }
+
+  // Reordenar na grade de postados (antes era arrastar no Super Admin):
+  // troca o sort_order com o vizinho e grava os dois; erro aparece.
+  async function moverItem(item: LibraryItem, dir: -1 | 1, lista: LibraryItem[]) {
+    const i = lista.findIndex((x) => x.id === item.id);
+    const vizinho = lista[i + dir];
+    if (!vizinho) return;
+    try {
+      const a = item.sort_order ?? i + 1;
+      const b = vizinho.sort_order ?? i + dir + 1;
+      const r1 = await supabase.from("library_items").update({ sort_order: b }).eq("id", item.id);
+      if (r1.error) throw r1.error;
+      const r2 = await supabase.from("library_items").update({ sort_order: a }).eq("id", vizinho.id);
+      if (r2.error) throw r2.error;
+      await queryClient.invalidateQueries({ queryKey: ["library"] });
+    } catch (e: any) {
+      toast.error(`Não foi possível reordenar: ${e?.message ?? "erro"}`);
     }
   }
 
@@ -238,8 +283,7 @@ function BibliotecaPage() {
 
   // Feed: mais novo primeiro (created_at desc). O fetch já ordena por
   // sort_order + created_at, mas o feed manda a data: reordena aqui.
-  const items = (data ?? [])
-    .filter((i) => i.published || (isSuper && i.is_private))
+  const filtrarItens = (lista: LibraryItem[]) => lista
     .filter((i) => {
       if (moduleTab !== "all" && i.module_type !== moduleTab) return false;
       if (topicTab !== "all" && (i.topic?.trim() ?? "") !== topicTab) return false;
@@ -252,7 +296,8 @@ function BibliotecaPage() {
       if (typeTab === "pdfs") return i.item_type === "pdf";
       return true;
     })
-    .filter((i) => matchesQuery(i, query))
+    .filter((i) => matchesQuery(i, query));
+  const items = filtrarItens((data ?? []).filter((i) => i.published || (isSuper && i.is_private)))
     .sort((a, b) => {
       const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
       const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
@@ -286,7 +331,12 @@ function BibliotecaPage() {
       })),
   ].filter((pf) => pf.count > 0 || MATERIAIS_ESTUDO.some((m) => m.id === pf.id));
   const perfilAtual = perfis.find((pf) => pf.id === perfil) ?? null;
-  const gradeItems = items.filter((i) => {
+  // Grade de postados da super admin inclui rascunho e privado (para
+  // editar); aluna vê na grade só o publicado, igual ao Feed.
+  const gradeBase = isSuper
+    ? filtrarItens(data ?? []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    : items;
+  const gradeItems = gradeBase.filter((i) => {
     if (!perfil) return true;
     if (perfil.startsWith("modulo:")) return i.module_type === perfil.slice(7);
     if (perfil.startsWith("topico:")) return (i.topic?.trim() ?? "") === perfil.slice(7);
@@ -332,6 +382,12 @@ function BibliotecaPage() {
           className={`h-11 px-4 rounded-full font-bold text-sm flex items-center gap-2 shrink-0 cursor-pointer border transition-colors ${filtrosAbertos || filtroAtivo ? "bg-primary text-primary-foreground border-primary" : "bg-background/60 border-border/40 hover:border-primary/60"}`}>
           <SlidersHorizontal className="h-4 w-4" /> Filtro{filtroAtivo ? " •" : ""}
         </button>
+        {isSuper && (
+          <button type="button" onClick={() => setFormulario({ editing: null })}
+            className="h-11 px-4 rounded-full font-bold text-sm flex items-center gap-2 shrink-0 cursor-pointer bg-primary text-primary-foreground shadow-glow">
+            <Plus className="h-4 w-4" /> Postar
+          </button>
+        )}
         </div>
         {filtroAtivo && !isLoading && (
           <p className="text-xs text-muted-foreground mt-2 flex items-center gap-2">
@@ -503,6 +559,27 @@ function BibliotecaPage() {
         </div>)}
       </header>
 
+      {isSuper && formulario && (
+        <section aria-label={formulario.editing ? "Editar post do Feed" : "Postar no Feed"} className="glass rounded-3xl p-4 sm:p-6">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h2 className="font-display font-bold text-lg">{formulario.editing ? `Editar: ${formulario.editing.title}` : "Postar no Feed"}</h2>
+            <button type="button" onClick={() => setFormulario(null)} aria-label="Fechar formulário"
+              className="h-9 w-9 rounded-full border border-border/40 flex items-center justify-center cursor-pointer">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <FeedItemForm
+            key={formulario.editing?.id ?? "novo"}
+            editing={formulario.editing}
+            onDone={() => {
+              setFormulario(null);
+              trocarVisao("grade");
+              void queryClient.invalidateQueries({ queryKey: ["library"] });
+            }}
+          />
+        </section>
+      )}
+
       {/* Perfis por material/categoria: clicar abre a grade só dele */}
       <nav className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Perfis por material">
         <button type="button" onClick={() => abrirPerfil(null)}
@@ -542,14 +619,23 @@ function BibliotecaPage() {
 
       {visao === "grade" ? (
         <section aria-label={perfilAtual ? `Grade: ${perfilAtual.label}` : "Grade: todos os materiais"}>
-          <h2 className="font-display font-bold text-lg mb-3">
-            {perfilAtual ? `${perfilAtual.icon} ${perfilAtual.label}` : "✨ Todos os materiais"}
-            <span className="text-sm font-normal text-muted-foreground"> · {gradeItems.length} {gradeItems.length === 1 ? "item" : "itens"}</span>
-          </h2>
+          <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+            <h2 className="font-display font-bold text-lg">
+              {isSuper ? "Grade de postados" : perfilAtual ? `${perfilAtual.icon} ${perfilAtual.label}` : "✨ Todos os materiais"}
+              {isSuper && perfilAtual ? ` · ${perfilAtual.label}` : ""}
+              <span className="text-sm font-normal text-muted-foreground"> · {gradeItems.length} {gradeItems.length === 1 ? "item" : "itens"}</span>
+            </h2>
+            {isSuper && (
+              <button type="button" onClick={() => { setFormulario({ editing: null }); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                className="h-9 px-3 rounded-full font-bold text-sm flex items-center gap-1.5 cursor-pointer bg-primary text-primary-foreground">
+                <Plus className="h-4 w-4" /> Subir novo
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3">
             {gradeItems.map((item) => (
+              <div key={item.id} className="min-w-0">
               <GradeCard
-                key={item.id}
                 item={item}
                 visto={vistos.has(item.id)}
                 onAbrir={() => marcarVisto(item.id)}
@@ -560,6 +646,52 @@ function BibliotecaPage() {
                   }, 80);
                 }}
               />
+              {isSuper && (
+                <div className="mt-1.5 space-y-1.5">
+                  {(!item.published || cronogramaBookId === item.id) && (
+                    <p className="flex flex-wrap gap-1">
+                      {!item.published && <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-600 dark:text-amber-300 text-[10px] font-bold">Rascunho</span>}
+                      {cronogramaBookId === item.id && <span className="px-1.5 py-0.5 rounded-md bg-primary/15 text-primary text-[10px] font-bold">📖 Livro do cronograma</span>}
+                    </p>
+                  )}
+                  <div className="grid grid-cols-2 gap-1 text-[11px] font-semibold">
+                    <button type="button" className="h-8 rounded-lg border border-border/40 flex items-center justify-center gap-1 cursor-pointer"
+                      onClick={() => { setFormulario({ editing: item }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                      <Pencil className="h-3 w-3" /> Editar
+                    </button>
+                    <button type="button" className="h-8 rounded-lg border border-border/40 flex items-center justify-center gap-1 cursor-pointer"
+                      onClick={() => void handleTogglePrivate(item, !item.is_private)}>
+                      {item.is_private ? <><Eye className="h-3 w-3" /> Mostrar</> : <><EyeOff className="h-3 w-3" /> Ocultar · privado</>}
+                    </button>
+                    <label className="h-8 rounded-lg border border-border/40 flex items-center justify-center gap-1 cursor-pointer">
+                      <ImagePlus className="h-3 w-3" /> Trocar capa
+                      <input type="file" accept="image/*" className="hidden"
+                        onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleChangeCover(item, f); e.currentTarget.value = ""; }} />
+                    </label>
+                    <button type="button" className="h-8 rounded-lg border border-border/40 flex items-center justify-center gap-1 cursor-pointer"
+                      onClick={() => toast.success("Capa atual mantida.")}>
+                      <Check className="h-3 w-3" /> Manter capa atual
+                    </button>
+                    <button type="button" className="h-8 rounded-lg border border-border/40 flex items-center justify-center gap-1 cursor-pointer"
+                      onClick={() => { setFormulario({ editing: null }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                      <Plus className="h-3 w-3" /> Subir novo
+                    </button>
+                    <button type="button" className="h-8 rounded-lg border border-destructive/40 text-destructive flex items-center justify-center gap-1 cursor-pointer"
+                      onClick={() => void handleDeleteItem(item)}>
+                      <Trash2 className="h-3 w-3" /> Excluir
+                    </button>
+                    <button type="button" aria-label="Mover para cima" className="h-8 rounded-lg border border-border/40 flex items-center justify-center cursor-pointer"
+                      onClick={() => void moverItem(item, -1, gradeItems)}>
+                      <ArrowUp className="h-3 w-3" />
+                    </button>
+                    <button type="button" aria-label="Mover para baixo" className="h-8 rounded-lg border border-border/40 flex items-center justify-center cursor-pointer"
+                      onClick={() => void moverItem(item, 1, gradeItems)}>
+                      <ArrowDown className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
+              </div>
             ))}
           </div>
         </section>

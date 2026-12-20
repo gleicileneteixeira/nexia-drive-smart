@@ -39,10 +39,12 @@ export function AdminDetranStats() {
   const [loading, setLoading] = useState(true);
   const [savingUf, setSavingUf] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchStats = async () => {
     setLoading(true);
+    setLoadError(null);
     const { data, error } = await supabase
       .from("detran_stats")
       .select("*")
@@ -50,7 +52,12 @@ export function AdminDetranStats() {
     if (!error && data && data.length > 0) {
       setStats(data as StateData[]);
     } else if (error) {
+      // Causa visível na tela (não só aviso passageiro): tabela ausente ou
+      // permissão negada no banco aparece aqui com a mensagem original.
+      setLoadError(error.message);
       toast.error(`Erro ao carregar: ${error.message}`);
+    } else {
+      setStats([]);
     }
     setLoading(false);
   };

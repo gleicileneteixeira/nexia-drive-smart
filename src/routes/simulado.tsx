@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
+import { useVerComoUsuaria } from "@/lib/ver-como";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   getRandomizedQuestions,
@@ -447,11 +448,13 @@ function fmtTime(s: number): string {
 
 function SimuladoPage() {
   const { user, profile, loading: authLoading } = useAuth();
-  const acesso = useAcessoOferta(user?.id, profile?.access_reason, user?.email === SUPER_ADMIN_EMAIL);
   const buscarErradasFn = useServerFn(getIndiceVideos);
   const buscarVideosFn = useServerFn(getVideosQuestoes);
   const registrarDiariasFn = useServerFn(registrarRespostasDiarias);
-  const isSuperAdmin = user?.email === SUPER_ADMIN_EMAIL;
+  const isSuperReal = user?.email === SUPER_ADMIN_EMAIL;
+  const verComoUsuaria = useVerComoUsuaria(isSuperReal);
+  const isSuperAdmin = isSuperReal && !verComoUsuaria;
+  const acesso = useAcessoOferta(user?.id, profile?.access_reason, isSuperAdmin);
   const navigate = useNavigate();
   const [hydrated, setHydrated] = useState(false);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -531,7 +534,7 @@ function SimuladoPage() {
     scheduleReviewSync(user?.id);
     // Agregado diário leve do ranking Erradas (30 dias). O treino da
     // super admin não entra, para não sujar o dado das alunas.
-    if (user?.email !== SUPER_ADMIN_EMAIL) {
+    if (user?.email !== SUPER_ADMIN_EMAIL && !verComoUsuaria) {
       const respostas = lista
         .map((a, i) => ({ q: qs[i], a }))
         .filter((x) => x.q && x.a !== null && x.a !== undefined)
@@ -876,7 +879,9 @@ function SimuladoPage() {
   function pick(i: number) {
     if (selected !== null) return;
     setSelected(i);
-    setExplanationStage("prompt");
+    // Ver como Usuária: gabarito/cartinha só no resultado final.
+    // Ver como Admin (e aluna real): cartinha na hora ao responder.
+    setExplanationStage(verComoUsuaria ? "hidden" : "prompt");
   }
 
   function next() {
@@ -1234,7 +1239,7 @@ function SimuladoPage() {
                   <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 md:mb-4">
                     <span className="group relative rounded-full bg-[#E61C6E] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white">
                       Questão {Math.min(index + 1, questions.length)} de {questions.length}
-                      {user?.email === SUPER_ADMIN_EMAIL && (
+                      {isSuperAdmin && (
                         <span className="pointer-events-none fixed right-3 top-3 z-[999] hidden w-72 rounded-2xl border border-amber-400/50 bg-background p-4 text-left normal-case tracking-normal shadow-2xl group-hover:block">
                           <span className="block text-xs font-bold uppercase tracking-wide text-amber-500">Gabarito — questão {index + 1}</span>
                           <span className="mt-1 block text-sm font-bold text-success">{LETTERS[q.correctIndex]}) {q.options[q.correctIndex]}</span>
@@ -1254,14 +1259,14 @@ function SimuladoPage() {
                           <Video className="h-4 w-4" /> {videoAtual ? "Vídeo ✓" : "Vídeo"}
                         </button>
                       )}
-                      {selected !== null && videoAtual && (
+                      {selected !== null && !verComoUsuaria && videoAtual && (
                         <button type="button" onClick={() => setVideoAberto({ url: videoAtual, titulo: q.statement })}
                           aria-label="Ver resposta em vídeo" title="Ver resposta em vídeo"
                           className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-emerald-400/70 bg-emerald-500/15 text-emerald-600 transition hover:bg-emerald-500/30 dark:text-emerald-300">
                           <Play className="h-5 w-5 fill-emerald-500 text-emerald-600 dark:fill-emerald-400 dark:text-emerald-300" />
                         </button>
                       )}
-                      {selected !== null && (
+                      {selected !== null && !verComoUsuaria && (
                         <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
                           className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-pink-400/70 bg-pink-500/15 text-pink-600 transition hover:bg-pink-500/30 dark:text-pink-300">
                           <MessageCircle className="h-5 w-5 fill-pink-500 text-pink-600 dark:fill-pink-400 dark:text-pink-300" />
@@ -1319,7 +1324,7 @@ function SimuladoPage() {
                     {q.options.map((opt, i) => {
                       const isSel = selected === i;
                       const isCorrect = i === q.correctIndex;
-                      const reveal = selected !== null;
+                      const reveal = selected !== null && !verComoUsuaria;
                       const state = !reveal
                         ? "idle"
                         : isCorrect
@@ -1377,7 +1382,7 @@ function SimuladoPage() {
                 {videoAberto && (
                   <VideoQuestaoModal video={videoAberto} onClose={() => setVideoAberto(null)} />
                 )}
-                {selected !== null && explanationStage !== "hidden" && (
+                {selected !== null && !verComoUsuaria && explanationStage !== "hidden" && (
                   <ExplicacaoFlutuante
                     q={q}
                     selected={selected}
@@ -1443,7 +1448,7 @@ function SimuladoPage() {
                 currentIndex={index}
                 marked={marked}
                 onNavigate={(t) => { goToQuestion(t); setShowGrade(false); }}
-                showGabaritoHover={user?.email === SUPER_ADMIN_EMAIL}
+                showGabaritoHover={isSuperAdmin}
               />
             </div>
           )}
@@ -1469,7 +1474,7 @@ function SimuladoPage() {
         (!mode || mode === "completo" || mode === "prova-real") && (
           <PreTesteConvitePopup score={score} total={questions.length} />
         )}
-      {selected !== null && selected === q.correctIndex && !showResult && <Confetes key={`confetes-${index}`} />}
+      {selected !== null && !verComoUsuaria && selected === q.correctIndex && !showResult && <Confetes key={`confetes-${index}`} />}
       <SwitchSimuladoDialog
         open={switchOpen}
         pendingLabel={simModeLabel(pendingMode)}

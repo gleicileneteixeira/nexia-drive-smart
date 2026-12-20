@@ -85,3 +85,26 @@ export async function runFollowupOferta(agora = new Date()) {
   }
   return { enviados };
 }
+
+/** Status visível no painel: última execução, erro e próxima esperada. */
+export const statusFollowupOferta = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireSuperAdmin(context);
+    const cfg = await lerConfig();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("followup_execucoes")
+      .select("executado_em, status, enviados, detalhe")
+      .order("executado_em", { ascending: false }).limit(1);
+    if (error) return { ligado: cfg.followupAtivo, ultima: null, aviso: "Agendador nunca executou (tabela de execuções ausente ou vazia)." };
+    const ultima = data?.[0] ?? null;
+    return {
+      ligado: cfg.followupAtivo,
+      ultima,
+      proximaEsperada: ultima ? new Date(new Date(ultima.executado_em).getTime() + 15 * 60_000).toISOString() : null,
+      aviso: !cfg.followupAtivo ? "Follow-up DESLIGADO no interruptor acima."
+        : !ultima ? "Ligado, mas o agendador nunca chamou o endpoint."
+        : null,
+    };
+  });
