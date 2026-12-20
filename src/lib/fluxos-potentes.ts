@@ -17,6 +17,9 @@
 
 export type ColunaId = "leads" | "pendentes" | "pagos" | "sorteio";
 export type DestinoTipo = "pessoa" | "grupo" | "numero-diario";
+/** Fila alternada: atrasado = entrou antes de hoje, dentro dos
+ *  últimos 15 dias; hoje = entrou hoje (Brasília). */
+export type OrigemFila = "atrasado" | "hoje";
 export type BlocoTipo = "mensagem" | "espera" | "condicao" | "destino";
 
 export interface BlocoFluxo {
@@ -59,16 +62,31 @@ export interface ColunaKanban {
   fluxoId: string | null; // fluxo acionado ao cair/mover p/ cá
   tempoParadoMinutos: number | null; // parado X tempo → 1ª mensagem
 }
+export interface RemetenteWhatsApp {
+  id: string;
+  nome: string; // ex.: Principal, Live 2, Recuperação
+  numero: string; // sessão conectada na API (só dígitos no envio)
+  principal: boolean; // protegido: fora do rodízio de recuperação
+  ativo: boolean; // nasce false; só ativo entra no rodízio
+  limitePorDia: number; // teto deste número (anti-ban)
+}
 export interface ConfigGestao {
   disparoGeral: boolean; // nasce false
   numeroTeste: string; // "testar comigo": só este número
+  remetentes: RemetenteWhatsApp[]; // vários números que mandam
+  protegerPrincipal: boolean; // true: principal nunca entra no rodízio
+  ultimoRemetenteId: string | null; // rodízio continua do próximo
   backfillDias: number; // 1ª rodada: alcança quem cadastrou nos últimos N dias (15)
   primeiraRodadaFeita: boolean; // depois: contínuo, só quem entrar na coluna
   ativadoEm: string | null; // quando o contínuo começou (ISO)
   horaInicio: number; horaFim: number; // janela 8–20
-  limitePorRodada: number; // anti-ban: teto por rodada do agendador (2)
+  limitePorRodada: number; // anti-ban: teto por rodada do agendador (2; fila alternada = 1)
   limitePorDia: number; // anti-ban: teto diário total (30)
   intervaloSegundos: number; // anti-ban: pausa entre pessoas na rodada (60)
+  filaAlternada: boolean; // true: 1 atrasado (15 dias) + 1 do dia, alternando
+  intervaloFilaMinutos: number; // 1 envio a cada X min na fila alternada (30, mínimo 30)
+  ultimoTipoFila: OrigemFila | null; // último CONFIRMADO; a vez é do outro
+  ultimoEnvioFilaEm: string | null; // ISO do último confirmado (conta os 30min)
   fluxos: Fluxo[];
   colunas: ColunaKanban[];
 }
@@ -85,9 +103,12 @@ const bloco = (id: string, tipo: BlocoTipo, titulo: string, cor: string, extra: 
 export const CONFIG_PADRAO: ConfigGestao = {
   disparoGeral: false,
   numeroTeste: "",
+  remetentes: [], protegerPrincipal: true, ultimoRemetenteId: null,
   backfillDias: 15, primeiraRodadaFeita: false, ativadoEm: null,
   horaInicio: 8, horaFim: 20,
   limitePorRodada: 2, limitePorDia: 30, intervaloSegundos: 60,
+  filaAlternada: true, intervaloFilaMinutos: 30,
+  ultimoTipoFila: null, ultimoEnvioFilaEm: null,
   colunas: [
     { id: "leads", nome: "Leads", ativo: false, fluxoId: "followup-oferta", tempoParadoMinutos: 120 },
     { id: "pendentes", nome: "Pendentes", ativo: false, fluxoId: "recuperacao-pendente", tempoParadoMinutos: 60 },
@@ -145,13 +166,36 @@ export const CONFIG_PADRAO: ConfigGestao = {
   ],
 };
 
+export function digitosNumero(v: string): string { return (v ?? "").replace(/\D/g, ""); }
+export function parseRemetentes(raw: unknown): RemetenteWhatsApp[] {
+  if (!Array.isArray(raw)) return [];
+  const vistos = new Set<string>(); let principalVisto = false;
+  const out: RemetenteWhatsApp[] = [];
+  for (const item of raw.slice(0, 20)) {
+    const r = (item ?? {}) as Partial<RemetenteWhatsApp>;
+    const numero = digitosNumero(String(r.numero ?? ""));
+    if (numero.length < 10 || vistos.has(numero)) continue;
+    vistos.add(numero);
+    const principal = r.principal === true && !principalVisto;
+    if (principal) principalVisto = true;
+    out.push({
+      id: String(r.id || `remetente-${numero}`),
+      nome: String(r.nome || (principal ? "Principal" : "Número")).slice(0, 60),
+      numero, principal,
+      ativo: r.ativo === true,
+      limitePorDia: Math.min(30, Math.max(1, Number.isFinite(r.limitePorDia) ? Number(r.limitePorDia) : 10)),
+    });
+  }
+  return out;
+}
+
 /** Config salva antiga nunca liga nada sozinha: só reaproveita textos. */
 export function parseConfigGestao(raw: unknown): ConfigGestao {
   const r = (raw ?? {}) as Partial<ConfigGestao>;
   const cfg: ConfigGestao = {
     disparoGeral: r.disparoGeral === true,
     numeroTeste: String(r.numeroTeste ?? ""),
-    backfillDias: Number.isFinite(r.backfillDias) ? Number(r.backfillDias) : 15,
+    backfillDias: Math.min(15, Math.max(1, Number.isFinite(r.backfillDias) ? Number(r.backfillDias) : 15)),
     primeiraRodadaFeita: r.primeiraRodadaFeita === true,
     ativadoEm: r.ativadoEm ?? null,
     horaInicio: Number.isFinite(r.horaInicio) ? Number(r.horaInicio) : 8,
@@ -159,6 +203,13 @@ export function parseConfigGestao(raw: unknown): ConfigGestao {
     limitePorRodada: Math.min(2, Math.max(1, Number.isFinite(r.limitePorRodada) ? Number(r.limitePorRodada) : 2)),
     limitePorDia: Math.min(30, Math.max(1, Number.isFinite(r.limitePorDia) ? Number(r.limitePorDia) : 30)),
     intervaloSegundos: Math.min(1800, Math.max(60, Number.isFinite(r.intervaloSegundos) ? Number(r.intervaloSegundos) : 60)),
+    filaAlternada: r.filaAlternada !== false, // padrão ligado; disparo geral segue nascendo desligado
+    intervaloFilaMinutos: Math.min(240, Math.max(30, Number.isFinite(r.intervaloFilaMinutos) ? Number(r.intervaloFilaMinutos) : 30)),
+    ultimoTipoFila: r.ultimoTipoFila === "atrasado" || r.ultimoTipoFila === "hoje" ? r.ultimoTipoFila : null,
+    ultimoEnvioFilaEm: r.ultimoEnvioFilaEm && !Number.isNaN(Date.parse(r.ultimoEnvioFilaEm)) ? r.ultimoEnvioFilaEm : null,
+    remetentes: parseRemetentes(r.remetentes),
+    protegerPrincipal: r.protegerPrincipal !== false,
+    ultimoRemetenteId: r.ultimoRemetenteId ?? null,
     colunas: CONFIG_PADRAO.colunas.map((c) => {
       const s = (r.colunas ?? []).find((x) => x.id === c.id);
       return s ? { ...c, ativo: s.ativo === true, fluxoId: s.fluxoId ?? c.fluxoId,
@@ -275,6 +326,15 @@ export function chaveParado(p: PessoaKanban, coluna: ColunaId, fluxoId: string):
  * surpresa numa rodada futura.
  */
 export function elegivelBackfill(cfg: ConfigGestao, p: PessoaKanban, agora = new Date()): Veredito {
+  // Fila alternada: atrasado dentro dos 15 dias continua elegível
+  // até sair da fila (a 1ª rodada NÃO fecha o atraso, ele é
+  // distribuído 1 a cada 30min intercalado com quem chegou hoje).
+  // Fora dos 15 dias, não entra. Quem é de hoje sempre entra.
+  if (cfg.filaAlternada) {
+    return origemFilaPessoa(cfg, p, agora)
+      ? { pode: true, motivo: "ok" }
+      : nao(`Fora da fila: entrou há mais de ${cfg.backfillDias} dias.`);
+  }
   if (!cfg.primeiraRodadaFeita) {
     const idadeDias = (agora.getTime() - new Date(p.createdAt).getTime()) / 86400_000;
     return idadeDias <= cfg.backfillDias
@@ -396,5 +456,95 @@ export function ritmoAntiBan(cfg: ConfigGestao, enviadosRodada: number, enviados
     return nao(`Teto diário anti-ban atingido (${cfg.limitePorDia}/dia). Continua amanhã.`);
   if (enviadosRodada >= cfg.limitePorRodada)
     return nao(`Lote da rodada cheio (${cfg.limitePorRodada} por rodada). Continua na próxima rodada.`);
+  return { pode: true, motivo: "ok" };
+}
+
+/**
+ * Rodízio anti-ban dos números que mandam:
+ * - só remetente ATIVO e com número válido;
+ * - principal fica fora quando protegerPrincipal (padrão);
+ * - teto por número/dia; escolhe quem menos mandou hoje e,
+ *   no empate, o próximo depois do último usado.
+ * Sem elegível = fila pausa, ninguém é queimado/removido.
+ */
+export function escolherRemetente(cfg: ConfigGestao,
+  enviadosHojePorRemetente: Record<string, number> = {}): RemetenteWhatsApp | Veredito {
+  const elegiveis = cfg.remetentes.filter((r) =>
+    r.ativo && digitosNumero(r.numero).length >= 10 &&
+    !(cfg.protegerPrincipal && r.principal) &&
+    (enviadosHojePorRemetente[r.id] ?? 0) < r.limitePorDia);
+  if (!elegiveis.length) {
+    const algumAtivo = cfg.remetentes.some((r) => r.ativo && !(cfg.protegerPrincipal && r.principal));
+    return nao(algumAtivo
+      ? "Todos os números ativos bateram o teto de hoje. Fila espera amanhã."
+      : "Nenhum número ativo no rodízio (principal protegido). Ative um número em “Números que mandam”.");
+  }
+  const ordem = new Map(cfg.remetentes.map((r, i) => [r.id, i]));
+  const ultimoIdx = cfg.ultimoRemetenteId ? (ordem.get(cfg.ultimoRemetenteId) ?? -1) : -1;
+  return [...elegiveis].sort((a, b) => {
+    const ca = enviadosHojePorRemetente[a.id] ?? 0;
+    const cb = enviadosHojePorRemetente[b.id] ?? 0;
+    if (ca !== cb) return ca - cb;
+    const da = ((ordem.get(a.id) ?? 0) - ultimoIdx - 1 + cfg.remetentes.length) % cfg.remetentes.length;
+    const db = ((ordem.get(b.id) ?? 0) - ultimoIdx - 1 + cfg.remetentes.length) % cfg.remetentes.length;
+    return da - db;
+  })[0];
+}
+
+// ── Fila alternada: 1 atrasado (15 dias) + 1 do dia, a cada 30min ──
+// Pedido dela: limpar o atraso sem deixar quem chegou hoje esfriar.
+// Sequência: atrasado → hoje → atrasado → hoje… Um envio por vez,
+// janela 08h–20h Brasília (08:00–19:30 = até 24 envios/dia, abaixo
+// do teto anti-ban de 30). Se um lado estiver vazio, o outro anda
+// (a fila não fica parada esperando) e a alternância continua do
+// último CONFIRMADO — pausado/falhou não consome a vez de ninguém.
+const diaSP = (d: Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+
+/** Desde quando a pessoa espera: entrada na coluna, Pix pendente ou cadastro. */
+export function referenciaFila(p: PessoaKanban): string {
+  return p.entrouNaColunaEm ?? p.pixPendenteDesde ?? p.createdAt;
+}
+/** "hoje" = referência hoje (Brasília); "atrasado" = antes de hoje e
+ *  dentro dos últimos backfillDias (15); null = fora da fila (>15d). */
+export function origemFilaPessoa(cfg: ConfigGestao, p: PessoaKanban,
+  agora = new Date()): OrigemFila | null {
+  const ref = new Date(referenciaFila(p));
+  if (Number.isNaN(ref.getTime())) return null;
+  if (diaSP(ref) === diaSP(agora)) return "hoje";
+  const idadeDias = (agora.getTime() - ref.getTime()) / 86400_000;
+  return idadeDias > 0 && idadeDias <= cfg.backfillDias ? "atrasado" : null;
+}
+/** De quem é a vez: do outro lado do último confirmado.
+ *  Sem nenhum confirmado ainda, começa pelo atrasado. */
+export function proximaOrigemFila(ultimoTipo: OrigemFila | null): OrigemFila {
+  return ultimoTipo === "atrasado" ? "hoje" : "atrasado";
+}
+export interface CandidatoFila<T> { pessoa: T; origem: OrigemFila; referenciaEm: string }
+/** Escolhe 1 candidato: o mais antigo do lado da vez; lado da vez
+ *  vazio, pega o mais antigo do outro lado (não trava a fila). */
+export function escolherCandidatoFila<T>(candidatos: CandidatoFila<T>[],
+  ultimoTipo: OrigemFila | null): CandidatoFila<T> | null {
+  if (!candidatos.length) return null;
+  const vez = proximaOrigemFila(ultimoTipo);
+  const ordenados = [...candidatos].sort((a, b) =>
+    a.referenciaEm.localeCompare(b.referenciaEm));
+  return ordenados.find((c) => c.origem === vez) ?? ordenados[0];
+}
+/** Pode enviar agora? Janela 08–20 E pelo menos intervaloFilaMinutos
+ *  (30) desde o último envio CONFIRMADO. Fora disso, espera — e o
+ *  motivo diz até quando, para aparecer na tela/log. */
+export function podeEnviarFilaAgora(cfg: ConfigGestao,
+  ultimoEnvioEm: string | null, agora = new Date()): Veredito & { proximoEnvioEm?: string } {
+  if (!dentroJanelaEnvio(cfg, agora))
+    return nao(`Fora da janela ${cfg.horaInicio}h–${cfg.horaFim}h (Brasília). Fila espera.`);
+  if (ultimoEnvioEm) {
+    const proximo = new Date(ultimoEnvioEm).getTime() + cfg.intervaloFilaMinutos * 60_000;
+    if (agora.getTime() < proximo) {
+      const faltam = Math.ceil((proximo - agora.getTime()) / 60_000);
+      return { ...nao(`Fila alternada: 1 a cada ${cfg.intervaloFilaMinutos}min. Próximo em ~${faltam}min.`),
+        proximoEnvioEm: new Date(proximo).toISOString() };
+    }
+  }
   return { pode: true, motivo: "ok" };
 }

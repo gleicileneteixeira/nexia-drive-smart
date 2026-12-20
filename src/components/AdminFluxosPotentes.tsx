@@ -9,7 +9,7 @@ import {
 } from "@/lib/fluxos-potentes.server";
 import {
   DELAY_PADRAO_SEGUNDOS,
-  type ConfigGestao, type Fluxo, type BlocoFluxo, type ColunaId,
+  type ConfigGestao, type Fluxo, type BlocoFluxo, type ColunaId, type RemetenteWhatsApp,
 } from "@/lib/fluxos-potentes";
 
 type Pessoa = {
@@ -41,12 +41,21 @@ export function AdminFluxosPotentes() {
   const [testeTexto, setTesteTexto] = useState("Oi! Teste da gestão de fluxos 💗 (só para mim)");
   const [testeConferi, setTesteConferi] = useState(false);
   const [moverPara, setMoverPara] = useState<Record<string, ColunaId>>({});
+  const [enviadosPorRemetente, setEnviadosPorRemetente] = useState<Record<string, number>>({});
+  const [filaResumo, setFilaResumo] = useState<any>(null);
+  const [mostrarNumeros, setMostrarNumeros] = useState(true);
+  const [novoNome, setNovoNome] = useState("");
+  const [novoNumero, setNovoNumero] = useState("");
+  const [novoPrincipal, setNovoPrincipal] = useState(false);
+  const [novoLimite, setNovoLimite] = useState(10);
 
   const carregar = useCallback(async () => {
     try {
       const r = await carregarGestao();
       setCfg(r.config as ConfigGestao); setPessoas(r.pessoas as Pessoa[]);
       setCampanha(r.campanha); setAvisos(r.avisos); setErro("");
+      setEnviadosPorRemetente((r as any).enviadosHojePorRemetente ?? {});
+      setFilaResumo((r as any).filaResumo ?? null);
     } catch (e) { setErro(e instanceof Error ? e.message : "Erro ao carregar."); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -74,8 +83,8 @@ export function AdminFluxosPotentes() {
             v ? "Geral LIGADO — ainda precisa fluxo + coluna ligados e sua aprovação." : "Geral DESLIGADO: nada dispara.")} />
         <span className="text-xs opacity-80">
           Nasce desligado. Fluxo ou coluna desligados não disparam nem com o geral ligado.
-          Janela {cfg.horaInicio}h–{cfg.horaFim}h. Backfill {cfg.backfillDias} dias na 1ª rodada
-          {cfg.primeiraRodadaFeita ? " (já feita — agora contínuo)" : " (ainda não feita)"}.
+          Janela {cfg.horaInicio}h–{cfg.horaFim}h. Atraso dos últimos {cfg.backfillDias} dias
+          entra na fila alternada com quem chegou hoje, 1 a cada {cfg.intervaloFilaMinutos}min.
         </span>
       </div>
 
@@ -100,6 +109,137 @@ export function AdminFluxosPotentes() {
               "Teto diário salvo.")} />
         </label>
         <span className="text-xs opacity-80">Estourou o limite, a fila espera a próxima rodada ou o dia seguinte. Nunca rajada.</span>
+      </div>
+
+
+      <div className="rounded-2xl border-2 border-pink-500 bg-pink-50 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <strong className="text-base">🔀 Fila alternada: 1 atrasado + 1 do dia</strong>
+          <Interruptor rotulo="Fila alternada atrasado e hoje" ligado={cfg.filaAlternada}
+            onChange={(v) => void salvar({ ...cfg, filaAlternada: v },
+              v ? "Fila alternada ligada: atrasado (15 dias) e hoje, um de cada vez."
+                : "Fila alternada desligada: volta o lote pequeno antigo.")} />
+          <label className="text-xs font-semibold">1 envio a cada
+            <input type="number" min={30} max={240} step={5} className="mx-1 w-16 rounded border px-2 py-1"
+              defaultValue={cfg.intervaloFilaMinutos} key={`fila-min-${cfg.intervaloFilaMinutos}`}
+              onBlur={(e) => void salvar({ ...cfg,
+                intervaloFilaMinutos: Math.min(240, Math.max(30, Number(e.target.value) || 30)) },
+                "Intervalo da fila salvo (mínimo 30min, anti-ban).")} />
+            minutos (mín. 30)
+          </label>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 text-center md:grid-cols-4">
+          <div className="rounded-xl bg-white p-3">
+            <div className="text-2xl font-black text-pink-600">{filaResumo?.atrasados ?? "—"}</div>
+            <div className="text-xs font-bold">atrasados (últimos 15 dias)</div>
+          </div>
+          <div className="rounded-xl bg-white p-3">
+            <div className="text-2xl font-black text-green-600">{filaResumo?.hoje ?? "—"}</div>
+            <div className="text-xs font-bold">chegaram hoje</div>
+          </div>
+          <div className="rounded-xl bg-white p-3">
+            <div className="text-lg font-black">
+              {filaResumo?.proximaOrigem === "hoje" ? "👉 pessoa de hoje" : "👉 atrasado"}</div>
+            <div className="text-xs font-bold">próxima vez na fila</div>
+          </div>
+          <div className="rounded-xl bg-white p-3">
+            <div className="text-lg font-black">{cfg.horaInicio}h–{cfg.horaFim}h</div>
+            <div className="text-xs font-bold">janela de envio (Brasília)</div>
+          </div>
+        </div>
+        <p className="mt-2 text-xs opacity-80">
+          Sequência: atrasado → hoje → atrasado → hoje… Um lado vazio, o outro anda.
+          Antes de cada envio a API é conferida e o número sai do rodízio abaixo
+          (principal protegido). Só sai da fila depois que a API confirma;
+          falhou ou a API caiu, a pessoa continua na fila, na mesma vez.
+          {filaResumo?.foraDos15Dias ? ` ${filaResumo.foraDos15Dias} pessoa(s) fora dos 15 dias não entram.` : ""}
+        </p>
+      </div>
+
+      <div className="rounded-2xl border-2 border-green-500 p-3">
+        <button type="button" onClick={() => setMostrarNumeros(!mostrarNumeros)}
+          className="w-full rounded-xl bg-green-600 px-4 py-3 text-left text-base font-black text-white shadow">
+          📱 Números que mandam — escolher quais entram no rodízio {mostrarNumeros ? "▲" : "▼"}
+          <span className="block text-xs font-semibold opacity-90">
+            {cfg.remetentes.filter((r) => r.ativo && !(cfg.protegerPrincipal && r.principal)).length} ativo(s) no rodízio ·
+            principal {cfg.protegerPrincipal ? "protegido (não manda recuperação)" : "pode mandar"} ·
+            teto por número + fila anti-ban
+          </span>
+        </button>
+        {mostrarNumeros && (
+          <div className="mt-3 space-y-3">
+            <label className="flex items-center gap-2 text-sm font-bold">
+              <input type="checkbox" checked={cfg.protegerPrincipal}
+                onChange={(e) => void salvar({ ...cfg, protegerPrincipal: e.target.checked },
+                  e.target.checked ? "Principal protegido: fora do rodízio." : "Principal liberado para o rodízio (cuidado).")} />
+              Proteger meu número principal (ele não entra no rodízio de recuperação)
+            </label>
+            {cfg.remetentes.length === 0 && (
+              <p className="text-sm opacity-80">Nenhum número cadastrado ainda. Adicione os números conectados na API;
+                sem número ativo no rodízio, a fila pausa e ninguém recebe pelo número principal.</p>
+            )}
+            <div className="grid gap-2 md:grid-cols-2">
+              {cfg.remetentes.map((r) => (
+                <article key={r.id} className={`rounded-xl border-2 p-3 ${r.ativo ? "border-green-500 bg-green-50" : "opacity-75"}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong>{r.nome}</strong>
+                    {r.principal && <span className="rounded-full bg-pink-600 px-2 text-[11px] font-bold text-white">PRINCIPAL</span>}
+                    <span className="text-sm">{r.numero}</span>
+                    <span className="ml-auto">
+                      <Interruptor rotulo={`Número ${r.nome} no rodízio`} ligado={r.ativo}
+                        onChange={(v) => void salvar({ ...cfg, remetentes: cfg.remetentes.map((x) => x.id === r.id ? { ...x, ativo: v } : x) },
+                          v ? `${r.nome} entrou no rodízio.` : `${r.nome} saiu do rodízio.`)} />
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    <span>Hoje: <strong>{enviadosPorRemetente[r.id] ?? 0}/{r.limitePorDia}</strong></span>
+                    <label>máx/dia
+                      <input type="number" min={1} max={30} className="ml-1 w-16 rounded border px-1 py-0.5"
+                        defaultValue={r.limitePorDia} key={`${r.id}-${r.limitePorDia}`}
+                        onBlur={(e) => void salvar({ ...cfg, remetentes: cfg.remetentes.map((x) => x.id === r.id
+                          ? { ...x, limitePorDia: Math.min(30, Math.max(1, Number(e.target.value) || 10)) } : x) })} />
+                    </label>
+                    <label><input type="checkbox" checked={r.principal}
+                      onChange={(e) => void salvar({ ...cfg, remetentes: cfg.remetentes.map((x) => ({
+                        ...x, principal: x.id === r.id ? e.target.checked : (e.target.checked ? false : x.principal) })) })} /> é o principal</label>
+                    <button className="ml-auto font-bold text-red-600"
+                      onClick={() => { if (window.confirm(`Tirar ${r.nome} (${r.numero}) dos números que mandam?`))
+                        void salvar({ ...cfg, remetentes: cfg.remetentes.filter((x) => x.id !== r.id) }); }}>
+                      tirar</button>
+                  </div>
+                  {r.principal && cfg.protegerPrincipal && <p className="mt-1 text-[11px] font-semibold text-pink-700">Protegido: mesmo ligado, não manda recuperação.</p>}
+                </article>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-end gap-2 rounded-xl bg-green-50 p-3">
+              <label className="text-xs font-bold">Nome
+                <input className="mt-1 block rounded border px-2 py-1" value={novoNome} placeholder="Ex.: Live 2"
+                  onChange={(e) => setNovoNome(e.target.value)} /></label>
+              <label className="text-xs font-bold">Número conectado na API
+                <input className="mt-1 block rounded border px-2 py-1" value={novoNumero} placeholder="31 9...."
+                  onChange={(e) => setNovoNumero(e.target.value)} /></label>
+              <label className="text-xs font-bold">Máx/dia
+                <input type="number" min={1} max={30} className="mt-1 block w-20 rounded border px-2 py-1"
+                  value={novoLimite} onChange={(e) => setNovoLimite(Number(e.target.value) || 10)} /></label>
+              <label className="text-xs font-bold"><input type="checkbox" checked={novoPrincipal}
+                onChange={(e) => setNovoPrincipal(e.target.checked)} /> é meu principal</label>
+              <button className="rounded bg-green-600 px-4 py-2 text-sm font-black text-white"
+                onClick={() => {
+                  const numero = novoNumero.replace(/\D/g, "");
+                  if (numero.length < 10) { setErro("Número inválido: digite com DDD."); return; }
+                  if (cfg.remetentes.some((r) => r.numero.replace(/\D/g, "") === numero)) { setErro("Esse número já está na lista."); return; }
+                  const novo: RemetenteWhatsApp = { id: `remetente-${numero}`, nome: novoNome.trim() || "Número",
+                    numero, principal: novoPrincipal, ativo: false,
+                    limitePorDia: Math.min(30, Math.max(1, novoLimite)) };
+                  void salvar({ ...cfg, remetentes: [...cfg.remetentes.map((r) => novoPrincipal ? { ...r, principal: false } : r), novo] },
+                    "Número adicionado DESLIGADO. Ligue só os que vão mandar.");
+                  setNovoNome(""); setNovoNumero(""); setNovoPrincipal(false);
+                }}>+ Adicionar número</button>
+              <span className="w-full text-[11px] opacity-75">Nasce desligado. O rodízio alterna só entre os LIGADOS, respeitando o teto de cada um.
+                Antes de cada envio a API é conferida; caiu ou bateu teto, a pessoa continua na fila.</span>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-end gap-2 rounded-xl border p-3">

@@ -30,3 +30,8 @@ alter table public.gestao_fluxo_log enable row level security;
 alter table public.gestao_kanban_manual enable row level security;
 -- Sem policies: anon/authenticated não leem nem escrevem; o servidor
 -- (service role) é o único caminho, igual à fila do WhatsApp.
+
+-- Rodízio de números remetentes: quem mandou (teto por número/dia).
+alter table public.gestao_fluxo_log add column if not exists remetente_id text;
+create index if not exists gestao_fluxo_log_remetente_idx
+  on public.gestao_fluxo_log (remetente_id, created_at desc);
