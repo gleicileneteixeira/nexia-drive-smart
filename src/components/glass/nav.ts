@@ -128,7 +128,6 @@ export function navSections(modulo: ModuloAtivo): NavSection[] {
 export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
   if (modulo === "hub") {
     return [
-      { id: "inicio", label: "Início", icon: Home, action: { kind: "home" } },
       {
         id: "psicotecnico",
         label: "Psicotécnico",
@@ -152,7 +151,6 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
 
   if (modulo === "psicotecnico") {
     return [
-      { id: "inicio", label: "Início", icon: Home, action: { kind: "home" } },
       {
         ...simuladosItem(modulo),
         id: "psicotecnico",
@@ -160,7 +158,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
       },
       {
         id: "aulas",
-        label: "Aulas",
+        label: "Feed",
         icon: Video,
         action: {
           kind: "link",
@@ -173,7 +171,6 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
 
   if (modulo === "teorico") {
     return [
-      { id: "inicio", label: "Início", icon: Home, action: { kind: "home" } },
       {
         id: "simulado",
         label: "Simulado",
@@ -182,19 +179,13 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
       },
       {
         id: "aulas",
-        label: "Aulas",
+        label: "Feed",
         icon: Video,
         action: {
           kind: "link",
           to: "/biblioteca",
           search: { module_type: "teorico" },
         },
-      },
-      {
-        id: "placas",
-        label: "Placas",
-        icon: Signpost,
-        action: { kind: "link", to: "/placas" },
       },
       {
         id: "cronograma",
@@ -207,10 +198,9 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
 
   if (modulo === "direcao") {
     return [
-      { id: "inicio", label: "Início", icon: Home, action: { kind: "home" } },
       {
         id: "aulas",
-        label: "Aulas",
+        label: "Feed",
         icon: Video,
         action: {
           kind: "link",
@@ -222,7 +212,6 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
   }
 
   return [
-    { id: "inicio", label: "Início", icon: Home, action: { kind: "home" } },
     {
       id: "teorico",
       label: "Teórico",
@@ -243,7 +232,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
     },
     {
       id: "aulas",
-      label: "Aulas",
+      label: "Feed",
       icon: Video,
       action: { kind: "link", to: "/biblioteca" },
     },
@@ -262,14 +251,13 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
 export const NAV_SECTIONS: NavSection[] = [
   {
     id: "estudar",
-    label: "Aulas e materiais",
+    label: "Feed",
     items: [
       { id: "inicio", label: "Início", icon: Home, action: { kind: "home" }, keywords: ["hub", "dashboard", "comeco"] },
-      { id: "teorico", label: "Aulas da teoria", icon: BookOpen, action: { kind: "module", module: "teorico" }, keywords: ["teoria", "aulas", "conteudo", "resumo"] },
+      { id: "teorico", label: "Feed", icon: BookOpen, action: { kind: "module", module: "teorico" }, keywords: ["teoria", "aulas", "conteudo", "resumo"] },
       { id: "psicotecnico", label: "Psicotécnico", icon: Brain, action: { kind: "module", module: "psicotecnico" }, keywords: ["ateno", "memoria", "raciocinio", "palografico", "teste"] },
       { id: "galerias", label: "Feed", icon: Clapperboard, action: { kind: "link", to: "/biblioteca" }, keywords: ["livros", "pdf", "materiais", "videos", "galeria", "apostila", "biblioteca", "feed"] },
       { id: "carrinho-dicas", label: "Carrinho de dicas", icon: Car, action: { kind: "carrinho" }, keywords: ["dicas", "carrinho", "macetes"] },
-      { id: "placas", label: "Placas", icon: Signpost, action: { kind: "link", to: "/placas" }, keywords: ["sinalizacao", "placa", "significado", "catalogo", "consultar", "quiz", "simulado"] },
       {
         id: "infracoes-ctb",
         label: "Infrações do CTB",

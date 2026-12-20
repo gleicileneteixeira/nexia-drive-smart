@@ -20,6 +20,7 @@ import {
   TrendingDown,
   Moon,
   Sun,
+  Home,
   UserRound,
   BookOpen,
   Car,
@@ -730,12 +731,12 @@ export function AppShell() {
       ? activeModule === "psicotecnico"
         ? "Psicotécnico"
         : activeModule === "teorico"
-          ? "Aulas da teoria"
+          ? "Feed"
           : activeModule === "direcao"
             ? "Direção Prática"
             : "Início"
       : pathname === "/biblioteca"
-        ? "Galerias e biblioteca"
+        ? "Feed"
         : pathname === "/infracoes"
           ? "Infrações do CTB"
           : pathname === "/simulado"
@@ -762,13 +763,13 @@ export function AppShell() {
     pathname === "/app"
       ? "Área do aluno"
       : pathname === "/biblioteca" || pathname === "/livro"
-        ? "Aulas e materiais"
+        ? "Feed"
         : pathname === "/infracoes"
-          ? "Aulas e materiais"
+          ? "Feed"
           : pathname === "/placas"
             ? placasEmTreino
               ? "Simulados"
-              : "Aulas e materiais"
+              : "Feed"
             : pathname === "/simulado" ||
                 pathname === "/psicotecnico" ||
                 pathname === "/conquistas" ||
@@ -833,7 +834,6 @@ export function AppShell() {
               }
             }}
             onOpenPalette={() => setPaletteOpen(true)}
-            onOpenMenu={() => setMobileMenuOpen(true)}
             message={
               isHub ? (
                 <>
@@ -852,6 +852,15 @@ export function AppShell() {
             }
             right={
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={goHome}
+                  className="glass-pill flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                  aria-label="Início"
+                  title="Início"
+                >
+                  <Home className="h-4 w-4" />
+                </button>
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -877,6 +886,14 @@ export function AppShell() {
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="glass-strong w-60 border border-white/15 p-1.5">
+                      {supportLink && (
+                        <DropdownMenuItem asChild className="flex items-center gap-2 cursor-pointer rounded-xl">
+                          <a href={supportLink} target="_blank" rel="noopener noreferrer">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#25D366] text-white text-[11px]">✆</span>
+                            <span>Suporte no WhatsApp</span>
+                          </a>
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem
                         onClick={openProfile}
                         className="flex items-center gap-2 cursor-pointer rounded-xl"
@@ -884,6 +901,32 @@ export function AppShell() {
                         <UserRound className="h-4 w-4" />
                         <span>Meu perfil</span>
                       </DropdownMenuItem>
+                      <div className="lg:hidden">
+                        <DropdownMenuSeparator />
+                        {sections.map((section) => (
+                          <div key={section.id}>
+                            <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{section.label}</p>
+                            {section.items.map((item) => (
+                              <DropdownMenuItem key={item.id} onClick={() => runAction(item)} className="flex items-center gap-2 cursor-pointer rounded-xl">
+                                <item.icon className="h-4 w-4" />
+                                <span>{item.label}</span>
+                              </DropdownMenuItem>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                      {isAdmin && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Admin</p>
+                          {[...ADMIN_ITEMS, ...(isSuper ? SUPER_ADMIN_ITEMS : [])].map((item) => (
+                            <DropdownMenuItem key={item.adminSection} onClick={() => navigate({ to: "/admin", search: { tab: item.adminSection } })} className="flex items-center gap-2 cursor-pointer rounded-xl">
+                              <item.icon className="h-4 w-4" />
+                              <span>{item.label}</span>
+                            </DropdownMenuItem>
+                          ))}
+                        </>
+                      )}
                       <DropdownMenuSeparator />
                       <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                         {isSuper ? "Ver como" : "Estou estudando"}
@@ -1012,7 +1055,7 @@ export function AppShell() {
             Aparece SÓ dentro da plataforma, no módulo teórico: nunca em
             página pública (landing, login, cadastro, checkout, pré-teste,
             demo), mesmo que o módulo teórico esteja salvo no navegador. */}
-        {activeModule === "teorico" && !isPublicPage && pathname !== "/checkout" && !acesso.carregando && acesso.material && (
+        {pathname === "/app" && activeModule === "hub" && !isPublicPage && !acesso.carregando && acesso.material && (
           <CarrinhoDicas />
         )}
         {/* Pré-teste do dia: pop-up ao entrar, se ganhou e ainda não fez */}
