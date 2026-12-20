@@ -142,7 +142,7 @@ export function AppShell() {
   // Ver como Usuária: some todo controle admin da tela (servidor intacto).
   const isSuper = isSuperReal && !verComoUsuaria;
   const isAdmin = isAdminReal && !verComoUsuaria;
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, cor, setCor } = useTheme();
 
   const isPublicPage =
     pathname === "/" ||
