@@ -3,15 +3,28 @@
 // total final sempre confirmado no servidor ao gerar o Pix.
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Loader2, Clock } from "lucide-react";
+import { Loader2, Clock, CreditCard } from "lucide-react";
 import { IMAGENS_COMBO } from "@/lib/combo-imagens";
 import { dentroDaJanela, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
 
 const fmt = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 
-export function OfertaCheckout({ cfg, cadastroEm, loading, onPagar }: {
+// Símbolo do Pix (losango verde-água oficial), par do ícone de cartão.
+function PixIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="#32BCAD" fillRule="evenodd">
+      <path d="M12 1.8 22.2 12 12 22.2 1.8 12Z M12 6.6 17.4 12 12 17.4 6.6 12Z" />
+    </svg>
+  );
+}
+
+export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, onPagar }: {
   cfg: ConfigOferta; cadastroEm: string; loading: boolean;
-  onPagar: (itens: ItemOferta[], cupom: string) => void;
+  // Cartão 1x: botão direto só quando ligado (flag + payee no
+  // checkout). Desligado, as duas telas ficam idênticas às atuais.
+  cardEnabled?: boolean;
+  // totalExibido é só p/ a tela do modal; o servidor recalcula.
+  onPagar: (itens: ItemOferta[], cupom: string, totalExibido: number, metodo: "pix" | "cartao") => void;
 }) {
   const dentroBruto = dentroDaJanela(cadastroEm, cfg);
   const [material, setMaterial] = useState(true); // flagado
@@ -102,10 +115,17 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, onPagar }: {
           <small className="block text-[11px] tracking-widest text-white/70">RESTA APENAS ESTA CHANCE!</small>
         </div>) : (
         <p className="rounded-2xl border border-white/15 bg-black/60 text-center py-3 text-sm font-bold">✅ Código da live aplicado: Kit completo por {fmt(cfg.precoKit)} enquanto a live estiver aberta.</p>)}
-        <Button disabled={loading} onClick={() => onPagar(["kit"], kitLive ? cupom : "")}
+        <Button disabled={loading} onClick={() => onPagar(["kit"], kitLive ? cupom : "", cfg.precoKit, "pix")}
           className="w-full h-14 rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
-          {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : `👉 QUERO O KIT COMPLETO POR ${fmt(cfg.precoKit)}`}
+          {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><PixIcon className="h-5 w-5 mr-2 shrink-0" /> 👉 QUERO O KIT COMPLETO POR {fmt(cfg.precoKit)}</>}
         </Button>
+        {cardEnabled && (
+          <Button type="button" disabled={loading}
+            onClick={() => onPagar(["kit"], kitLive ? cupom : "", cfg.precoKit, "cartao")}
+            className="w-full h-12 rounded-2xl font-extrabold text-sm bg-transparent border border-pink-500/60 text-pink-400 hover:bg-pink-500/10 cursor-pointer">
+            <CreditCard className="h-4 w-4 mr-2" /> Pagar {fmt(cfg.precoKit)} em 1x no cartão de crédito
+          </Button>
+        )}
         <p className="text-center text-xs text-white/70">Acesso imediato • Compra 100% segura • Satisfação garantida</p>
       </div>
     </div>
@@ -166,12 +186,18 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, onPagar }: {
       <div className="space-y-1 text-sm">
         <p className="flex justify-between"><span>Subtotal</span><span>{fmt(subtotal)}</span></p>
         <p className="flex justify-between text-xl font-black border-t border-white/15 pt-2">
-          <span>Total no Pix</span><span className="text-pink-500">{fmt(total)}</span></p>
+          <span>{cardEnabled ? "Total" : "Total no Pix"}</span><span className="text-pink-500">{fmt(total)}</span></p>
       </div>
-      <Button disabled={loading} onClick={() => onPagar(itens, "")}
+      <Button disabled={loading} onClick={() => onPagar(itens, "", total, "pix")}
         className="w-full h-12 rounded-xl font-extrabold text-base cursor-pointer bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_24px_rgba(236,72,153,0.55)]">
-        {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Pagar com Pix →"}
+        {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><PixIcon className="h-5 w-5 mr-2" /> Pagar com Pix →</>}
       </Button>
+      {cardEnabled && (
+        <Button type="button" disabled={loading} onClick={() => onPagar(itens, "", total, "cartao")}
+          className="w-full h-12 rounded-xl font-extrabold text-sm cursor-pointer bg-transparent border border-pink-500/60 text-pink-400 hover:bg-pink-500/10">
+          <CreditCard className="h-4 w-4 mr-2" /> Pagar {fmt(total)} em 1x no cartão de crédito
+        </Button>
+      )}
       <p className="text-xs text-center text-white/70">O simulador é item obrigatório. Os adicionais são opcionais e só entram no pedido se você escolher.</p>
     </div>
   );

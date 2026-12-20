@@ -1,79 +1,145 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createCardCharge, isCardEnabled } from "@/lib/efi-card.server";
-import { getPlanDays } from "@/lib/subscription";
-
-// Preço definido NO SERVIDOR, nunca pelo navegador (oferta única
-// R$ 29,90 vitalício). "amount" do cliente é ignorado.
-const PLAN_PRICES: Record<string, number> = { "6_months": 29.9 };
+import { createCardCharge, isCardEnabled, type CardCustomer } from "@/lib/efi-card.server";
+import { confirmarPagamentoCartao } from "@/lib/cartao-oferta.server";
+import type { ItemOferta } from "@/lib/oferta-24h";
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
+// Venda simples (oferta desligada): preço fixo NO SERVIDOR, igual ao Pix.
+const PLAN_PRICES: Record<string, number> = { "6_months": 29.9 };
+
+// Cartão de crédito 1x (sem parcelar), no fluxo da oferta e na venda
+// simples. O total é SEMPRE calculado no servidor, pelo mesmo caminho
+// do Pix (calcularPedido: kit R$29,90 na janela/código da live; pedido
+// simulado R$29,90 + material R$14,90 + grupo R$9,90 conforme as
+// marcações). Qualquer "amount" vindo do navegador é ignorado —
+// ninguém cobra centavos e libera o acesso.
+// Número/CVV do cartão nunca chegam aqui: só o payment_token gerado
+// no navegador pela biblioteca oficial da Efí.
 export const Route = createFileRoute("/api/cartao/create")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Bloqueado por padrão: sem a flag, a rota nem existe para o cliente.
+        // Bloqueado por padrão: sem flag + payee code, a rota não existe.
         if (!isCardEnabled()) return json({ error: "Cartão indisponível." }, 404);
         try {
-          const body = await request.json();
-          const { userId, planType, paymentToken, customer } = body ?? {};
-          const amount = PLAN_PRICES[planType];
+          const body = await request.json().catch(() => null);
+          const { userId, itens, planType, paymentToken, customer } = body ?? {};
+          const cupom = typeof body?.cupom === "string" ? body.cupom : undefined;
+          // Defesa em profundidade: número/CVV jamais no servidor.
+          if (body?.cardNumber || body?.cvv || customer?.number || customer?.cvv) {
+            return json({ error: "Dados do cartão inválidos." }, 400);
+          }
           const addr = customer?.billingAddress;
           const customerOk =
+            typeof userId === "string" && !!userId && !!paymentToken &&
             customer?.name?.trim() &&
             String(customer?.cpf ?? "").replace(/\D/g, "").length === 11 &&
             /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer?.email ?? "") &&
             String(customer?.phone ?? "").replace(/\D/g, "").length >= 10 &&
             addr?.street?.trim() && addr?.number?.trim() && addr?.neighborhood?.trim() &&
             String(addr?.zipcode ?? "").replace(/\D/g, "").length === 8 &&
-            addr?.city?.trim() && /^[A-Za-z]{2}$/.test(addr?.state ?? "");
-          if (!userId || !amount || !paymentToken || !customerOk) {
+            addr?.city?.trim() && /^[A-Za-z]{2}$/.test(addr?.state?.trim() ?? "");
+          if (!customerOk) {
             return json({ error: "Dados incompletos. Confira e tente de novo." }, 400);
           }
+          if (!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+            // Sem banco não há registro/liberação: não cobrar às cegas.
+            return json({ error: "Não foi possível processar o cartão. Tente de novo." }, 500);
+          }
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: profile, error: profileErr } = await supabaseAdmin
+            .from("profiles")
+            .select("created_at")
+            .eq("id", userId)
+            .single();
+          if (profileErr || !profile) {
+            return json({ error: "Conta não encontrada." }, 400);
+          }
+
+          // Total no servidor: oferta (itens+cupom) ou venda simples.
+          let amount: number;
+          let plan: string;
+          if (Array.isArray(itens) && itens.length) {
+            const { lerOfertaServidor, calcularPedido, planTypeOferta } =
+              await import("@/lib/oferta-servidor.server");
+            const { cfg, cupom: cupomCfg } = await lerOfertaServidor();
+            const pedido = calcularPedido(
+              itens as ItemOferta[], profile.created_at, cfg, cupomCfg, cupom,
+            );
+            if (!pedido) {
+              return json(
+                { error: "Oferta não disponível para este cadastro. Recarregue a página." },
+                400,
+              );
+            }
+            amount = pedido.total;
+            plan = planTypeOferta(pedido.itens);
+          } else if (PLAN_PRICES[planType]) {
+            // Venda simples só quando ela é a oferta vigente, igual ao
+            // /api/pix/create atual: com a oferta 3h/separada ligada,
+            // planType solto NÃO pode furar a janela e liberar tudo
+            // por R$29,90 fora dela.
+            const { lerOfertaServidor } = await import("@/lib/oferta-servidor.server");
+            const { dentroDaJanela, itensPermitidos } = await import("@/lib/oferta-24h");
+            const { cfg } = await lerOfertaServidor();
+            const permitidos = itensPermitidos(dentroDaJanela(profile.created_at, cfg), cfg);
+            if (!(permitidos.length === 1 && permitidos[0] === "kit")) {
+              return json(
+                { error: "Escolha uma oferta na página e tente de novo." },
+                400,
+              );
+            }
+            amount = PLAN_PRICES[planType];
+            plan = planType;
+          } else {
+            return json({ error: "Plano inválido." }, 400);
+          }
+
           const charge = await createCardCharge({
-            amountCents: Math.round(Number(amount) * 100),
+            amountCents: Math.round(amount * 100),
             paymentToken,
-            customer,
-            customId: `${userId}:${planType}`,
+            customer: customer as CardCustomer,
+            customId: `${userId}:${plan}`,
           });
           const txid = `card_${charge.chargeId}`;
-          const paid = charge.status === "paid";
 
-          if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { error: insertErr } = await supabaseAdmin.from("pix_transactions").insert({
+          const { error: insertErr } = await supabaseAdmin
+            .from("pix_transactions")
+            .insert({
               user_id: userId,
               txid,
               amount,
-              plan_type: planType,
-              status: paid ? "CONCLUIDA" : "ATIVA",
+              plan_type: plan,
+              status: "ATIVA",
             });
-            if (insertErr) console.error("Cartão: falha ao registrar transação", insertErr.message);
-            if (paid) {
-              // Mesmo fluxo de liberação do Pix.
-              const days = getPlanDays(planType, amount);
-              const expires = new Date();
-              expires.setDate(expires.getDate() + days);
-              const { error: profileErr } = await supabaseAdmin
-                .from("profiles")
-                .update({
-                  status: "ativo",
-                  expires_at: expires.toISOString(),
-                  access_reason: "pago",
-                  updated_at: new Date().toISOString(),
-                })
-                .eq("id", userId);
-              if (profileErr) console.error("Cartão: falha ao liberar acesso", profileErr.message);
-              const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
-              await sendPixWelcomeForUser(userId);
-            }
+          if (insertErr) {
+            // O cartão já foi cobrado: registrar o erro alto para
+            // reconciliação manual e responder visível (202), nunca
+            // sucesso falso. Sem a tx gravada, status/webhook não
+            // têm o que confirmar — conferir pelo charge_id na Efí.
+            console.error(
+              `Cartão ${txid} cobrado (R$ ${amount}) mas NÃO gravado:`,
+              insertErr.message,
+            );
+            return json(
+              { txid, total: amount, status: "ATIVA", liberacaoPendente: true,
+                error: "Pagamento recebido, liberação em conferência. Não pague de novo; aguarde alguns minutos." },
+              202,
+            );
           }
-          return json({ txid, status: paid ? "CONCLUIDA" : charge.status });
+
+          // Libera só confirmando na Efí (paid + valor inteiro do
+          // pedido + perfil ativado e conferido), nunca só pelo
+          // retorno da criação. Em análise/recusado também confirma
+          // aqui para a tela saber na hora, sem esperar o polling.
+          const resultado = await confirmarPagamentoCartao(txid);
+          return json({ txid, total: amount, ...resultado });
         } catch (err) {
           if (err instanceof Error && err.message === "card_declined") {
             return json(

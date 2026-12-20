@@ -1,16 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getCardChargeStatus, isCardEnabled } from "@/lib/efi-card.server";
-import { getPlanDays } from "@/lib/subscription";
+import { isCardEnabled } from "@/lib/efi-card.server";
+import { confirmarPagamentoCartao } from "@/lib/cartao-oferta.server";
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
 // Consulta de status do cartão (análise antifraude pode demorar).
-// Reaproveita pix_transactions e o mesmo fluxo de liberação do Pix.
+// Mesma conferência da criação/webhook: só libera com cobrança
+// "paid" confirmada na Efí pelo valor inteiro do pedido e perfil
+// ativado e conferido (ver cartao-oferta.server). Erro aqui volta
+// ATIVA (retryável pelo polling), nunca sucesso falso.
 export const Route = createFileRoute("/api/cartao/status")({
   server: {
     handlers: {
@@ -19,54 +22,11 @@ export const Route = createFileRoute("/api/cartao/status")({
         const txid = new URL(request.url).searchParams.get("txid");
         if (!txid?.startsWith("card_")) return json({ error: "txid inválido." }, 400);
         try {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: tx } = await supabaseAdmin
-            .from("pix_transactions")
-            .select("status, user_id, plan_type, amount")
-            .eq("txid", txid)
-            .single();
-          if (!tx) return json({ status: "ATIVA" });
-          if (tx.status === "CONCLUIDA") return json({ status: "CONCLUIDA" });
-
-          const efiStatus = await getCardChargeStatus(txid.replace("card_", ""));
-          if (efiStatus === "paid") {
-            // Reivindica a confirmação uma única vez: consultas simultâneas
-            // não repetem liberação nem boas-vindas.
-            const { data: claimed } = await supabaseAdmin
-              .from("pix_transactions")
-              .update({ status: "CONCLUIDA", updated_at: new Date().toISOString() })
-              .eq("txid", txid)
-              .neq("status", "CONCLUIDA")
-              .select("txid");
-            if (!claimed?.length) return json({ status: "CONCLUIDA" });
-            const days = getPlanDays(tx.plan_type, tx.amount);
-            const expires = new Date();
-            expires.setDate(expires.getDate() + days);
-            await supabaseAdmin
-              .from("profiles")
-              .update({
-                status: "ativo",
-                expires_at: expires.toISOString(),
-                access_reason: "pago",
-                updated_at: new Date().toISOString(),
-              })
-              .eq("id", tx.user_id);
-            const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");
-            await sendPixWelcomeForUser(tx.user_id);
-            return json({ status: "CONCLUIDA" });
-          }
-          if (efiStatus === "canceled" || efiStatus === "unpaid") {
-            await supabaseAdmin
-              .from("pix_transactions")
-              .update({ status: "CANCELADA", updated_at: new Date().toISOString() })
-              .eq("txid", txid)
-              .neq("status", "CONCLUIDA");
-            return json({ status: "CANCELADA" });
-          }
-          return json({ status: "ATIVA" });
+          const resultado = await confirmarPagamentoCartao(txid);
+          return json(resultado);
         } catch (err) {
           console.error("Erro /api/cartao/status:", err instanceof Error ? err.message : err);
-          return json({ status: "ATIVA" });
+          return json({ status: "ATIVA", liberacaoPendente: true });
         }
       },
     },
