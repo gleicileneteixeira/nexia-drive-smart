@@ -734,7 +734,7 @@ export function AppShell() {
           ? "Feed"
           : activeModule === "direcao"
             ? "Direção Prática"
-            : "Início"
+             : ""
       : pathname === "/biblioteca"
         ? "Feed"
         : pathname === "/infracoes"
