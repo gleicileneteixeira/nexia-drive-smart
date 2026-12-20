@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { isProfileExpired } from "@/lib/subscription";
 import { trackSite } from "@/lib/track-site";
+import { capturarRefAfiliada } from "@/lib/afiliadas-client";
 
 export const Route = createFileRoute("/")({
   component: LandingPage,
@@ -22,7 +23,7 @@ function LandingPage() {
   const { user, profile, loading } = useAuth();
   const navigate = useNavigate();
 
-  useEffect(() => { trackSite("landing_view"); }, []);
+  useEffect(() => { capturarRefAfiliada(); trackSite("landing_view"); }, []);
 
   useEffect(() => {
     // A raiz é a primeira tela pública: a landing aprovada, sem valores.

@@ -33,6 +33,7 @@ import { AdminOferta24h } from "@/components/AdminOferta24h";
 import { comoConheceuLabel } from "@/lib/perfil";
 import { AdminWhatsAppFila } from "@/components/AdminWhatsAppFila";
 import { AdminFluxosPotentes } from "@/components/AdminFluxosPotentes";
+import { AdminAfiliadas } from "@/components/AdminAfiliadas";
 import { FileDrop, caminhoDaUrlPublica, nomeBaseParaBucket, uploadToBucket } from "@/components/FeedPostarForm";
 import { AdminPreTesteConvites } from "@/components/AdminPreTesteConvites";
 import { Button } from "@/components/ui/button";
@@ -216,6 +217,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "oferta", label: "Oferta de 3 horas", icon: Sparkles },
     { id: "whatsappfila", label: "Mensagens do WhatsApp", icon: Sparkles },
     { id: "fluxos", label: "Fluxos e Kanban", icon: Sparkles },
+    { id: "afiliadas", label: "Afiliadas", icon: Sparkles },
     { id: "espelho", label: "Simulado para live", icon: Video },
   ];
 
@@ -227,7 +229,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "users", label: "Pessoas", icon: Users, tabs: ["users"] },
     { id: "questoes", label: "Questões", icon: ListChecks, tabs: ["questoes", "preteste", "maiserradas"] },
     { id: "ratings", label: "Avaliações", icon: Star, tabs: ["ratings"] },
-    { id: "ferramentas", label: "Ferramentas", icon: Sparkles, tabs: ["ferramentas", "detran", "mig", "espelho", "oferta", "whatsappfila", "fluxos"] },
+    { id: "ferramentas", label: "Ferramentas", icon: Sparkles, tabs: ["ferramentas", "detran", "mig", "espelho", "oferta", "whatsappfila", "fluxos", "afiliadas"] },
     { id: "settings", label: "Configurações", icon: Settings, tabs: ["settings"] },
   ].filter((g) => isSuper || g.id !== "ferramentas");
   const subItems = [...menuItems, ...(isSuper ? superItems : [])].filter((m) =>
@@ -333,6 +335,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
           {tab === "oferta" && isSuper && <AdminOferta24h isSuper={isSuper} />}
           {tab === "whatsappfila" && isSuper && <AdminWhatsAppFila />}
           {tab === "fluxos" && isSuper && <AdminFluxosPotentes />}
+          {tab === "afiliadas" && isSuper && <AdminAfiliadas />}
         </div>
       </main>
     </div>
