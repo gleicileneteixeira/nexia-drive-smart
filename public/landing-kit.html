@@ -1004,23 +1004,49 @@
 <script>
 (function(){
   var msgs=[
-    ['Simone Silva','Passei de primeira depois de reprovar duas vezes!'],
-    ['Eliane Lourenço','Estudei pelo celular, 20 minutinhos por dia, e tirei 28 pontos.'],
-    ['Karine Teixeira','As pegadinhas reveladas caíram na minha prova.'],
-    ['Maria Clara','Psicotécnico e teórica no mesmo kit. Treinei tudo num lugar só.'],
-    ['Ana Paula','O grupo de estudos não deixa a gente desistir.'],
-    ['Juliana Santos','Economizei o reteste. Passei de primeira!']
+    ['Simone Silva · MG','Eu já tinha reprovado cinco vezes, até conhecer vocês. Mudou por completo a minha vida, só tenho a agradecer!'],
+    ['Eliane Lourenço','Estava com medo da prova teórica e, graças a vocês, consegui passar de primeira!'],
+    ['Karine Teixeira · SP','Estava com medo do psicotécnico e, graças a Deus, consegui passar de primeira!'],
+    ['Maria Clara','Passei de primeira na prova teórica depois de ter reprovado no psicotécnico. Obrigada, plataforma!'],
+    ['Ana Paula · BA','Estudei pelo celular, 20 minutinhos por dia, e tirei 28 pontos. Só agradecer!'],
+    ['Juliana Santos','As pegadinhas que vocês revelaram caíram na minha prova. Passei de primeira!'],
+    ['Fernanda Lima · RJ','Eu decorava e esquecia tudo. Aqui aprendi de verdade e passei!'],
+    ['Patrícia Souza','O grupo de estudos não deixou eu desistir. Apoio todo dia, obrigada!'],
+    ['Camila Rocha · PR','Economizei o reteste e ainda indiquei para as amigas. Gratidão!'],
+    ['Renata Alves','Chorei de alegria com o APROVADA. Obrigada por ensinar tão simples!'],
+    ['Débora Martins · MG','A prova aqui em Minas é muito difícil. Já tinha reprovado sete vezes e estava pensando em desistir, até conhecer a Gleicy. Ela não me deixou desistir, estudou comigo e eu passei. Muito obrigada!'],
+    ['Luciana Ferreira · BA','Aqui na Bahia a prova é muito difícil. Eu já tinha perdido as esperanças, nem estava acreditando mais, e mesmo assim passei. Só tenho a agradecer!'],
+    ['Aline Cardoso · MG','Eu já ia desistir do sonho da minha carteira de habilitação. Hoje, graças a vocês, estou habilitada. Só tenho a agradecer!'],
+    ['Vanessa Ribeiro','A Gleicy mudou minha vida no momento em que eu já tinha desistido do sonho da habilitação. Hoje estou habilitada, só tenho a agradecer!'],
+    ['Tatiane Gomes','Acabei de fazer meu cadastro e já recebi aqui. Realmente o material é muito bom!'],
+    ['Priscila Mendes · MG','Acabei de entrar na plataforma, já estou estudando. Material muito bom, obrigada!'],
+    ['Beatriz Carvalho','Recebi meu acesso agora, tudo certinho. Já vou começar pelo psicotécnico!'],
+    ['Amanda Freitas','Acabei de contratar e já recebi aqui no WhatsApp, muito rápido! Vou estudar e depois volto para contar.'],
+    ['Larissa Monteiro · BA','Contratei agora, chegou rapidinho no WhatsApp. Vou estudar e volto para contar se passei!'],
+    ['Sandra Oliveira · MG','Comprei porque já reprovei tantas vezes. Estou confiante de que agora, com esse material, vou passar!'],
+    ['Michele Santos','Estou participando dos aulões e está simplesmente incrível, está abrindo a minha mente. É realmente completamente fora da caixinha!'],
+    ['Cristiane Almeida','Cada dica gruda de um jeito que não tem nem como esquecer. Tô amando e aprendendo muito!'],
+    ['Rosana Pereira · MG','Estou te acompanhando nas lives e só tenho a agradecer. Já reprovei quatro vezes, mas suas lives estão me ajudando demais. Você é realmente fora da caixinha!'],
+    ['Fabiana Costa','Te acompanho nas lives todo dia. Eu tinha medo da prova, hoje estou confiante. Obrigada, Gleicy!'],
+    ['Joana Ribeiro · MG','A melhor coisa que eu fiz foi ter comprado. Já tinha reprovado três vezes, me salvou!'],
+    ['Marcos Vinícius · SP','Sou aqui de São Paulo, estudei pelo kit e tirei 30 pontos. Achei até a prova fácil!'],
+    ['Thiago Almeida · RJ','Estudei só dois dias pelo kit e tirei 28 pontos. Nem acreditei!'],
+    ['Carla Nunes · BA','Já tinha reprovado dez vezes aqui na Bahia. Estou estudando com a Gleicy e agora estou confiante!']
   ];
+  msgs.sort(function(){return Math.random()-.5;});
   var i=0;
   function pop(){
     try{
       var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
       var ctx=window.__balaoCtx||(window.__balaoCtx=new AC());
       if(ctx.state==='suspended') ctx.resume();
-      var t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
-      o.type='sine';o.frequency.setValueAtTime(840,t);o.frequency.exponentialRampToValueAtTime(1320,t+.09);
-      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.04,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+.16);
-      o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.18);
+      var t=ctx.currentTime;
+      [880,1318].forEach(function(f,i){
+        var o=ctx.createOscillator(),g=ctx.createGain(),st=t+i*.13;
+        o.type='sine';o.frequency.setValueAtTime(f,st);
+        g.gain.setValueAtTime(.0001,st);g.gain.exponentialRampToValueAtTime(.05,st+.015);g.gain.exponentialRampToValueAtTime(.0001,st+.22);
+        o.connect(g);g.connect(ctx.destination);o.start(st);o.stop(st+.24);
+      });
     }catch(e){}
   }
   document.addEventListener('pointerdown',function(){window.__balaoSom=true;pop();},{passive:true,once:true});
