@@ -26,6 +26,7 @@ import {
   Car,
   Check,
   Eye,
+  ChevronDown,
 } from "lucide-react";
 import { CronogramaModal } from "./CronogramaModal";
 import { DailyCheckinBanner } from "./DailyCheckinBanner";
@@ -781,6 +782,25 @@ export function AppShell() {
             }
             right={
               <div className="flex items-center gap-2">
+                {/* Topo: logo + categoria atual + setinha para trocar de categoria */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="glass-pill flex h-10 items-center gap-1.5 px-3 text-sm font-bold text-primary transition-colors hover:text-foreground" aria-label="Trocar de categoria" title="Trocar de categoria">
+                      <span className="max-w-[110px] truncate">{activeModule === "hub" ? "Início" : activeModule === "teorico" ? "Teórico" : activeModule === "psicotecnico" ? "Psicotécnico" : "Prática"}</span>
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="glass-strong w-56 border border-white/15 p-1.5">
+                    <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Trocar de categoria</p>
+                    <DropdownMenuItem onClick={() => void trocarCategoria("psicotecnico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Brain className="h-4 w-4" /><span className="flex-1">Psicotécnico</span>{activeModule === "psicotecnico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void trocarCategoria("teorico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><BookOpen className="h-4 w-4" /><span className="flex-1">Teórico</span>{activeModule === "teorico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void trocarCategoria("direcao")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Car className="h-4 w-4" /><span className="flex-1">Prática</span>{activeModule === "direcao" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "toxicologico" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Flame className="h-4 w-4" /><span className="flex-1">Toxicológico</span></DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "todas" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Video className="h-4 w-4" /><span className="flex-1">Feed — todas as categorias</span></DropdownMenuItem>
+                    <DropdownMenuItem onClick={goHome} className="flex items-center gap-2 cursor-pointer rounded-xl"><Home className="h-4 w-4" /><span className="flex-1">Início</span>{activeModule === "hub" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <button
                   type="button"
                   onClick={goHome}
