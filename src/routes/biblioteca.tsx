@@ -407,6 +407,28 @@ function BibliotecaPage() {
     return materialDoItem(i) === perfil;
   });
 
+  // "Subir novo" dentro de um material/categoria herda automaticamente:
+  // categoria (module_type), material/tópico e as hashtags mais usadas
+  // ali — ela só confere, sem redigitar. Editável no formulário.
+  const herancaSubirNovo = (() => {
+    const modulo = categoriaTravada ?? (perfil?.startsWith("modulo:") ? perfil.slice(7) : moduleTab !== "all" ? moduleTab : undefined);
+    const material = perfil && MATERIAIS_ESTUDO.some((m) => m.id === perfil)
+      ? MATERIAIS_ESTUDO.find((m) => m.id === perfil)?.label
+      : perfil?.startsWith("topico:") ? perfil.slice(7)
+      : topicTab !== "all" ? topicTab : undefined;
+    const base = gradeItemsHeranca(modulo, material);
+    const contagem = new Map<string, number>();
+    base.forEach((i) => hashtagsDe(i).forEach((t) => contagem.set(t, (contagem.get(t) ?? 0) + 1)));
+    const tags = [...contagem.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t);
+    if (query.trim().startsWith("#") && !tags.includes(query.trim())) tags.unshift(query.trim());
+    return { moduleType: material ? "teorico" : modulo, topic: material, hashtags: tags.join(" ") };
+    function gradeItemsHeranca(mod?: string, mat?: string) {
+      return (data ?? []).filter((i) =>
+        (!mod || i.module_type === mod) &&
+        (!mat || (i.topic?.trim() ?? "") === mat || materialDoItem(i) === perfil));
+    }
+  })();
+
   return (
     <div className="mx-auto w-full max-w-[1150px] px-2 sm:px-4 py-3 md:py-5 space-y-4">
       <header>
@@ -648,8 +670,9 @@ function BibliotecaPage() {
             </button>
           </div>
           <FeedItemForm
-            key={formulario.editing?.id ?? "novo"}
+            key={formulario.editing?.id ?? `novo-${herancaSubirNovo.moduleType ?? ""}-${herancaSubirNovo.topic ?? ""}`}
             editing={formulario.editing}
+            padrao={formulario.editing ? undefined : herancaSubirNovo}
             onDone={() => {
               setFormulario(null);
               trocarVisao("grade");
