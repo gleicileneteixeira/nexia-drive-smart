@@ -403,12 +403,13 @@ function descricaoComHashtags(descricao: string, hashtags: string): string {
   return [texto, tags].filter(Boolean).join("\n\n");
 }
 
-export function FeedItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: () => void }) {
+export type FeedPadraoHeranca = { moduleType?: string; topic?: string; hashtags?: string };
+export function FeedItemForm({ editing, onDone, padrao }: { editing: LibraryItem | null; onDone: () => void; padrao?: FeedPadraoHeranca }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [topic, setTopic] = useState("");
-  const [hashtags, setHashtags] = useState("");
+  const [topic, setTopic] = useState(padrao?.topic ?? "");
+  const [hashtags, setHashtags] = useState(padrao?.hashtags ?? "");
   const [topicSuggestions, setTopicSuggestions] = useState<string[]>([
     ...MATERIAIS_ESTUDO.map((m) => m.label),
     "Resumão",
@@ -437,7 +438,7 @@ export function FeedItemForm({ editing, onDone }: { editing: LibraryItem | null;
   const [isPaid, setIsPaid] = useState(false);
   const [priceCents, setPriceCents] = useState("");
   const [published, setPublished] = useState(true);
-  const [moduleType, setModuleType] = useState<"teorico" | "psicotecnico" | "direcao" | "tutorial">("teorico");
+  const [moduleType, setModuleType] = useState<"teorico" | "psicotecnico" | "direcao" | "toxicologico" | "tutorial">((padrao?.moduleType as "teorico" | "psicotecnico" | "direcao" | "toxicologico") || "teorico");
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   // Refs do input: se o estado se perder por qualquer motivo (re-render, HMR,
@@ -586,15 +587,15 @@ export function FeedItemForm({ editing, onDone }: { editing: LibraryItem | null;
           const draft = JSON.parse(raw);
           if (draft.title) setTitle(draft.title);
           if (draft.description) setDescription(draft.description);
-          if (draft.topic) setTopic(draft.topic);
-          if (draft.hashtags) setHashtags(draft.hashtags);
+          if (draft.topic && !padrao?.topic) setTopic(draft.topic);
+          if (draft.hashtags && !padrao?.hashtags) setHashtags(draft.hashtags);
           if (draft.itemType) setItemType(draft.itemType);
           if (draft.url) setUrl(draft.url);
           if (draft.coverUrl) setCoverUrl(draft.coverUrl);
           if (draft.isPaid !== undefined) setIsPaid(draft.isPaid);
           if (draft.priceCents) setPriceCents(draft.priceCents);
           if (draft.published !== undefined) setPublished(draft.published);
-          if (draft.moduleType) setModuleType(draft.moduleType);
+          if (draft.moduleType && !padrao?.moduleType) setModuleType(draft.moduleType);
           if (draft.narrated !== undefined) setNarrated(draft.narrated);
           if (draft.slides) {
             setSlides(draft.slides.map((s: any) => ({ ...s, id: s.id || Math.random().toString(), file: null, audioFile: null })));
@@ -936,12 +937,13 @@ export function FeedItemForm({ editing, onDone }: { editing: LibraryItem | null;
         </div>
         <div>
           <Label>Categoria *</Label>
-          <Select value={moduleType} onValueChange={(v) => setModuleType(v as "teorico" | "psicotecnico" | "direcao" | "tutorial")}>
+          <Select value={moduleType} onValueChange={(v) => setModuleType(v as "teorico" | "psicotecnico" | "direcao" | "toxicologico" | "tutorial")}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="teorico">Teórico</SelectItem>
               <SelectItem value="psicotecnico">Psicotécnico</SelectItem>
               <SelectItem value="direcao">Prático (direção)</SelectItem>
+              <SelectItem value="toxicologico">Toxicológico</SelectItem>
               <SelectItem value="tutorial">Tutorial</SelectItem>
             </SelectContent>
           </Select>
