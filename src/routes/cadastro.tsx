@@ -13,6 +13,7 @@ import { isProfileExpired } from "@/lib/subscription";
 import { triggerWebhook } from "@/services/webhookService";
 import { CelularesCadastro } from "@/components/CelularesCadastro";
 import { COMO_CONHECEU } from "@/lib/perfil";
+import { trackSite } from "@/lib/track-site";
 
 export const Route = createFileRoute("/cadastro")({
   component: CadastroPage,
@@ -107,6 +108,8 @@ function CadastroPage() {
     }
   };
 
+  useEffect(() => { if (mode === "signup") trackSite("cadastro_view"); }, [mode]);
+
   // Redirect if user is already logged in
   useEffect(() => {
     if (!authLoading && user && profile) {
@@ -125,6 +128,7 @@ function CadastroPage() {
     
     try {
       if (mode === "signup") {
+        trackSite("cadastro_submit", false);
         if (typeof window !== "undefined") localStorage.removeItem("nexia:gift_opened");
         if (!name.trim() || !phone.trim() || !email.trim() || !password.trim()) {
           throw new Error("Preencha nome, WhatsApp, e-mail e senha.");
@@ -215,7 +219,7 @@ function CadastroPage() {
                   .from("profiles")
                   .update({ needs_new_password: false, is_first_access: false })
                   .eq("id", recovery.data.user.id);
-                toast.success("Cadastro realizado com sucesso!");
+                trackSite("cadastro_done"); toast.success("Cadastro realizado com sucesso!");
                 navigate({ to: "/checkout" });
                 setLoading(false);
                 return;
@@ -266,7 +270,7 @@ function CadastroPage() {
                       .from("profiles")
                       .update({ needs_new_password: false, is_first_access: false })
                       .eq("id", finalRecovery.data.user.id);
-                    toast.success("Cadastro realizado com sucesso!");
+                    trackSite("cadastro_done"); toast.success("Cadastro realizado com sucesso!");
                     navigate({ to: "/checkout" });
                     setLoading(false);
                     return;
@@ -336,7 +340,7 @@ function CadastroPage() {
             .from("profiles")
             .update({ needs_new_password: false, is_first_access: false })
             .eq("id", signUpData.user.id);
-          toast.success("Cadastro realizado com sucesso!");
+          trackSite("cadastro_done"); toast.success("Cadastro realizado com sucesso!");
           triggerWebhook("USER_CREATED", {
             id: signUpData.user.id,
             email,
@@ -349,7 +353,7 @@ function CadastroPage() {
           return;
         }
 
-          toast.success("Cadastro realizado com sucesso!");
+          trackSite("cadastro_done"); toast.success("Cadastro realizado com sucesso!");
           if (typeof window !== "undefined") {
             localStorage.removeItem("nexia:gift_opened");
           }

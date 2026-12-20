@@ -21596,6 +21596,7 @@ const QUESTIONS_B: Question[] = [
     {
         id: "st_002_18",
         category: "legislacao",
+        assunto: "processo-habilitacao",
         statement: "Segundo o CTB, é FALSO afirmar:",
         options: ["Para a categoria D é preciso ter mais de 21 anos", "O cidadão não pode solicitar fiscalização em vias de tráfego intenso", "A primeira habilitação exige idade mínima de 18 anos", "A educação para o trânsito é promovida nas escolas"],
         correctIndex: 1,

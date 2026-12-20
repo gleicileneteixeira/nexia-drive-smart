@@ -2,12 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   agregarDiarias,
+  agregarPeriodo,
+  validarPeriodo,
   fonteVideoQuestao,
   inicioJanela,
   normalizarVideoQuestao,
   type EstatisticaQuestao,
   type FonteVideoQuestao,
   type JanelaErradas,
+  type PeriodoErradas,
   type VinculoVideoQuestao,
 } from "@/lib/indice-videos";
 
@@ -27,7 +30,8 @@ async function requireSuperAdmin(context: { userId: string }): Promise<void> {
 }
 
 export interface IndiceVideosResposta {
-  janela: JanelaErradas;
+  janela: JanelaErradas | "personalizado";
+  periodo: PeriodoErradas | null;
   /** false = tabela do período ainda não criada (SQL pendente). */
   tabelaPeriodoPronta: boolean;
   tabelaVideoPronta: boolean;
@@ -38,17 +42,19 @@ export interface IndiceVideosResposta {
 
 export const getIndiceVideos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { janela: JanelaErradas }) => d)
+  .inputValidator((d: { janela?: JanelaErradas; periodo?: PeriodoErradas | null }) => d)
   .handler(async ({ data, context }): Promise<IndiceVideosResposta> => {
     await requireSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const janela: JanelaErradas = data.janela === 7 || data.janela === 15 ? data.janela : 30;
+    // Padrão dela: Hoje. Ela troca para 7/30 dias ou personalizado
+    // (De/Até) quando quiser — nada foi tirado, 15 segue aceito.
+    const periodo = validarPeriodo(data.periodo);
+    const janela: JanelaErradas = data.janela === 7 || data.janela === 15 || data.janela === 30 ? data.janela : 1;
 
-    // Ranking principal: últimos 30 dias (padrão). 7/15 são filtros
-    // leves da mesma tabela de agregados diários — sem histórico inteiro.
     let stats: EstatisticaQuestao[] = [];
     let tabelaPeriodoPronta = true;
-    const desde = inicioJanela(janela);
+    const desde = periodo ? periodo.inicio : inicioJanela(janela);
+    const ate = periodo ? periodo.fim : new Date().toISOString().slice(0, 10);
     const linhas: Array<{ question_id: string; dia: string; acertos: number; erros: number }> = [];
     const PAGE = 1000;
     for (let from = 0; ; from += PAGE) {
@@ -56,6 +62,7 @@ export const getIndiceVideos = createServerFn({ method: "POST" })
         .from("question_answer_daily")
         .select("question_id, dia, acertos, erros")
         .gte("dia", desde)
+        .lte("dia", ate)
         .range(from, from + PAGE - 1);
       if (error) {
         tabelaPeriodoPronta = false;
@@ -64,7 +71,7 @@ export const getIndiceVideos = createServerFn({ method: "POST" })
       linhas.push(...(rows ?? []));
       if (!rows || rows.length < PAGE) break;
     }
-    stats = agregarDiarias(linhas, janela, new Date(), 300);
+    stats = periodo ? agregarPeriodo(linhas, periodo, 300) : agregarDiarias(linhas, janela, new Date(), 300);
 
     const { data: marcas, error: marcaErro } = await (supabaseAdmin as any)
       .from("question_video_marks")
@@ -78,7 +85,8 @@ export const getIndiceVideos = createServerFn({ method: "POST" })
       .filter(Boolean);
 
     return {
-      janela,
+      janela: periodo ? "personalizado" : janela,
+      periodo,
       tabelaPeriodoPronta,
       tabelaVideoPronta: !marcaErro,
       stats,

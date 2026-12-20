@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { isProfileExpired } from "@/lib/subscription";
+import { trackSite } from "@/lib/track-site";
 
 export const Route = createFileRoute("/")({
   component: LandingPage,
@@ -20,6 +21,8 @@ export const Route = createFileRoute("/")({
 function LandingPage() {
   const { user, profile, loading } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => { trackSite("landing_view"); }, []);
 
   useEffect(() => {
     // A raiz é a primeira tela pública: a landing aprovada, sem valores.
@@ -41,6 +44,13 @@ function LandingPage() {
       src="/landing-kit.html?v=20261220-0256"
       title="Kit CNH Fora da Caixinha"
       className="fixed inset-0 z-50 h-dvh w-full border-0 bg-[#fff7fb]"
+      onLoad={(e) => {
+        try {
+          e.currentTarget.contentDocument
+            ?.querySelectorAll('a[href^="/cadastro"]')
+            .forEach((a) => a.addEventListener("click", () => trackSite("cta_click")));
+        } catch { /* métrica nunca quebra a landing */ }
+      }}
     />
   );
 }

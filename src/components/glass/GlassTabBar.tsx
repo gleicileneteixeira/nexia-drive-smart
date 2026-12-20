@@ -59,7 +59,7 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
   return (
     <nav
       aria-label="Navegação principal"
-      className="fixed bottom-4 left-1/2 z-50 min-h-[56px] w-[calc(100%-24px)] -translate-x-1/2 overflow-visible pt-4 lg:hidden"
+      className="fixed bottom-4 left-1/2 z-50 min-h-[56px] w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-visible pt-4"
     >
       <div className="relative h-[56px] w-full overflow-visible">
         <div

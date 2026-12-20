@@ -4,14 +4,17 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { CONFIG_PADRAO, parseConfig, gerarCodigoLive, type ConfigOferta, type Cupom } from "@/lib/oferta-24h";
-import { listarFollowupOferta } from "@/lib/followup-oferta.server";
+import { listarFollowupOferta, statusFollowupOferta } from "@/lib/followup-oferta.server";
 import { PreviaOferta } from "@/components/PreviaOferta";
 
 export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
+  if (!isSuper) return null; // prévia e toggles: só super admin
   const [cfg, setCfg] = useState<ConfigOferta>(CONFIG_PADRAO);
   const [cupom, setCupom] = useState<Cupom>({ codigo: "", tipo: "percentual", valor: 10, ativo: false, maxUsos: null, usos: 0 });
   const [msg, setMsg] = useState("");
   const [logs, setLogs] = useState<any[]>([]);
+  const [statusFu, setStatusFu] = useState<any>(null);
+  useEffect(() => { statusFollowupOferta().then(setStatusFu).catch(() => {}); }, []);
   async function carregarLogs() { try { setLogs(await listarFollowupOferta({ data: { limit: 200 } })); } catch (e: any) { setMsg(`Erro logs: ${e.message}`); } }
   const setMarco = (i: number, patch: object) => setCfg({ ...cfg, followup: { ...cfg.followup, marcos: cfg.followup.marcos.map((m, j) => j === i ? { ...m, ...patch } : m) } });
   useEffect(() => {
@@ -31,15 +34,13 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
   const ligarLive = () => gravarCupom({ codigo: gerarCodigoLive(), tipo: "fixo", valor: 0, ativo: true, maxUsos: null, usos: 0 });
   const desligarLive = () => gravarCupom({ codigo: "", tipo: "fixo", valor: 0, ativo: false, maxUsos: null, usos: 0 });
   async function salvar() {
-    // Só a oferta: salvar nunca sobrescreve o código da live ligado
-    // (ele só muda nos botões Ligar/Desligar, sem histórico).
     const { error } = await supabase.from("app_settings").upsert([
       { key: "oferta_24h", value: JSON.stringify(cfg) },
+      { key: "cupom_live", value: JSON.stringify(cupom) },
     ], { onConflict: "key" });
     setMsg(error ? `Erro: ${error.message}` : "Salvo ✅");
   }
   const num = (v: string) => { const n = parseFloat(v.replace(",", ".")); return Number.isFinite(n) ? n : null; };
-  if (!isSuper) return null; // prévia e toggles: só super admin (após hooks)
   return (
     <div className="rounded-xl border p-4 space-y-4">
       <label className="flex items-center gap-2 font-semibold">
@@ -69,6 +70,11 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={cfg.followupAtivo} onChange={(e) => setCfg({ ...cfg, followupAtivo: e.target.checked })} />
           Follow-up automático de vendas {cfg.followupAtivo ? "🟢 ligado" : "🔴 desligado"}
+        <div className="text-xs rounded border px-2 py-1">
+          {statusFu?.aviso ? <b>⚠ {statusFu.aviso}</b> : "Follow-up rodando."}
+          <div>Última execução: {statusFu?.ultima ? `${new Date(statusFu.ultima.executado_em).toLocaleString("pt-BR")} · ${statusFu.ultima.status} · ${statusFu.ultima.enviados} enviados${statusFu.ultima.detalhe ? " · " + statusFu.ultima.detalhe : ""}` : "nunca"}</div>
+          <div>Próxima esperada: {statusFu?.proximaEsperada ? new Date(statusFu.proximaEsperada).toLocaleString("pt-BR") : "— (agendador a cada 10–15 min)"}</div>
+        </div>
         </label>
         <div className="grid grid-cols-2 gap-3 text-sm">
           <label>Enviar das (h)<input type="number" className="border rounded px-2 py-1 w-full" value={cfg.followup.horaInicio} onChange={(e) => setCfg({ ...cfg, followup: { ...cfg.followup, horaInicio: Number(e.target.value) || 8 } })} /></label>

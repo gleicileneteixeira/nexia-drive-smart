@@ -33,6 +33,7 @@ import { CarrinhoDicas } from "./CarrinhoDicas";
 import { PreTesteEntradaPopup } from "./PreTesteEntradaPopup";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
+import { definirVerComo, useVerComoUsuaria } from "@/lib/ver-como";
 import { useAcessoOferta } from "@/lib/entitlements";
 import { useTheme } from "@/hooks/use-theme";
 import { themes } from "@/lib/themes";
@@ -71,9 +72,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  GlassSidebar,
   GlassTopbar,
-  GlassSheet,
   GlassTabBar,
   CommandPalette,
   navSections,
@@ -103,7 +102,6 @@ const ADMIN_ITEMS: NavItemLegacy[] = [
 
 const SUPER_ADMIN_ITEMS: NavItemLegacy[] = [];
 
-const STORAGE_SIDEBAR_KEY = "@nexia_sidebar_collapsed";
 const NOT_SET = "not_set";
 const PROFILE_EMPLOYMENT_OPTIONS = [
   { value: "carteira_assinada", label: "CLT" },
@@ -124,9 +122,6 @@ type ProfileDraft = {
   uf: string;
 };
 
-/** Espaço lateral que o conteúdo reserva para a sidebar flutuante. */
-const sidebarSpace = (expanded: boolean) => `${(expanded ? 264 : 76) + 12}px`;
-
 function getEmploymentLabel(status: string | null, other: string | null) {
   if (!status || status === NOT_SET) return "Não informado";
   if (status === "outro" && other?.trim()) return `Outros: ${other.trim()}`;
@@ -137,11 +132,15 @@ function getEmploymentLabel(status: string | null, other: string | null) {
 export function AppShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, profile, isAdmin, isMock, signOut, refreshProfile } = useAuth();
+  const { user, profile, isAdmin: isAdminReal, isMock, signOut, refreshProfile } = useAuth();
   // Super admin (a dona): NÃO é filtrada pela categoria como a aluna.
   // O padrão dela é "Ver tudo"; categoria no ícone vira pré-visualização
   // de como a aluna vê, sem salvar etapa no perfil dela.
-  const isSuper = user?.email === SUPER_ADMIN_EMAIL;
+  const isSuperReal = user?.email === SUPER_ADMIN_EMAIL;
+  const verComoUsuaria = useVerComoUsuaria(isSuperReal);
+  // Ver como Usuária: some todo controle admin da tela (servidor intacto).
+  const isSuper = isSuperReal && !verComoUsuaria;
+  const isAdmin = isAdminReal && !verComoUsuaria;
   const { theme, toggleTheme } = useTheme();
 
   const isPublicPage =
@@ -178,9 +177,8 @@ export function AppShell() {
     uf: NOT_SET,
   });
 
-  // Paleta de comandos (Ctrl+K) e menu lateral mobile
+  // Paleta de comandos (Ctrl+K)
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Versão do app: SOMENTE manual (menu do perfil → "Atualizar a versão").
   // Nada automático: nenhuma faixa, nenhuma verificação sozinha.
@@ -206,16 +204,6 @@ export function AppShell() {
       toast.error("Não foi possível verificar agora. Tente de novo.");
     }
   }, [fetchServerVersion]);
-
-  // Sidebar expandida/recolhida (preferência salva no navegador)
-  const [sidebarExpanded, setSidebarExpanded] = useState(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem(STORAGE_SIDEBAR_KEY);
-      // padrão: expandida (menu agrupado legível); "true" = expandida
-      return stored === null ? true : stored === "true";
-    }
-    return true;
-  });
 
   const [activeAdminSection, setActiveAdminSection] = useState<string | null>(null);
 
@@ -322,11 +310,6 @@ export function AppShell() {
     })();
   }, [user, profile, isAdmin, isPublicPage]);
 
-  // Fecha o menu lateral ao trocar de página
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
-
   // Só registra o módulo escolhido (estado + storage + evento). Sem navegar:
   // quem decide o destino é quem chamou (dashboard ou material de estudo).
   const definirModulo = (mod: "teorico" | "psicotecnico" | "direcao") => {
@@ -408,14 +391,8 @@ export function AppShell() {
     navigate({ to: "/biblioteca", search: { module_type: mod } });
   };
 
-  const handleToggleSidebarExpand = () => {
-    const newState = !sidebarExpanded;
-    setSidebarExpanded(newState);
-    localStorage.setItem(STORAGE_SIDEBAR_KEY, String(newState));
-  };
-
   // ---------------------------------------------------------------------------
-  // NAVEGAÇÃO — fonte única de ação (sidebar, menu mobile e paleta passam
+  // NAVEGAÇÃO — fonte única de ação (bolinhas embaixo, Meu perfil e paleta passam
   // por aqui). Só navegação/estado de UI; nenhuma regra de negócio.
   // ---------------------------------------------------------------------------
   const goHome = useCallback(() => {
@@ -681,7 +658,7 @@ export function AppShell() {
     return hit?.id ?? null;
   }, [pathname, activeModule, activeAdminSection, searchStr, sections, verPlacas]);
 
-  // Cabeçalho clicável das seções da sidebar (desktop): AULAS E MATERIAIS
+  // Cabeçalho clicável das seções (Meu perfil): AULAS E MATERIAIS
   // leva às galerias do módulo escolhido; SIMULADOS leva ao simulado do
   // teórico ou aos joguinhos do psicotécnico. Demais seções seguem texto.
   const handleSectionClick = (sectionId: string) => {
@@ -696,10 +673,6 @@ export function AppShell() {
     }
   };
 
-  const mobileMenuGroups = useMemo(
-    () => sections.map((section) => ({ label: section.label, items: section.items })),
-    [sections],
-  );
   const tabBarActiveId = (() => {
     if (cronogramaOpen && activeModule === "teorico") return "cronograma";
     if (pathname === "/placas") return "placas";
@@ -771,43 +744,11 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen font-sans text-foreground flex flex-col">
-      {/* ---------------------------------------------------------------
-          DESKTOP: sidebar de vidro flutuante (margem das bordas)
-          --------------------------------------------------------------- */}
-      {showChrome && (
-        <GlassSidebar
-          sections={sections}
-          activeId={activeId}
-          collapsed={!sidebarExpanded}
-          onToggleCollapsed={handleToggleSidebarExpand}
-          onNavigate={(_sectionId, itemId) => {
-            const item = sections.flatMap((s) => s.items).find((i) => i.id === itemId);
-            if (item) runAction(item);
-          }}
-          onSectionClick={handleSectionClick}
-          sectionClickable={(id) => (id === "estudar" && acesso.feed) || (id === "treinar" && (acesso.simulado || acesso.material))}
-          onOpenPalette={() => setPaletteOpen(true)}
-          onToggleTheme={toggleTheme}
-          themeIcon={themes[theme].icon}
-          user={{
-            name: profile?.display_name || user?.email?.split("@")[0] || "Aluno",
-            email: user?.email || "",
-          }}
-          onSignOut={() => void signOut()}
-          logoHref={isActive ? "/app" : "/"}
-        />
-      )}
-
-      {/* ---------------------------------------------------------------
-          Conteúdo: reserva o espaço da sidebar só no desktop
-          --------------------------------------------------------------- */}
+      {/* Sem sidebar e sem bolinha lateral: casinha no topo,
+          bolinhas/menu rápido embaixo (igual ao celular) e
+          tudo do antigo sidebar dentro do Meu perfil. */}
       <div
-        className="flex-1 flex flex-col min-w-0 app-with-sidebar"
-        style={
-          showChrome
-            ? ({ "--sidebar-space": sidebarSpace(sidebarExpanded) } as CSSProperties)
-            : undefined
-        }
+        className="flex-1 flex flex-col min-w-0"
       >
         {/* TOPBAR de vidro, fina e sticky */}
         {showChrome && (
@@ -873,7 +814,7 @@ export function AppShell() {
                         </span>
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="glass-strong w-60 border border-white/15 p-1.5">
+                    <DropdownMenuContent align="end" className="glass-strong max-h-[85vh] w-60 overflow-y-auto border border-white/15 p-1.5">
                       {supportLink && (
                         <DropdownMenuItem asChild className="flex items-center gap-2 cursor-pointer rounded-xl">
                           <a href={supportLink} target="_blank" rel="noopener noreferrer">
@@ -889,18 +830,28 @@ export function AppShell() {
                         <UserRound className="h-4 w-4" />
                         <span>Meu perfil</span>
                       </DropdownMenuItem>
-                      <div className="lg:hidden">
+                      <div>
                         <DropdownMenuSeparator />
-                        {sections.map((section) => (
+                        {sections
+                          .filter((section) => section.id !== "admin")
+                          .map((section) => (
+                          (() => {
+                            const itens = section.items.filter(
+                              (item) => !["perfil", "suporte", "tema", "sair"].includes(item.id),
+                            );
+                            if (itens.length === 0) return null;
+                            return (
                           <div key={section.id}>
                             <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{section.label}</p>
-                            {section.items.map((item) => (
+                            {itens.map((item) => (
                               <DropdownMenuItem key={item.id} onClick={() => runAction(item)} className="flex items-center gap-2 cursor-pointer rounded-xl">
                                 <item.icon className="h-4 w-4" />
                                 <span>{item.label}</span>
                               </DropdownMenuItem>
                             ))}
                           </div>
+                            );
+                          })()
                         ))}
                       </div>
                       {isAdmin && (
@@ -930,6 +881,18 @@ export function AppShell() {
                             <Check className="h-4 w-4 text-primary" />
                           )}
                         </DropdownMenuItem>
+                      )}
+                      {isSuperReal && (
+                        <>
+                          <DropdownMenuItem onClick={() => definirVerComo("admin")} className="flex items-center gap-2 cursor-pointer rounded-xl">
+                            <Eye className="h-4 w-4" /><span className="flex-1">Ver como Admin</span>
+                            {!verComoUsuaria && <Check className="h-4 w-4 text-primary" />}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => definirVerComo("usuaria")} className="flex items-center gap-2 cursor-pointer rounded-xl">
+                            <Eye className="h-4 w-4" /><span className="flex-1">Ver como Usuária</span>
+                            {verComoUsuaria && <Check className="h-4 w-4 text-primary" />}
+                          </DropdownMenuItem>
+                        </>
                       )}
                       {(
                         [
@@ -1036,7 +999,7 @@ export function AppShell() {
 
         {/* Main Content — o simulado gerencia o próprio espaço (altura fixa). */}
         <main
-          className={`flex-1 min-w-0 pb-28 ${pathname === "/simulado" ? "lg:pb-0" : "lg:pb-10"}`}
+          className="flex-1 min-w-0 pb-28"
         >
           {isPublicPage ? (
             <Outlet />
@@ -1047,19 +1010,6 @@ export function AppShell() {
           )}
         </main>
       </div>
-
-      <GlassSheet
-        open={mobileMenuOpen && showChrome}
-        title="Menu principal"
-        groups={mobileMenuGroups}
-        placement="left"
-        activeId={activeId}
-        onClose={() => setMobileMenuOpen(false)}
-        onNavigate={(item) => {
-          setMobileMenuOpen(false);
-          runAction(item);
-        }}
-      />
 
       <Dialog open={subscriptionDialogOpen} onOpenChange={setSubscriptionDialogOpen}>
         <DialogContent>
@@ -1303,13 +1253,16 @@ export function AppShell() {
         </DialogContent>
       </Dialog>
 
-      {showChrome && (
+      {showChrome && (<>
+      {verComoUsuaria && (
+        <button type="button" onClick={() => definirVerComo("admin")} className="fixed bottom-24 right-3 z-[999] rounded-full bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground shadow-2xl">👁 Vendo como Usuária · Voltar para Admin</button>
+      )}
         <GlassTabBar
           items={filtrarTabBarPorAcesso(tabBarItems(activeModule), acesso)}
           activeId={tabBarActiveId}
           onTab={runAction}
         />
-      )}
+      </>)}
 
       {/* PALETA DE COMANDOS (Ctrl+K) */}
       <CommandPalette
