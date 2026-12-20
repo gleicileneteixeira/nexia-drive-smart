@@ -1030,7 +1030,7 @@ function CheckoutPage() {
                   : `Pagar ${fmtBRL(pedidoCartao?.totalExibido ?? 29.9)} em 1x no cartão`}
               </Button>
               <p className="text-center text-[11px] text-white/60">
-                Pagamento único, sem parcelar. O número do cartão não passa pelo nosso servidor.
+                🔒 Seus dados do cartão são criptografados e protegidos. Ninguém aqui vê seu número. Pagamento único, sem parcelar.
               </p>
             </div>
           ) : pixLoading ? (

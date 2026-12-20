@@ -8,9 +8,12 @@ import { DICAS_CARRINHO, TIPO_DICA_ROTULO, type DicaCarrinho } from "@/data/dica
 //   1. "bi-bi" curtinho (buzina, só após o clique da pessoa)
 //   2. o carrinho DIRIGE do canto até o meio da tela, rodas
 //      girando (sem estrada desenhada)
-//   3. SOLTA a dica no meio: o cartão sobe bonito a partir dele
-//      e o carrinho SOME (não volta dirigindo)
-//   4. ao FECHAR a dica, o carrinho REAPARECE no canto dele
+//   3. SOLTA a dica no meio: o cartão SOBE a partir dele e o
+//      carrinho ENTRA ATRÁS do cartão e FICA lá, espiando por
+//      cima dele enquanto a dica está aberta — nada de sumir
+//      do nada encolhendo/apagando no meio da tela
+//   4. ao FECHAR, cartão e carrinho DESCEM JUNTOS e somem;
+//      aí o carrinho REAPARECE SUAVE no canto dele
 // Uma dica por vez, nunca sobrepondo outra: enquanto ele está
 // dirigindo, cliques novos são ignorados.
 // ONDE APARECE: só na tela inicial (/app), no Feed (/biblioteca)
@@ -365,24 +368,12 @@ const MASCOTE_CARRINHO =
   "gmKR+KqNHMAN0B6c3EN8O3p9Vskh2CWjdVvlxeiNaf5BRMQaM54O0c5izwgV1PpuMmtGsNL6diC2lFmFQRRMKh7M/+3YnQgdGJEw" +
   "RDJoR70pxoWVOgYmJdap+xeRT3f+NBT+KNAvk0gDtmoSPHZIeV6QvEuoZS0f1pwNZREFV0AAAAA=" ;
 
-type Fase = "parado" | "indo" | "soltando" | "sumindo";
+type Fase = "parado" | "indo" | "atras";
 
 // Trava de lugar: inicial, Feed ou Meu perfil aberto. Simulado,
 // live (simulado/MIG), pré-teste, checkout/pagamento, cadastro e
 // admin ficam de fora porque não estão nesta lista.
 export function carrinhoDeDicasPermitido(pathname: string, meuPerfilAberto = false): boolean {
-  const proibido =
-    pathname === "/checkout" ||
-    pathname === "/simulado" ||
-    pathname === "/psicotecnico" ||
-    pathname === "/placas" ||
-    pathname === "/mais-caem" ||
-    pathname === "/turbo" ||
-    pathname.startsWith("/pre-teste") ||
-    pathname === "/cadastro" ||
-    pathname === "/auth" ||
-    pathname === "/admin";
-  if (proibido) return false;
   return (
     meuPerfilAberto ||
     pathname === "/app" ||
@@ -509,9 +500,12 @@ export function CarrinhoDicas() {
   const [indice, setIndice] = useState(0);
   const [jaAbriu, setJaAbriu] = useState(false);
   const [trocaDica, setTrocaDica] = useState(0); // reinicia a subida do cartão
-  const [visivel, setVisivel] = useState(true); // some no meio, volta ao fechar
-  const [reaparece, setReaparece] = useState(0); // reinicia o pop no canto
+  const [visivel, setVisivel] = useState(true); // entra atrás da dica, volta ao fechar
+  const [reaparece, setReaparece] = useState(0); // reinicia a volta suave no canto
+  const [fechando, setFechando] = useState(false); // cartão descendo antes de fechar
   const botaoRef = useRef<HTMLButtonElement>(null);
+  const cartaoRef = useRef<HTMLDivElement>(null);
+  const inicioRef = useRef<Ponto | null>(null); // centro do canto, p/ posicionar atrás
   const timers = useRef<number[]>([]);
   const quadro = useRef<number>(0);
 
@@ -558,8 +552,8 @@ export function CarrinhoDicas() {
   }
 
   function abrir() {
+    if (aberto && fase === "atras") { proximaDica(); return; } // dica aberta: só troca
     if (dirigindo) return; // já está dirigindo: não sobrepõe outra dica
-    if (aberto) { proximaDica(); return; } // dica aberta: só troca, sem dirigir
     if (jaAbriu) avancar();
     setJaAbriu(true);
     tocarBibi();
@@ -574,6 +568,7 @@ export function CarrinhoDicas() {
     }
 
     const inicio = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    inicioRef.current = inicio;
     const fim = { x: window.innerWidth / 2, y: window.innerHeight * 0.8 };
     const g: Geometria = {
       inicio,
@@ -592,20 +587,16 @@ export function CarrinhoDicas() {
     depois(180, () => {
       setFase("indo");
       dirigir(g, 0, 1, 1500, () => {
-        setFase("soltando");
+        // Solta a dica: o cartão sobe a partir dele e, ao mesmo
+        // tempo, o carrinho entra ATRÁS do cartão (z abaixo do
+        // cartão, subindo para o centro dele). Ele não some do
+        // nada: vai sendo tampado pelo cartão que sobe.
+        setFase("atras");
         setAberto(true);
         setTrocaDica((n) => n + 1);
-        depois(700, () => {
-          // Some no meio mesmo: encolhe e apaga, sem voltar dirigindo.
-          setFase("sumindo");
-          setPose((atual) => ({ ...atual, escala: atual.escala * 0.55, opacidade: 0 }));
-          depois(420, () => {
-            setVisivel(false);
-            setPose(POSE_PARADO);
-            setFase("parado");
-            setGeometria(null);
-          });
-        });
+        // A posição atrás do cartão (espiando por cima) é
+        // ajustada no efeito abaixo, medindo o cartão de verdade.
+        // Ele FICA lá enquanto a dica estiver aberta.
       });
     });
   }
@@ -624,15 +615,52 @@ export function CarrinhoDicas() {
     [],
   );
 
+  // Com a dica aberta, estaciona atrás do cartão espiando por
+  // cima dele (centro do carrinho na borda de cima do cartão).
+  useEffect(() => {
+    if (!aberto || fase !== "atras" || fechando) return;
+    const id = requestAnimationFrame(() => {
+      const cartao = cartaoRef.current?.getBoundingClientRect();
+      const inicio = inicioRef.current;
+      if (!cartao || !inicio) return;
+      setPose({
+        dx: cartao.left + cartao.width / 2 - inicio.x,
+        dy: cartao.top - 16 - inicio.y,
+        rot: 0,
+        escala: 1.15,
+        opacidade: 1,
+      });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [aberto, fase, fechando, trocaDica]);
+
   function fechar() {
-    setAberto(false);
-    // Reaparece no canto dele, com pop, sem dirigir de volta.
-    setPose(POSE_PARADO);
-    setVisivel(true);
-    setReaparece((n) => n + 1);
+    if (fechando) return;
+    const semMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (semMovimento) {
+      setAberto(false);
+      setPose(POSE_PARADO);
+      setFase("parado");
+      setVisivel(true);
+      return;
+    }
+    // Cartão e carrinho descem JUNTOS e somem; só então o
+    // carrinho reaparece no canto, suave (fade + sobe).
+    setFechando(true);
+    setPose((atual) => ({ ...atual, dy: atual.dy + 90, opacidade: 0 }));
+    depois(330, () => {
+      setAberto(false);
+      setFechando(false);
+      setPose(POSE_PARADO);
+      setFase("parado");
+      setGeometria(null);
+      setVisivel(true);
+      setReaparece((n) => n + 1);
+    });
   }
 
   function proximaDica() {
+    if (fechando) return;
     avancar();
     setTrocaDica((n) => n + 1); // cartão novo sobe de novo, um por vez
   }
@@ -646,9 +674,13 @@ export function CarrinhoDicas() {
           60% { opacity: 1; transform: translateY(-8px) scale(1.02); }
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
+        @keyframes dica-desce {
+          0% { opacity: 1; transform: translateY(0) scale(1); }
+          100% { opacity: 0; transform: translateY(90px) scale(0.85); }
+        }
         @keyframes carrinho-reaparece {
-          0% { opacity: 0; transform: translateY(16px) scale(0.5); }
-          60% { opacity: 1; transform: translateY(-4px) scale(1.08); }
+          0% { opacity: 0; transform: translateY(18px) scale(0.65); }
+          70% { opacity: 1; transform: translateY(-2px) scale(1.03); }
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
         @keyframes roda-gira {
@@ -657,7 +689,8 @@ export function CarrinhoDicas() {
         }
         .dica-sobe { animation: dica-sobe 0.55s cubic-bezier(0.22, 1.4, 0.36, 1) both; transform-origin: bottom center; }
         .roda-girando { animation: roda-gira 0.42s linear infinite; }
-        .carrinho-reaparece { animation: carrinho-reaparece 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) both; }
+        .dica-desce { animation: dica-desce 0.33s ease-in both; transform-origin: bottom center; }
+        .carrinho-reaparece { animation: carrinho-reaparece 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
       `}</style>
 
       {/* Carrinho flutuante — canto inferior esquerdo; dirige até o meio */}
@@ -673,11 +706,18 @@ export function CarrinhoDicas() {
           transform: `translate(${pose.dx}px, ${pose.dy}px) rotate(${pose.rot}deg) scale(${pose.escala})`,
           opacity: visivel ? pose.opacidade : 0,
           pointerEvents: visivel ? undefined : "none",
-          transition:
-            fase === "sumindo" ? "transform 0.42s ease-in, opacity 0.42s ease-in" : undefined,
+          transition: fechando
+            ? "transform 0.33s ease-in, opacity 0.33s ease-in"
+            : fase === "atras"
+              ? "transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease"
+              : undefined,
         }}
         className={`fixed bottom-24 left-3 lg:bottom-6 lg:left-6 flex h-20 w-24 items-end justify-center cursor-pointer ${
-          dirigindo ? "z-[90]" : "z-[80] transition-transform hover:scale-105 active:scale-95"
+          fase === "indo"
+            ? "z-[70]"
+            : fase === "atras"
+              ? "z-[58]"
+              : "z-30 transition-transform hover:scale-105 active:scale-95"
         } ${reaparece > 0 && fase === "parado" ? "carrinho-reaparece" : ""}`}
         title="Carrinho de Dicas — toque para aprender uma dica da prova"
         aria-label="Carrinho de Dicas — toque para aprender uma dica da prova"
@@ -711,21 +751,25 @@ export function CarrinhoDicas() {
 
       {/* Cartão da dica — sobe a partir do carrinho, um por vez */}
       {aberto && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 pb-40 sm:pb-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Dica da prova"
-        >
+        <>
           <button
             type="button"
             aria-label="Fechar"
             onClick={fechar}
-            className="absolute inset-0 bg-black/60 backdrop-blur-[2px] cursor-pointer"
+            className={`fixed inset-0 z-[55] bg-black/60 backdrop-blur-[2px] cursor-pointer transition-opacity duration-300 ${
+              fechando ? "opacity-0" : "opacity-100"
+            }`}
           />
           <div
+            className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-4 pb-40 sm:pb-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Dica da prova"
+          >
+          <div
             key={trocaDica}
-            className="dica-sobe relative w-full max-w-md rounded-3xl bg-card text-card-foreground border-2 border-pink-400/50 shadow-[0_24px_60px_rgba(219,39,119,0.35)] p-5 sm:p-6"
+            ref={cartaoRef}
+            className={`${fechando ? "dica-desce" : "dica-sobe"} pointer-events-auto relative w-full max-w-md rounded-3xl bg-card text-card-foreground border-2 border-pink-400/50 shadow-[0_24px_60px_rgba(219,39,119,0.35)] p-5 sm:p-6`}
           >
             <button
               type="button"
@@ -775,7 +819,8 @@ export function CarrinhoDicas() {
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
-        </div>
+          </div>
+        </>
       )}
     </>
   );
