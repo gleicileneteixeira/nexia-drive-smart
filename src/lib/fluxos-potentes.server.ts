@@ -143,23 +143,48 @@ export const testarComigo = createServerFn({ method: "POST" })
     return { ok: true, para: cfg.numeroTeste };
   });
 
+async function apiWhatsAppFuncionando(): Promise<{ ok: boolean; erro?: string }> {
+  try {
+    const { getViperConnectSettings } = await import("@/lib/viperconnect");
+    const cfgApi: any = await getViperConnectSettings();
+    if (!cfgApi.api_url || !cfgApi.token || !cfgApi.instance_id)
+      return { ok: false, erro: "API WhatsApp não configurada (URL, token ou sessão)." };
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+    try { await fetch(cfgApi.api_url, { method: "GET", signal: ctl.signal }); }
+    finally { clearTimeout(t); }
+    return { ok: true }; // respondeu HTTP = API de pé
+  } catch (e: any) {
+    return { ok: false, erro: `API WhatsApp caiu/sem resposta: ${String(e?.message ?? e).slice(0, 200)}` };
+  }
+}
+type ResultadoEnvio = "enviado" | "pausado" | "falhou" | "duplicado";
 async function enviarComDedupe(chave: string, pessoa: PessoaKanban, fluxoId: string,
-  marco: string, tipo: string, texto: string): Promise<boolean> {
+  marco: string, tipo: string, texto: string): Promise<ResultadoEnvio> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  // Reserva atômica (unique chave pessoa+fluxo+marco): nunca duplica.
+  // Antes de cada envio: API caiu = pausa fila, sem reservar/queimar tentativa.
+  const saude = await apiWhatsAppFuncionando();
+  if (!saude.ok) {
+    await supabaseAdmin.from("gestao_fluxo_log").insert({ pessoa_id: pessoa.id, fluxo_id: fluxoId,
+      marco: `${marco}-pausado-${Date.now()}`, tipo, status: "pausado", detalhe: saude.erro });
+    return "pausado";
+  }
+  // Reserva atômica PENDENTE: só vira enviado após confirmação da API.
   const { error: claim } = await supabaseAdmin.from("gestao_fluxo_log")
-    .insert({ chave, pessoa_id: pessoa.id, fluxo_id: fluxoId, marco, tipo, status: "enviado" });
-  if (claim) return false;
+    .insert({ chave, pessoa_id: pessoa.id, fluxo_id: fluxoId, marco, tipo, status: "pendente" });
+  if (claim) return "duplicado";
   try {
     const { sendWhatsAppSequence } = await import("@/lib/viperconnect");
-    await sendWhatsAppSequence({ to: pessoa.telefone, name: pessoa.nome,
+    const res: any = await sendWhatsAppSequence({ to: pessoa.telefone, name: pessoa.nome,
       body: renderTexto(texto, { nome: pessoa.nome, link: LINK }) });
-    return true;
+    if (!res?.ok || !res?.sent) throw new Error(res?.error ?? "API não confirmou o envio.");
+    await supabaseAdmin.from("gestao_fluxo_log").update({ status: "enviado" }).eq("chave", chave);
+    return "enviado";
   } catch (e: any) {
+    // Falhou: sai a reserva, continua pendente para retry na próxima rodada.
     await supabaseAdmin.from("gestao_fluxo_log").delete().eq("chave", chave);
     await supabaseAdmin.from("gestao_fluxo_log").insert({ pessoa_id: pessoa.id, fluxo_id: fluxoId,
       marco: `${marco}-falha-${Date.now()}`, tipo, status: "falhou", detalhe: String(e?.message ?? e).slice(0, 300) });
-    return false;
+    return "falhou";
   }
 }
 
@@ -186,8 +211,8 @@ export const moverManual = createServerFn({ method: "POST" })
     if (plano.fluxo && plano.coluna && pessoa.telefone.trim()) {
       const texto = primeiroTexto(plano.fluxo);
       if (podeDisparar(cfg, plano.fluxo, texto, plano.coluna).pode)
-        disparou = await enviarComDedupe(chaveDisparo(pessoa.id, plano.fluxo.id, `coluna-${data.destino}`),
-          pessoa, plano.fluxo.id, `coluna-${data.destino}`, "recebido", texto);
+        disparou = (await enviarComDedupe(chaveDisparo(pessoa.id, plano.fluxo.id, `coluna-${data.destino}`),
+          pessoa, plano.fluxo.id, `coluna-${data.destino}`, "recebido", texto)) === "enviado";
     }
     return { ok: true, motivo: plano.motivo, disparou };
   });
@@ -231,7 +256,9 @@ export async function rodarGestaoPotente(agora = new Date()) {
         if (fluxo && col && bloco?.texto) {
           const v = podeDisparar(cfg, fluxo, bloco.texto, col, agora);
           if (!v.pode) { bloqueios.push(v.motivo); continue; }
-          if (await enviarComDedupe(chaveDisparo(p.id, fluxo.id, devido.marco), p, fluxo.id, devido.marco, "recuperacao", bloco.texto)) { enviados++; enviadosHoje++; await pausaAntiBan(cfg); }
+          const r = await enviarComDedupe(chaveDisparo(p.id, fluxo.id, devido.marco), p, fluxo.id, devido.marco, "recuperacao", bloco.texto);
+          if (r === "pausado") { bloqueios.push("API WhatsApp caiu: fila pausada, ninguém queimou tentativa."); break; }
+          if (r === "enviado") { enviados++; enviadosHoje++; await pausaAntiBan(cfg); }
           continue;
         }
       }
@@ -241,9 +268,11 @@ export async function rodarGestaoPotente(agora = new Date()) {
     if ("fluxo" in parado) {
       const diario = podeEnviarDiario(parado.fluxo.destino, null, agora);
       if (!diario.pode) { bloqueios.push(diario.motivo); continue; }
-      if (await enviarComDedupe(parado.chave, p, parado.fluxo.id,
+      const r = await enviarComDedupe(parado.chave, p, parado.fluxo.id,
         `parado-${parado.coluna.id}`, coluna === "pendentes" ? "recuperacao" : "followup",
-        primeiroTexto(parado.fluxo))) { enviados++; enviadosHoje++; await pausaAntiBan(cfg); }
+        primeiroTexto(parado.fluxo));
+      if (r === "pausado") { bloqueios.push("API WhatsApp caiu: fila pausada, ninguém queimou tentativa."); break; }
+      if (r === "enviado") { enviados++; enviadosHoje++; await pausaAntiBan(cfg); }
     }
   }
   if (!cfg.primeiraRodadaFeita) { // fecha o backfill: daqui em diante, contínuo
