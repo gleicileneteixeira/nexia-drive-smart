@@ -1,46 +1,16 @@
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "./nav";
 
-const VIEWBOX_WIDTH = 1000;
-const VIEWBOX_HEIGHT = 56;
-const CONTENT_INSET = 44;
-const CONTENT_WIDTH = VIEWBOX_WIDTH - CONTENT_INSET * 2;
-
-function pillPath(activeIndex: number, itemCount: number): string {
-  if (activeIndex < 0 || itemCount === 0) {
-    return "M 32 6 H 968 C 982 6 992 15 992 24 V 36 C 992 48 980 56 962 56 H 38 C 20 56 8 48 8 36 V 24 C 8 15 18 6 32 6 Z";
-  }
-
-  const slotWidth = CONTENT_WIDTH / itemCount;
-  const center = CONTENT_INSET + slotWidth * (activeIndex + 0.5);
-  const notchHalfWidth = Math.min(86, slotWidth * 0.52);
-  const notchLeft = center - notchHalfWidth;
-  const notchRight = center + notchHalfWidth;
-  const leftTop = Math.min(32, notchLeft);
-  const rightTop = Math.max(968, notchRight);
-
-  return [
-    `M ${leftTop} 6`,
-    `H ${notchLeft}`,
-    `C ${notchLeft + 10} 6 ${center - 20} 34 ${center} 34`,
-    `C ${center + 20} 34 ${notchRight - 10} 6 ${notchRight} 6`,
-    `H ${rightTop}`,
-    "C 982 6 992 15 992 24",
-    "V 36",
-    "C 992 48 980 56 962 56",
-    "H 38",
-    "C 20 56 8 48 8 36",
-    "V 24",
-    `C 8 15 18 6 ${leftTop} 6`,
-    "Z",
-  ].join(" ");
-}
-
-function pillMask(path: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}" preserveAspectRatio="none"><path fill="white" d="${path}"/></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
-
+/**
+ * Barra de baixo — surpresa aprovada por ela (2026-12-20).
+ * Cápsula de vidro espelhado rosa (fundo borrado através, reflexo
+ * diagonal, borda clara). A bolha espelhada viaja por dentro até o item
+ * clicado, esticando de leve no caminho, e levanta o ícone evidenciando,
+ * com pílula branca do nome e faísca dourada. Ícones ricos coloridos,
+ * nunca fininhos/cinza. Só a barra de baixo muda; topo intacto.
+ * Respeita prefers-reduced-motion (motion-safe).
+ */
 export interface GlassTabBarProps {
   items: NavItem[];
   activeId: string | null;
@@ -51,64 +21,59 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
   const activeIndex = items.findIndex((item) => item.id === activeId);
   const activeItem = activeIndex >= 0 ? items[activeIndex] : undefined;
   const ActiveIcon = activeItem?.icon;
-  const outline = pillPath(activeIndex, items.length);
-  const maskImage = pillMask(outline);
-  const activePosition =
-    activeIndex >= 0 ? `${4.4 + (91.2 * (activeIndex + 0.5)) / items.length}%` : undefined;
+  const slot = items.length > 0 ? 100 / items.length : 100;
+  const center = activeIndex >= 0 ? slot * (activeIndex + 0.5) : 50;
+
+  // Estica a bolha enquanto ela viaja (líquida), depois assenta.
+  const prevIndex = useRef(activeIndex);
+  const [viajando, setViajando] = useState(false);
+  useEffect(() => {
+    if (prevIndex.current !== activeIndex && activeIndex >= 0) {
+      setViajando(true);
+      const t = setTimeout(() => setViajando(false), 420);
+      prevIndex.current = activeIndex;
+      return () => clearTimeout(t);
+    }
+    prevIndex.current = activeIndex;
+  }, [activeIndex]);
 
   return (
     <nav
       aria-label="Navegação principal"
-      className="fixed bottom-4 left-1/2 z-50 min-h-[56px] w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-visible pt-4"
+      className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-visible pt-5"
     >
-      <div className="relative h-[56px] w-full overflow-visible">
+      <div className="relative h-[60px] w-full overflow-visible">
+        {/* Cápsula de vidro espelhado */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full border border-white/50"
           style={{
-            background: "color-mix(in srgb, var(--glass-bg-strong) 82%, transparent)",
-            backdropFilter: "blur(var(--glass-blur-lg)) saturate(var(--glass-saturate))",
-            WebkitBackdropFilter: "blur(var(--glass-blur-lg)) saturate(var(--glass-saturate))",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 10px 32px rgba(0,0,0,0.32)",
-            maskImage,
-            WebkitMaskImage: maskImage,
-            maskRepeat: "no-repeat",
-            WebkitMaskRepeat: "no-repeat",
-            maskSize: "100% 100%",
-            WebkitMaskSize: "100% 100%",
+            background:
+              "linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(244,114,182,0.30) 38%, rgba(190,24,93,0.42) 100%)",
+            backdropFilter: "blur(18px) saturate(175%)",
+            WebkitBackdropFilter: "blur(18px) saturate(175%)",
+            boxShadow:
+              "inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -10px 22px rgba(131,24,67,0.28), 0 14px 36px rgba(131,24,67,0.38)",
           }}
-        />
-
-        <svg
-          aria-hidden
-          className="pointer-events-none absolute inset-0 h-[56px] w-full overflow-visible"
-          viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
-          preserveAspectRatio="none"
         >
-          <path
-            d={outline}
-            fill="none"
-            stroke="rgba(255,255,255,0.12)"
-            strokeWidth="4"
-            vectorEffect="non-scaling-stroke"
+          <div
+            className="absolute -inset-y-8 left-[12%] w-1/3 rotate-[18deg] bg-gradient-to-r from-transparent via-white/45 to-transparent"
+            aria-hidden
           />
-          <path
-            d={outline}
-            fill="none"
-            stroke="rgba(255,255,255,0.35)"
-            strokeWidth="1"
-            vectorEffect="non-scaling-stroke"
+          <div
+            className="absolute -inset-y-8 right-[6%] w-1/6 rotate-[18deg] bg-gradient-to-r from-transparent via-white/25 to-transparent"
+            aria-hidden
           />
-        </svg>
+        </div>
 
-        <div className="absolute inset-y-0 z-10 flex" style={{ left: "4.4%", right: "4.4%" }}>
+        {/* Itens */}
+        <div className="absolute inset-0 z-10 flex px-2">
           {items.map((item, index) => {
             const Icon = item.icon;
             const active = activeIndex === index;
-
             return (
               <button
-                key={item.id}
+                key={`${item.id}-${item.label}`}
                 type="button"
                 onClick={() => {
                   if (!item.soon) onTab(item);
@@ -118,58 +83,71 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
                 title={item.soon ? "Em breve" : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 pt-4 leading-none",
+                  "relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 leading-none",
                   item.soon && "cursor-not-allowed opacity-50",
                 )}
               >
                 <span
                   aria-hidden
                   className={cn(
-                    "flex h-4 w-4 items-center justify-center transition-opacity duration-200",
-                    active ? "opacity-0" : "text-muted-foreground",
+                    "flex h-7 w-7 items-center justify-center transition-all duration-300",
+                    active
+                      ? "-translate-y-2 scale-50 opacity-0"
+                      : "translate-y-0 scale-100 opacity-100",
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-7 w-7 drop-shadow-[0_2px_5px_rgba(131,24,67,0.45)]" />
                 </span>
                 <span
                   className={cn(
-                    "max-w-full truncate px-0.5 text-center text-[8px] font-semibold leading-none sm:text-[10px]",
-                    active ? "text-white" : "text-muted-foreground",
+                    "max-w-full truncate px-0.5 text-center text-[8px] font-bold leading-none transition-all duration-300 sm:text-[10px]",
+                    active
+                      ? "scale-110 text-white drop-shadow-[0_1px_4px_rgba(131,24,67,0.8)]"
+                      : "text-pink-100/95 drop-shadow-[0_1px_3px_rgba(131,24,67,0.65)]",
                   )}
                 >
                   {item.label}
                 </span>
-                <span
-                  className={cn(
-                    "h-0.5 w-0.5 rounded-full transition-colors duration-200",
-                    active
-                      ? "bg-[#ec4899] shadow-[0_0_8px_rgba(236,72,153,0.9)]"
-                      : "bg-transparent",
-                  )}
-                  aria-hidden
-                />
               </button>
             );
           })}
         </div>
 
-        {ActiveIcon && activePosition && (
+        {/* Bolha espelhada que viaja e levanta o ícone */}
+        {ActiveIcon && activeItem && (
           <span
             aria-hidden
-            className="pointer-events-none absolute -top-4 z-20 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full border transition-[left] duration-300 ease-out"
-            style={{
-              borderColor: "rgba(236,72,153,0.9)",
-              background:
-                "radial-gradient(ellipse at 28% 18%, rgba(255,255,255,0.42) 0%, rgba(236,72,153,0.30) 28%, rgba(86,12,53,0.82) 100%)",
-              backdropFilter: "blur(14px) saturate(165%)",
-              WebkitBackdropFilter: "blur(14px) saturate(165%)",
-              boxShadow:
-                "0 0 16px rgba(236,72,153,0.46), inset 0 1px 5px rgba(255,255,255,0.38), inset 0 -6px 14px rgba(86,12,53,0.38)",
-              left: activePosition,
-            }}
+            className="pointer-events-none absolute -top-5 z-20 flex -translate-x-1/2 flex-col items-center motion-safe:transition-[left] motion-safe:duration-[620ms] motion-safe:ease-[cubic-bezier(0.34,1.35,0.64,1)]"
+            style={{ left: `${center}%` }}
           >
-            <span className="absolute left-[7px] top-[4px] h-2.5 w-4 rounded-full bg-white/40 blur-[3px]" />
-            <ActiveIcon className="relative z-10 h-4 w-4 text-white" />
+            <span
+              className={cn(
+                "relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/85 transition-transform duration-300",
+                viajando ? "scale-x-125 scale-y-90" : "scale-100",
+              )}
+              style={{
+                background:
+                  "radial-gradient(ellipse at 30% 18%, rgba(255,255,255,0.95) 0%, rgba(253,242,248,0.88) 34%, rgba(244,114,182,0.72) 72%, rgba(190,24,93,0.88) 100%)",
+                backdropFilter: "blur(10px) saturate(180%)",
+                WebkitBackdropFilter: "blur(10px) saturate(180%)",
+                boxShadow:
+                  "0 10px 24px rgba(131,24,67,0.5), inset 0 2px 6px rgba(255,255,255,0.9), inset 0 -8px 14px rgba(131,24,67,0.35)",
+              }}
+            >
+              <span className="absolute left-[8px] top-[5px] h-3 w-5 rounded-full bg-white/80 blur-[3px]" />
+              <ActiveIcon className="relative z-10 h-8 w-8 drop-shadow-[0_2px_5px_rgba(131,24,67,0.4)]" />
+              {!viajando && (
+                <span className="absolute -right-1.5 -top-1.5 text-[13px] leading-none text-amber-300 motion-safe:animate-ping">
+                  ✦
+                </span>
+              )}
+              <span className="absolute -right-1 -top-1 text-[11px] leading-none text-amber-300 drop-shadow">
+                ✦
+              </span>
+            </span>
+            <span className="-mt-1 rounded-full bg-white px-2 py-0.5 text-[9px] font-extrabold leading-none text-pink-700 shadow-[0_4px_12px_rgba(131,24,67,0.45)]">
+              {activeItem.label}
+            </span>
           </span>
         )}
       </div>

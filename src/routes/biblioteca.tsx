@@ -146,7 +146,15 @@ function BibliotecaPage() {
     }
   }
 
-  const [moduleTab, setModuleTab] = useState<"all" | "teorico" | "psicotecnico" | "direcao">("all");
+  const [moduleTab, setModuleTab] = useState<"all" | "teorico" | "psicotecnico" | "direcao" | "toxicologico">("all");
+  // Regra dela (2026-12-20): Feed da página inicial (sem module_type) é o
+  // ÚNICO que mostra todas as categorias. Entrou numa categoria, o Feed
+  // leva ?module_type=<categoria> e fica TRAVADO nela: busca, grade,
+  // perfis, hashtags e "limpar filtros" nunca trazem outra categoria
+  // (ex.: estudando Psicotécnico, nada de Teórico aparece).
+  const location = useLocation();
+  const categoriaParam = new URLSearchParams(location.search).get("module_type") || new URLSearchParams(location.search).get("category");
+  const categoriaTravada = categoriaParam === "teorico" || categoriaParam === "psicotecnico" || categoriaParam === "direcao" || categoriaParam === "toxicologico" ? categoriaParam : null;
   const [typeTab, setTypeTab] = useState<"all" | "images" | "videos" | "carousel" | "links" | "pdfs">("all");
   const [topicTab, setTopicTab] = useState<string>("all");
   const [query, setQuery] = useState("");
@@ -186,19 +194,17 @@ function BibliotecaPage() {
     setPerfil(id);
     trocarVisao("grade");
     // Grade só daquele perfil: limpa os outros filtros que esconderiam itens.
-    setModuleTab("all"); setTypeTab("all"); setTopicTab("all"); setQuery("");
+    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setQuery("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   // Filtro de módulo vem da URL (?module_type=teorico|psicotecnico|direcao)
   // e é reaplicado a cada mudança: assim "Estudar" cai direto no material
   // da categoria escolhida, mesmo já estando na biblioteca.
-  const location = useLocation();
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const mod = params.get("module_type") || params.get("category");
-    setModuleTab(mod === "teorico" || mod === "psicotecnico" || mod === "direcao" ? mod : "all");
-  }, [location.search]);
+    setModuleTab(categoriaTravada ?? "all");
+    setPerfil(null);
+  }, [categoriaTravada]);
 
   // Curtidas/comentários de todos os posts de uma vez.
   useEffect(() => {
@@ -277,11 +283,15 @@ function BibliotecaPage() {
   }
 
   // Tópicos que existem nos posts (direção defensiva, mecânica básica…).
-  const topics = [...new Set((data ?? []).map((i) => i.topic?.trim()).filter(Boolean))] as string[];
-  const hashtags = [...new Set((data ?? []).flatMap((i) => hashtagsDe(i)))].sort();
+  // Base travada na categoria (Feed da inicial = tudo).
+  const baseCategoria = categoriaTravada
+    ? (data ?? []).filter((i) => i.module_type === categoriaTravada)
+    : (data ?? []);
+  const topics = [...new Set(baseCategoria.map((i) => i.topic?.trim()).filter(Boolean))] as string[];
+  const hashtags = [...new Set(baseCategoria.flatMap((i) => hashtagsDe(i)))].sort();
   const filtroAtivo = moduleTab !== "all" || typeTab !== "all" || topicTab !== "all" || !!query.trim();
   function limparFiltros() {
-    setModuleTab("all"); setTypeTab("all"); setTopicTab("all"); setQuery("");
+    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setQuery("");
   }
 
   // Feed: mais novo primeiro (created_at desc). O fetch já ordena por
@@ -310,7 +320,7 @@ function BibliotecaPage() {
 
   // Perfis clicáveis: os 9 materiais + categorias existentes (módulos e
   // tópicos que não são um dos 9). Contagem real dos itens visíveis.
-  const visiveis = (data ?? []).filter((i) => i.published || (isSuper && i.is_private));
+  const visiveis = baseCategoria.filter((i) => i.published || (isSuper && i.is_private));
   const perfis = [
     ...MATERIAIS_ESTUDO.map((m) => ({
       id: m.id as string,
@@ -318,10 +328,10 @@ function BibliotecaPage() {
       icon: m.icon,
       count: visiveis.filter((i) => materialDoItem(i) === m.id).length,
     })),
-    ...(["psicotecnico", "direcao"] as const).map((mod) => ({
+    ...(["psicotecnico", "direcao", "toxicologico"] as const).map((mod) => ({
       id: `modulo:${mod}`,
-      label: mod === "psicotecnico" ? "Psicotécnico" : "Prático",
-      icon: mod === "psicotecnico" ? "🧠" : "🚗",
+      label: mod === "psicotecnico" ? "Psicotécnico" : mod === "toxicologico" ? "Toxicológico" : "Prático",
+      icon: mod === "psicotecnico" ? "🧠" : mod === "toxicologico" ? "🧪" : "🚗",
       count: visiveis.filter((i) => i.module_type === mod).length,
     })),
     ...topics
@@ -332,7 +342,8 @@ function BibliotecaPage() {
         icon: "🏷️",
         count: visiveis.filter((i) => (i.topic?.trim() ?? "") === t).length,
       })),
-  ].filter((pf) => pf.count > 0 || MATERIAIS_ESTUDO.some((m) => m.id === pf.id));
+  ].filter((pf) => !categoriaTravada || pf.id === `modulo:${categoriaTravada}` || (categoriaTravada === "teorico" && MATERIAIS_ESTUDO.some((m) => m.id === pf.id)))
+    .filter((pf) => pf.count > 0 || MATERIAIS_ESTUDO.some((m) => m.id === pf.id));
   const perfilAtual = perfis.find((pf) => pf.id === perfil) ?? null;
   // Grade de postados da super admin inclui rascunho e privado (para
   // editar); aluna vê na grade só o publicado, igual ao Feed.
@@ -416,7 +427,14 @@ function BibliotecaPage() {
           </div>
         )}
 
-        {/* Filtro por módulo */}
+        {/* Filtro por módulo: só no Feed da página inicial (todas as
+            categorias). Dentro de uma categoria ele some — o Feed já
+            está travado naquela categoria. */}
+        {categoriaTravada ? (
+          <p className="mt-3 w-fit rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-bold px-3 py-1.5">
+            Feed só de {categoriaTravada === "teorico" ? "Teórico" : categoriaTravada === "psicotecnico" ? "Psicotécnico" : categoriaTravada === "toxicologico" ? "Toxicológico" : "Prática"}
+          </p>
+        ) : (
         <div className="flex gap-1.5 p-1 rounded-xl bg-background/50 border border-border/20 self-start shrink-0 mt-3 w-fit max-w-full overflow-x-auto">
           <button
             onClick={() => setModuleTab("all")}
@@ -459,6 +477,7 @@ function BibliotecaPage() {
             <span>🚗</span> Prático
           </button>
         </div>
+        )}
 
         {/* Filtro por tipo — estilo WhatsApp: Todos / Imagens / Vídeos / Documentos */}
         <div className="flex gap-1.5 p-1 rounded-xl bg-background/50 border border-border/20 self-start shrink-0 mt-3 w-fit flex-wrap">
