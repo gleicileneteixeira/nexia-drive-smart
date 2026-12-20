@@ -89,28 +89,22 @@ export async function gerarImagemComMarca(src: string): Promise<Blob> {
   const linhas = [MARCA, id.nome, id.email].filter(Boolean);
   const fonte = Math.max(18, Math.min(44, W / 26));
 
-  // Diagonal repetida, clarinha: identifica sem impedir a leitura.
+  // Uma marca no meio, bem clarinha: identifica sem atrapalhar a leitura.
   ctx.save();
   ctx.translate(W / 2, H / 2);
   ctx.rotate((-28 * Math.PI) / 180);
   ctx.textAlign = "center";
-  const passoX = Math.max(420, W * 0.62);
-  const passoY = Math.max(300, H * 0.42);
-  for (let y = -H; y <= H; y += passoY) {
-    for (let x = -W; x <= W; x += passoX) {
-      linhas.forEach((linha, i) => {
-        const tam = i === 0 ? fonte * 0.82 : fonte;
-        ctx.font = `700 ${tam}px sans-serif`;
-        ctx.fillStyle = i === 0 ? "rgba(190,24,93,0.13)" : "rgba(70,70,70,0.17)";
-        ctx.fillText(linha, x, y + i * (fonte + 8));
-      });
-    }
-  }
+  linhas.forEach((linha, i) => {
+    const tam = i === 0 ? fonte * 0.82 : fonte;
+    ctx.font = `700 ${tam}px sans-serif`;
+    ctx.fillStyle = i === 0 ? "rgba(190,24,93,0.07)" : "rgba(70,70,70,0.09)";
+    ctx.fillText(linha, 0, (i - (linhas.length - 1) / 2) * (fonte + 8));
+  });
   ctx.restore();
 
   // Rodapé legível: logo (se carregar) + marca + nome/e-mail/código.
   const alturaRodape = Math.max(44, Math.min(84, H * 0.07));
-  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  ctx.fillStyle = "rgba(255,255,255,0.72)";
   ctx.fillRect(0, H - alturaRodape, W, alturaRodape);
   ctx.fillStyle = "rgba(190,24,93,0.9)";
   ctx.fillRect(0, H - alturaRodape, W, Math.max(3, alturaRodape * 0.06));
@@ -232,7 +226,7 @@ export async function aplicarMarcaPdf(original: Blob): Promise<Blob> {
         size: tam,
         font: fonte,
         color: i === 0 ? rosa : cinza,
-        opacity: i === 0 ? 0.1 : 0.16,
+        opacity: i === 0 ? 0.06 : 0.08,
         rotate: degrees(-28),
       });
     });
@@ -240,7 +234,7 @@ export async function aplicarMarcaPdf(original: Blob): Promise<Blob> {
     const tamRodape = 7.5;
     if (logoPdf) {
       const lado = 22;
-      pagina.drawImage(logoPdf, { x: 18, y: 12, width: lado, height: lado, opacity: 0.85 });
+      pagina.drawImage(logoPdf, { x: 18, y: 12, width: lado, height: lado, opacity: 0.7 });
     }
     pagina.drawText(rodape, {
       x: Math.max(48, width / 2 - fonteNormal.widthOfTextAtSize(rodape, tamRodape) / 2),
@@ -248,7 +242,7 @@ export async function aplicarMarcaPdf(original: Blob): Promise<Blob> {
       size: tamRodape,
       font: fonteNormal,
       color: cinza,
-      opacity: 0.6,
+      opacity: 0.45,
     });
   }
   const saida = await pdf.save();
