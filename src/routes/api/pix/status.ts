@@ -108,6 +108,8 @@ export const Route = createFileRoute("/api/pix/status")({
               console.error("Pós-confirmação Pix (entitlements):", err);
               return json({ status: "ATIVA", liberacaoPendente: true });
             }
+            { const { confirmarComissaoAfiliada } = await import("@/lib/afiliadas-venda.server");
+              await confirmarComissaoAfiliada(txid); }
             if (transicionou) {
               try {
                 const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");

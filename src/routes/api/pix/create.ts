@@ -34,6 +34,8 @@ export const Route = createFileRoute("/api/pix/create")({
 
           let profileName = "Cliente Nexia";
           let profileCpf = "";
+          let profileEmail = "";
+          let profilePhone = "";
 
           // Try to load Supabase admin for profile lookup
           if (isSupabaseConfigured()) {
@@ -42,7 +44,7 @@ export const Route = createFileRoute("/api/pix/create")({
 
               const { data: profile, error: profileErr } = await supabaseAdmin
                 .from("profiles")
-                .select("display_name, cpf, created_at")
+                .select("display_name, cpf, created_at, email, phone")
                 .eq("id", userId)
                 .single();
 
@@ -54,6 +56,8 @@ export const Route = createFileRoute("/api/pix/create")({
               }
               profileName = profile.display_name || "Cliente Nexia";
               profileCpf = profile.cpf || "";
+              profileEmail = profile.email || "";
+              profilePhone = profile.phone || "";
               // Oferta 3h: total SEMPRE do servidor (itens + código live).
               if (!(Array.isArray(itens) && itens.length)) {
                 // Venda simples só quando ela é a oferta vigente. Com a
@@ -130,6 +134,14 @@ export const Route = createFileRoute("/api/pix/create")({
               // Sem registro, o pagamento não libera acesso: melhor falhar
               // antes de mostrar o QR do que a pessoa pagar e ficar travada.
               if (insertErr) throw insertErr;
+              // Indique e ganhe: grava ref + comissão 15% pendente
+              // (vira "a receber" só quando a Efí confirmar).
+              const { registrarVendaAfiliadaPendente } = await import("@/lib/afiliadas-venda.server");
+              await registrarVendaAfiliadaPendente({
+                ref: body?.ref, transacaoId: pix.txid,
+                valorCentavos: Math.round(amount * 100),
+                compradora: { userId, nome: profileName, email: profileEmail, cpf: profileCpf, telefone: profilePhone },
+              });
             } catch (saveErr) {
               console.warn("Não foi possível salvar transação:", (saveErr as Error).message);
               return new Response(JSON.stringify({ error: "Não foi possível gerar a cobrança. Tente de novo." }), {

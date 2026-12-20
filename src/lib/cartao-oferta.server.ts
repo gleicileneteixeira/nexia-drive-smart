@@ -130,6 +130,8 @@ export async function confirmarPagamentoCartao(txid: string): Promise<ResultadoC
         .update({ status: "CANCELADA", updated_at: new Date().toISOString() })
         .eq("txid", txid)
         .neq("status", "CONCLUIDA");
+      const { cancelarComissaoAfiliada } = await import("@/lib/afiliadas-venda.server");
+      await cancelarComissaoAfiliada(txid);
       return { status: "CANCELADA" };
     }
     return { status: "ATIVA" }; // waiting/análise antifraude
@@ -152,6 +154,8 @@ export async function confirmarPagamentoCartao(txid: string): Promise<ResultadoC
     return { status: "ATIVA", liberacaoPendente: true };
   }
 
+  { const { confirmarComissaoAfiliada } = await import("@/lib/afiliadas-venda.server");
+    await confirmarComissaoAfiliada(txid); }
   if (tx.status === "CONCLUIDA") return { status: "CONCLUIDA" }; // reparo, sem boas-vindas de novo
 
   // Reivindica a conclusão uma única vez, já com o perfil ativo:

@@ -58,3 +58,11 @@ test("painel afiliada: vendas, a receber, aguardando e já pago", () => {
   assert.deepEqual(r, { vendasConfirmadas:2, aReceberCentavos:449, aguardandoConfirmacaoCentavos:821, jaPagoCentavos:449, canceladoCentavos:0 });
   assert.equal(nomeCurto("Maria Silva"), "Maria");
 });
+
+test("cancelada entra no cancelado do painel e não no a receber", () => {
+  const r = resumoPainelAfiliada([
+    { id:"5", data:"2026-12-20", valorPagoCentavos:2990, comissaoCentavos:0, status:"cancelada" },
+  ]);
+  assert.equal(r.aReceberCentavos, 0);
+  assert.equal(r.vendasConfirmadas, 0);
+});

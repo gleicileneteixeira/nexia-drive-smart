@@ -14,7 +14,7 @@ export const VALOR_BASE_CENTAVOS = 2990;
 export type Atribuicao = { codigo: string; clicadoEm: string; expiraEm: string };
 export type StatusComissao =
   | "aguardando_confirmacao" | "a_pagar" | "paga"
-  | "bloqueada_auto_compra" | "cancelada_reembolso" | "duplicada" | "bloqueada_inativa";
+  | "bloqueada_auto_compra" | "cancelada_reembolso" | "cancelada" | "duplicada" | "bloqueada_inativa";
 
 export function gerarCodigo(nome: string, sufixo: string): string {
   const base = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -100,7 +100,7 @@ export function resumoPainelAfiliada(vendas: VendaPainelAfiliada[]) {
     aReceberCentavos: soma(["a_pagar"]),
     aguardandoConfirmacaoCentavos: soma(["aguardando_confirmacao"]),
     jaPagoCentavos: soma(["paga"]),
-    canceladoCentavos: soma(["cancelada_reembolso", "bloqueada_auto_compra", "bloqueada_inativa", "duplicada"]),
+    canceladoCentavos: soma(["cancelada", "cancelada_reembolso", "bloqueada_auto_compra", "bloqueada_inativa", "duplicada"]),
   };
 }
 
@@ -110,6 +110,7 @@ export const ROTULO_STATUS_COMISSAO: Record<StatusComissao, string> = {
   paga: "Pago no seu Pix",
   bloqueada_auto_compra: "Não vale: compra da própria afiliada",
   cancelada_reembolso: "Cancelada: compra reembolsada",
+  cancelada: "Cancelada: compra não concluída",
   duplicada: "Duplicada",
   bloqueada_inativa: "Bloqueada: cadastro inativo ou não aprovado",
 };

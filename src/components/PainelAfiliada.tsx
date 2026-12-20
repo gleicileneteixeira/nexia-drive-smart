@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   COMISSAO_PCT, ROTULO_STATUS_COMISSAO, VALOR_BASE_CENTAVOS, comissaoCentavos,
   fmtBRL, gerarCodigo, linkAfiliada, nomeCurto, resumoPainelAfiliada,
   type VendaPainelAfiliada,
 } from "@/lib/afiliadas";
+import { meuPainelAfiliada, cadastrarAfiliada, salvarChavePixAfiliada } from "@/lib/afiliadas.functions";
 
 // Painel PRÓPRIO da afiliada (não é o Super Admin).
 // Ela se cadastra, cadastra a chave Pix de QUALQUER conta/banco,
@@ -38,11 +39,29 @@ export function PainelAfiliada({ afiliada = null, vendas = [], pixAutomaticoLiga
   const [banco, setBanco] = useState(afiliada?.bancoNome ?? "");
   const [aviso, setAviso] = useState("");
   const [criada, setCriada] = useState<AfiliadaPainel | null>(null);
-  const afiliadaAtual = afiliada ?? criada;
+  const [carregada, setCarregada] = useState<AfiliadaPainel | null>(null);
+  const [vendasServidor, setVendasServidor] = useState<VendaPainelAfiliada[]>([]);
+  const [carregando, setCarregando] = useState(!afiliada);
+  const afiliadaAtual = afiliada ?? criada ?? carregada;
+  const vendasAtual = vendas.length ? vendas : vendasServidor;
+  useEffect(() => {
+    if (afiliada) return;
+    meuPainelAfiliada().then((r) => {
+      if (r.afiliada) {
+        setCarregada(r.afiliada as AfiliadaPainel);
+        setChave(r.afiliada.chavePix); setTipo(r.afiliada.chavePixTipo); setBanco(r.afiliada.bancoNome ?? "");
+      }
+      setVendasServidor(r.vendas as VendaPainelAfiliada[]);
+    }).catch((e) => setAviso(e instanceof Error ? e.message : "Não foi possível carregar seu painel."))
+      .finally(() => setCarregando(false));
+  }, [afiliada]);
   const origem = typeof window !== "undefined" ? window.location.origin : "";
-  const resumo = useMemo(() => resumoPainelAfiliada(vendas), [vendas]);
+  const resumo = useMemo(() => resumoPainelAfiliada(vendasAtual), [vendasAtual]);
   const link = afiliadaAtual ? linkAfiliada(origem, afiliadaAtual.codigo) : "";
 
+  if (carregando && !afiliadaAtual) {
+    return <section className="mx-auto max-w-2xl p-4"><p className="text-sm text-muted-foreground">Carregando seu Indique e ganhe…</p>{aviso && <p className="text-sm font-semibold">{aviso}</p>}</section>;
+  }
   if (!afiliadaAtual) {
     return (
       <section className="mx-auto max-w-2xl space-y-4 p-4">
@@ -63,8 +82,18 @@ export function PainelAfiliada({ afiliada = null, vendas = [], pixAutomaticoLiga
           if (!form.nome.trim() || !form.email.trim() || !form.telefone.trim() || !form.chavePix.trim()) {
             setAviso("Preencha nome, e-mail, WhatsApp e sua chave Pix."); return;
           }
-          await onCadastrar?.(form);
-          setCriada({ ...form, codigo: gerarCodigo(form.nome, Math.random().toString(36).slice(2, 8)), ativa: true, aprovada: false });
+          try {
+            if (onCadastrar) {
+              await onCadastrar(form);
+              setCriada({ ...form, codigo: gerarCodigo(form.nome, Math.random().toString(36).slice(2, 8)), ativa: true, aprovada: true });
+            } else {
+              const r = await cadastrarAfiliada({ data: form });
+              setCriada(r.afiliada as AfiliadaPainel);
+            }
+          } catch (e) {
+            setAviso(e instanceof Error ? e.message : "Não foi possível gerar seu link. Tente de novo.");
+            return;
+          }
           setChave(form.chavePix); setTipo(form.chavePixTipo); setBanco(form.bancoNome ?? "");
         }}>
           <h2 className="font-bold">Seu cadastro — Indique e ganhe</h2>
@@ -95,7 +124,7 @@ export function PainelAfiliada({ afiliada = null, vendas = [], pixAutomaticoLiga
         <h1 className="font-display text-2xl font-bold">Indique e ganhe 💸</h1>
         <p className="text-sm text-muted-foreground">
           Oi, {nomeCurto(afiliadaAtual.nome)}! Comissão de <strong>{COMISSAO_PCT}% sobre o valor realmente pago</strong>.
-          {!afiliadaAtual.aprovada && " Seu link já foi gerado e seu cadastro está aguardando aprovação para a comissão valer."}
+          {!afiliadaAtual.aprovada && " Seu link já foi gerado e seu cadastro está "}
           {afiliadaAtual.aprovada && !afiliadaAtual.ativa && " Seu link está pausado no momento."}
         </p>
       </header>
@@ -138,7 +167,13 @@ export function PainelAfiliada({ afiliada = null, vendas = [], pixAutomaticoLiga
           <input className={inputCls} value={chave} onChange={(e) => setChave(e.target.value)} placeholder="Chave Pix" />
           <input className={inputCls} value={banco} onChange={(e) => setBanco(e.target.value)} placeholder="Banco (opcional)" />
           <button className="h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
-            onClick={async () => { await onSalvarChavePix?.(chave.trim(), tipo, banco.trim() || undefined); setAviso("Chave Pix salva."); }}>
+            onClick={async () => {
+              try {
+                if (onSalvarChavePix) await onSalvarChavePix(chave.trim(), tipo, banco.trim() || undefined);
+                else await salvarChavePixAfiliada({ data: { chavePix: chave.trim(), chavePixTipo: tipo, bancoNome: banco.trim() } });
+                setAviso("Chave Pix salva.");
+              } catch (e) { setAviso(e instanceof Error ? e.message : "Não foi possível salvar a chave Pix."); }
+            }}>
             Salvar
           </button>
         </div>
@@ -147,9 +182,9 @@ export function PainelAfiliada({ afiliada = null, vendas = [], pixAutomaticoLiga
 
       <div className={cardCls}>
         <h2 className="mb-2 font-bold">Minhas vendas</h2>
-        {vendas.length === 0
+        {vendasAtual.length === 0
           ? <p className="text-sm text-muted-foreground">Nenhuma venda pelo seu link ainda. Compartilhe seu link e acompanhe aqui.</p>
-          : vendas.map((v) => (
+          : vendasAtual.map((v) => (
             <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3 text-sm">
               <span><strong>{nomeCurto(v.compradoraNome)}</strong> · {new Date(v.data).toLocaleDateString("pt-BR")} · pagou {fmtBRL(v.valorPagoCentavos)}</span>
               <span className="font-bold">+{fmtBRL(v.comissaoCentavos)}</span>
