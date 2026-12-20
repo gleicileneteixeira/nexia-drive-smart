@@ -1,4 +1,15 @@
+import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
+import {
+  IconeCronograma,
+  IconeFeed,
+  IconePlacas,
+  IconeTeorico,
+  IconeToxicologico,
+  IconeTreino,
+  IconeVolante,
+} from "./MenuIcons";
+import { FeedBolinha } from "./FeedBolinha";
 import {
   Home,
   Brain,
@@ -18,9 +29,7 @@ import {
   Scale,
   ClipboardCheck,
   User,
-  Video,
   CreditCard,
-  Calendar,
 } from "lucide-react";
 
 /**
@@ -51,7 +60,7 @@ export type NavAction =
 export interface NavItem {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon: LucideIcon | ComponentType<{ className?: string }>;
   action: NavAction;
   /** módulo indisponível: visual desativado, sem clique */
   soon?: boolean;
@@ -127,24 +136,43 @@ export function navSections(modulo: ModuloAtivo): NavSection[] {
 /** Navegação inferior contextualizada pelo módulo em estudo. */
 export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
   if (modulo === "hub") {
+    // Página inicial (mapa dela, 2026-12-20): Psicotécnico · Teórico ·
+    // Prática · Toxicológico · Feed. O Feed daqui é o ÚNICO com todas as
+    // categorias (sem module_type); Placas NÃO fica na inicial.
     return [
       {
         id: "psicotecnico",
         label: "Psicotécnico",
-        icon: Brain,
+        icon: IconeTreino,
         action: { kind: "module", module: "psicotecnico" },
       },
       {
         id: "teorico",
         label: "Teórico",
-        icon: BookOpen,
+        icon: IconeTeorico,
         action: { kind: "module", module: "teorico" },
       },
       {
         id: "pratico",
-        label: "Prático",
-        icon: Car,
+        label: "Prática",
+        icon: IconeVolante,
         action: { kind: "module", module: "direcao" },
+      },
+      {
+        id: "toxicologico",
+        label: "Toxicológico",
+        icon: IconeToxicologico,
+        action: {
+          kind: "link",
+          to: "/biblioteca",
+          search: { module_type: "toxicologico" },
+        },
+      },
+      {
+        id: "aulas",
+        label: "Feed",
+        icon: FeedBolinha,
+        action: { kind: "link", to: "/biblioteca" },
       },
     ];
   }
@@ -155,11 +183,12 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
         ...simuladosItem(modulo),
         id: "psicotecnico",
         label: "Treino",
+        icon: IconeTreino,
       },
       {
         id: "aulas",
         label: "Feed",
-        icon: Video,
+        icon: IconeFeed,
         action: {
           kind: "link",
           to: "/biblioteca",
@@ -170,17 +199,26 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
   }
 
   if (modulo === "teorico") {
+    // Teórico (mapa dela): Simulador · Placas (estudar os desenhos) ·
+    // Feed · Cronograma. Simulado de placas não é item da barra: já é
+    // categoria dentro do Simulador.
     return [
       {
         id: "simulado",
-        label: "Simulado",
-        icon: ClipboardCheck,
+        label: "Simulador",
+        icon: IconeVolante,
         action: { kind: "link", to: "/simulado" },
+      },
+      {
+        id: "placas",
+        label: "Placas",
+        icon: IconePlacas,
+        action: { kind: "link", to: "/placas", search: { ver: "catalogo" } },
       },
       {
         id: "aulas",
         label: "Feed",
-        icon: Video,
+        icon: IconeFeed,
         action: {
           kind: "link",
           to: "/biblioteca",
@@ -190,7 +228,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
       {
         id: "cronograma",
         label: "Cronograma",
-        icon: Calendar,
+        icon: IconeCronograma,
         action: { kind: "schedule" },
       },
     ];
@@ -201,7 +239,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
       {
         id: "aulas",
         label: "Feed",
-        icon: Video,
+        icon: IconeFeed,
         action: {
           kind: "link",
           to: "/biblioteca",
@@ -233,7 +271,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
     {
       id: "aulas",
       label: "Feed",
-      icon: Video,
+      icon: IconeFeed,
       action: { kind: "link", to: "/biblioteca" },
     },
   ];
@@ -329,6 +367,7 @@ const ITENS_MATERIAL = new Set([
   "conquistas",
   "aulas",
   "cronograma",
+  "toxicologico",
 ]);
 
 export function itemVisivelNoMenu(id: string, acesso: AcessoNav): boolean {
