@@ -1060,5 +1060,22 @@ export const DICAS_CARRINHO: DicaCarrinho[] = [
     titulo: "Sinalizar não basta",
     texto: "Ligar a seta não significa que a manobra já está segura ou autorizada. Você precisa sinalizar E verificar se pode fazer a manobra com segurança.",
   },
-
+  {
+    id: "dica-regra-crianca-gravissima",
+    tipo: "regra",
+    titulo: "Tudo que envolve criança é gravíssimo",
+    texto: "Macete da Gleicy: falou em criança, pensa gravíssimo. Criança sem cadeirinha, criança no banco da frente, não parar para criança atravessar: é gravíssimo.",
+  },
+  {
+    id: "dica-regra-terceiros-gravissima",
+    tipo: "regra",
+    titulo: "Tudo que envolve terceiros é gravíssimo",
+    texto: "Macete da Gleicy: envolveu outra pessoa, pensa gravíssimo. Pedestre, ciclista, passageiro, outro motorista: colocar terceiro em risco é gravíssimo.",
+  },
+  {
+    id: "dica-regra-bebida-sem-discussao",
+    tipo: "regra",
+    titulo: "Falou que é bebida, não tem discussão",
+    texto: "Macete da Gleicy: falou que é bebida, não tem discussão, é gravíssimo. Tolerância zero: qualquer quantidade de álcool já é infração gravíssima, com suspensão da CNH.",
+  },
 ];
