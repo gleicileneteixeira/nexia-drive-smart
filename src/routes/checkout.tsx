@@ -13,6 +13,7 @@ import { OfertaCheckout } from "@/components/OfertaCheckout";
 import { CompletarPerfil } from "@/components/CompletarPerfil";
 import { InstalarAppPrimeiroAcesso } from "@/components/InstalarAppPopup";
 import { trackSite } from "@/lib/track-site";
+import { refAfiliadaAtual } from "@/lib/afiliadas-client";
 import { parseConfig, CONFIG_PADRAO, dentroDaJanela, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
 
 // Símbolo do Pix (losango verde-água oficial), par do ícone de cartão.
@@ -362,8 +363,8 @@ function CheckoutPage() {
       const response = await fetch("/api/pix/create", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(pedido.itens?.length
-          ? { userId: user.id, itens: pedido.itens, cupom: pedido.cupom || undefined }
-          : { userId: user.id, planType: pedido.planType, amount: pedido.totalExibido }),
+          ? { userId: user.id, itens: pedido.itens, cupom: pedido.cupom || undefined, ref: refAfiliadaAtual() || undefined }
+          : { userId: user.id, planType: pedido.planType, amount: pedido.totalExibido, ref: refAfiliadaAtual() || undefined }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Não foi possível gerar a cobrança Pix.");
@@ -490,6 +491,7 @@ function CheckoutPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId: user.id,
+          ref: refAfiliadaAtual() || undefined,
           ...(pedidoCartao.itens?.length
             ? { itens: pedidoCartao.itens, cupom: pedidoCartao.cupom || undefined }
             : { planType: pedidoCartao.planType }),

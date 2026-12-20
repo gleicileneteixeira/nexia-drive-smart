@@ -149,6 +149,8 @@ export async function handlePixWebhook(request: Request): Promise<Response> {
           // Disparo automático da mensagem de boas-vindas via ViperConnect (não bloqueia o webhook)
           { const { registrarCompraOferta } = await import("@/lib/oferta-servidor.server");
             await registrarCompraOferta(tx.user_id, txid, tx.plan_type); }
+          { const { confirmarComissaoAfiliada } = await import("@/lib/afiliadas-venda.server");
+            await confirmarComissaoAfiliada(txid); }
           if (!alreadyPaid) {
             try {
               const { sendPixWelcomeForUser } = await import("@/lib/viperconnect");

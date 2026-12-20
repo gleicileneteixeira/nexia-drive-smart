@@ -56,7 +56,7 @@ export const Route = createFileRoute("/api/cartao/create")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: profile, error: profileErr } = await supabaseAdmin
             .from("profiles")
-            .select("created_at")
+            .select("created_at, display_name, email, phone, cpf")
             .eq("id", userId)
             .single();
           if (profileErr || !profile) {
@@ -132,6 +132,14 @@ export const Route = createFileRoute("/api/cartao/create")({
               202,
             );
           }
+
+          const { registrarVendaAfiliadaPendente } = await import("@/lib/afiliadas-venda.server");
+          await registrarVendaAfiliadaPendente({
+            ref: body?.ref, transacaoId: txid,
+            valorCentavos: Math.round(amount * 100),
+            compradora: { userId, nome: profile.display_name, email: profile.email ?? customer.email,
+              cpf: profile.cpf ?? customer.cpf, telefone: profile.phone ?? customer.phone },
+          });
 
           // Libera só confirmando na Efí (paid + valor inteiro do
           // pedido + perfil ativado e conferido), nunca só pelo
