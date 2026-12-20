@@ -17,9 +17,16 @@ import {
   chaveSorteio,
   identidadePlaca,
   ehPlacaComImagem,
+  ehQuatroPlacas,
   eixoDeCategoria,
   OFFICIAL_EXAM_PASS_SCORE,
   CATEGORY_LABELS,
+  MATERIAIS_ESTUDO,
+  MATERIAL_ESTUDO_LABELS,
+  materialDaQuestao,
+  contarMateriais,
+  isMaterialEstudoId,
+  type MaterialEstudoId,
   type Question,
   type Category,
 } from "@/data/questions";
@@ -45,6 +52,7 @@ import {
 import { Placa } from "@/components/Placa";
 import { ImagemPlacaSemNome, ehPlacaSemNome } from "@/components/ImagemPlacaSemNome";
 import { OptionImage } from "@/components/OptionImage";
+import { PlacaAlternativaImagem } from "@/components/PlacaAlternativaImagem";
 import { VideoExplainerButton } from "@/components/VideoExplainerButton";
 import { triggerRatingPrompt } from "@/components/RatingPrompt";
 import { toast } from "sonner";
@@ -68,6 +76,7 @@ export const Route = createFileRoute("/simulado")({
   component: () => (<GateAcesso recurso="simulado" titulo="Simulado"><SimuladoPage /></GateAcesso>),
   validateSearch: (search: Record<string, unknown>) => ({
     categoria: typeof search.categoria === "string" ? (search.categoria as string) : undefined,
+    assunto: typeof search.assunto === "string" ? (search.assunto as string) : undefined,
     modo: typeof search.modo === "string" ? (search.modo as string) : undefined,
   }),
   head: () => ({
@@ -99,7 +108,8 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 // inteligente/adaptativo (treino: errar um tema puxa mais dele), por
 // categoria, só validadas (Prova Real) ou por estado (estado-MG, ...).
 type EstadoSimulado = `estado-${string}`;
-type SimMode = "completo" | "adaptativo" | Category | "prova-real" | EstadoSimulado;
+type MaterialSimulado = `material-${MaterialEstudoId}`;
+type SimMode = "completo" | "adaptativo" | Category | MaterialSimulado | "prova-real" | EstadoSimulado;
 
 function loadSeen(userId?: string): string[] {
   if (typeof window === "undefined") return [];
@@ -186,7 +196,7 @@ function saveSessionSeen(ids: string[], category?: string, userId?: string) {
   } catch {}
 }
 function buildFresh(
-  mode?: Category | "prova-real" | "adaptativo" | EstadoSimulado,
+  mode?: Category | MaterialSimulado | "prova-real" | "adaptativo" | EstadoSimulado,
   userId?: string,
 ): Question[] {
   const seen = loadSeen(userId);
@@ -273,6 +283,27 @@ function buildFresh(
         }
       }
       fresh = fresh.slice(0, TOTAL);
+    }
+  } else if (mode.startsWith("material-")) {
+    // Treino por material (um dos 9 dela): pool só daquele assunto,
+    // sem duplicar questão — é o mesmo banco único do Geral.
+    const material = mode.slice("material-".length) as MaterialEstudoId;
+    const pool = getQuestionBank().filter((q) => materialDaQuestao(q) === material);
+    fresh = getRandomizedQuestions(TOTAL, {
+      questionsList: pool,
+      exclude: allExcluded,
+      placasVistas,
+    });
+    if (fresh.length < TOTAL) {
+      const picked = new Set(fresh.map((q) => q.id));
+      const reuse = getRandomizedQuestions(TOTAL - fresh.length, {
+        questionsList: pool,
+        exclude: Array.from(picked),
+        excludeStatements: fresh.map((q) => chaveSorteio(q)),
+        excludeGroups: groupsOf(fresh),
+        placasVistas: vistasCom(fresh),
+      });
+      fresh = [...fresh, ...reuse].slice(0, TOTAL);
     }
   } else {
     // Simulado por categoria: NUNCA mistura outras categorias.
@@ -569,9 +600,11 @@ function SimuladoPage() {
                 search.modo.startsWith("estado-") &&
                 (ESTADOS_UF as readonly string[]).includes(search.modo.slice(7))
               ? (search.modo as EstadoSimulado)
-              : search.categoria && (search.categoria as Category) in CATEGORY_LABELS
-                ? (search.categoria as Category)
-                : null;
+              : isMaterialEstudoId(search.assunto)
+                ? (`material-${search.assunto}` as MaterialSimulado)
+                : search.categoria && (search.categoria as Category) in CATEGORY_LABELS
+                  ? (search.categoria as Category)
+                  : null;
     if (!wanted) return;
     autoStartedRef.current = true;
     const saved = loadPersisted();
@@ -583,12 +616,15 @@ function SimuladoPage() {
     }
     if (inProgress) return;
     startWithMode(wanted);
-  }, [hydrated, authLoading, search.modo, search.categoria]);
+  }, [hydrated, authLoading, search.modo, search.categoria, search.assunto]);
 
   function simModeLabel(m: SimMode | null): string {
     if (!m || m === "completo") return "Simulado completo (Prova Oficial)";
     if (m === "adaptativo") return "Simulado Inteligente (Adaptativo)";
     if (m === "prova-real") return "Prova Real";
+    if (m.startsWith("material-")) {
+      return MATERIAL_ESTUDO_LABELS[m.slice("material-".length) as MaterialEstudoId];
+    }
     if (m.startsWith("estado-")) {
       const uf = m.slice("estado-".length) as EstadoUF;
       return `Simulado por estado — ${ESTADO_NOME[uf] ?? uf} (${uf})`;
@@ -838,7 +874,12 @@ function SimuladoPage() {
 
   // Fonte se ajusta ao tamanho da pergunta e da tela: curta = grande
   // (live); longa = menor, para caber sem barra de rolagem.
-  const totalChars = q ? q.statement.length + q.options.reduce((a, o) => a + o.length, 0) : 0;
+  const questaoQuatroPlacas = q ? ehQuatroPlacas(q) : false;
+  // 4 placas: nome das alternativas fica escondido até responder, então
+  // não conta para encolher a fonte do enunciado.
+  const totalChars = q
+    ? q.statement.length + (questaoQuatroPlacas ? 40 : q.options.reduce((a, o) => a + o.length, 0))
+    : 0;
   const stmtClass = totalChars < 260 ? "text-2xl md:text-3xl" : totalChars < 420 ? "text-xl md:text-2xl" : totalChars < 620 ? "text-lg md:text-xl" : "text-base md:text-lg";
   const optClass = totalChars < 260 ? "text-lg md:text-xl" : totalChars < 420 ? "text-base md:text-lg" : totalChars < 620 ? "text-[15px] md:text-base" : "text-sm md:text-[15px]";
 
@@ -852,19 +893,69 @@ function SimuladoPage() {
   const marcadaAtual = marked.includes(index);
   const toggleMarked = () =>
     setMarked((m) => (m.includes(index) ? m.filter((i) => i !== index) : [...m, index]));
-  const hasVisual = Boolean(q?.image_url || q?.placa);
-  const visualQuestao = q?.image_url ? (
-    ehPlacaSemNome(q.image_url) ? (
-      <ImagemPlacaSemNome src={q.image_url} alt="placa de atrativo turístico" className="max-w-[120px] md:max-w-[170px]" />
-    ) : (
+  // Opção 2 (decisão dela): com imagem, computador = imagem na esquerda
+  // e pergunta/alternativas na direita (espaço direcionado, organizado);
+  // celular empilha compacto. Sem imagem: hasVisual=false, pergunta
+  // ocupa a largura útil, sem lateral vazia.
+  const hasVisual = Boolean(q?.image_url || q?.placa || questaoQuatroPlacas);
+  const visualQuestao = questaoQuatroPlacas && q ? (
+    // 4 placas A-D na lateral (computador) / 2x2 compacto (celular):
+    // clicar na placa seleciona a alternativa; nome só depois de responder.
+    <div className="grid w-full max-w-[300px] grid-cols-2 gap-2 lg:max-w-[440px] lg:gap-3">
+      {q.options.map((rotulo, i) => {
+        const img = q.option_images?.[i];
+        const tarja = q.option_tarjas?.[i];
+        const estado =
+          selected === null
+            ? "border-border hover:border-pink-400"
+            : i === q.correctIndex
+              ? "border-[#22c55e] ring-2 ring-[#22c55e]/50"
+              : i === selected
+                ? "border-[#f87171] ring-2 ring-[#f87171]/50"
+                : "border-border opacity-70";
+        return (
+          <button
+            key={i}
+            type="button"
+            disabled={selected !== null}
+            onClick={() => pick(i)}
+            aria-label={`Placa da alternativa ${LETTERS[i]}`}
+            className={`relative rounded-2xl border-2 bg-white p-1.5 text-center transition ${selected === null ? "cursor-pointer" : "cursor-default"} ${estado}`}
+          >
+            <span className="absolute -left-1 -top-1 z-10 flex h-6 w-6 items-center justify-center rounded-md bg-pink-600 text-xs font-black text-white ring-2 ring-white">
+              {LETTERS[i]}
+            </span>
+            {img && (
+              <PlacaAlternativaImagem src={img} tarja={tarja} alt={`Placa da alternativa ${LETTERS[i]}`} />
+            )}
+            {selected !== null && (
+              <span className="mt-0.5 block text-[11px] font-bold leading-tight text-slate-800">{rotulo}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  ) : q?.image_url ? (
+    q.image_url.includes("/cenas/") ? (
+      // Cena: ocupa a lateral esquerda inteira no computador.
       <img
         src={q.image_url}
-        alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa da questão"}
-        className={q.image_url.includes("/cenas/") ? "aspect-[4/3] w-full rounded-2xl border border-border object-contain" : "max-w-[120px] md:max-w-[220px]"}
+        alt="cena da questão"
+        className="aspect-[4/3] w-full max-w-[420px] rounded-2xl border border-border object-contain lg:max-w-none"
       />
+    ) : ehPlacaSemNome(q.image_url) ? (
+      // 1 placa turística/serviço: grande, tarja cobrindo o nome.
+      <span className="block aspect-square w-40 max-w-[55vw] rounded-2xl bg-white p-2 lg:w-72">
+        <ImagemPlacaSemNome src={q.image_url} alt="placa de atrativo turístico" preencher />
+      </span>
+    ) : (
+      // 1 placa: grande na lateral, escala dinâmica sem cortar.
+      <span className="block w-40 max-w-[55vw] rounded-2xl bg-white p-2 lg:w-72">
+        <PlacaAlternativaImagem src={q.image_url} alt="placa da questão" />
+      </span>
     )
   ) : q?.placa ? (
-    <Placa id={q.placa} size={190} />
+    <Placa id={q.placa} size={230} />
   ) : null;
 
   return (
@@ -999,7 +1090,7 @@ function SimuladoPage() {
                       )}
                     </span>
                     <span className="min-w-0 truncate text-sm font-bold text-foreground">
-                      {CATEGORY_LABELS[q.category]}
+                      {(() => { const m = materialDaQuestao(q); return m ? MATERIAL_ESTUDO_LABELS[m] : "Sem classificação"; })()}
                     </span>
                     {selected !== null && (
                       <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
@@ -1063,8 +1154,8 @@ function SimuladoPage() {
                             {LETTERS[i]}
                           </div>
                           <span className={`min-w-0 flex-1 break-words font-bold leading-[1.45] ${optClass}`}>
-                            {q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
-                            {opt}
+                            {!questaoQuatroPlacas && q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
+                            {questaoQuatroPlacas && !reveal ? `Placa ${LETTERS[i]}` : opt}
                           </span>
                           {state === "correct" && <Check className="mt-1 h-5 w-5 shrink-0 text-[#15803d]" aria-hidden="true" />}
                           {state === "wrong" && <X className="mt-1 h-5 w-5 shrink-0 text-[#b91c1c]" aria-hidden="true" />}
@@ -1507,16 +1598,10 @@ function DetailedFeedback({
 
 function ModePicker({ onPick, onBack }: { onPick: (m: SimMode) => void; onBack?: () => void }) {
   const [uf, setUf] = useState<EstadoUF>("MG");
-  const cats: { id: Category; icon: string }[] = [
-    { id: "legislacao", icon: "📘" },
-    { id: "placas", icon: "🚸" },
-    { id: "direcao-defensiva", icon: "🛡️" },
-    { id: "primeiros-socorros", icon: "🚑" },
-    { id: "infracoes", icon: "⚠️" },
-    { id: "meio-ambiente", icon: "🌱" },
-    { id: "mecanica", icon: "🔧" },
-    { id: "prioridade", icon: "🔀" },
-  ];
+  // Navegação exata pelos 9 materiais dela, com contagem real do banco
+  // único (mesma questão do Geral, sem duplicar). Placas/quiz e Geral
+  // continuam nos cartões acima.
+  const contagem = useMemo(() => contarMateriais(getQuestionBank()), []);
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 md:py-10">
       <div className="flex items-center justify-between mb-6 gap-3">
@@ -1636,20 +1721,28 @@ function ModePicker({ onPick, onBack }: { onPick: (m: SimMode) => void; onBack?:
 
       <div className="mt-6">
         <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold flex items-center gap-1.5 mb-3">
-          <ListChecks className="h-3.5 w-3.5" /> Ou treine por categoria
+          <ListChecks className="h-3.5 w-3.5" /> Ou treine por material
         </p>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-          {cats.map((c) => (
+          {MATERIAIS_ESTUDO.map((m) => (
             <button
-              key={c.id}
-              onClick={() => onPick(c.id)}
+              key={m.id}
+              onClick={() => onPick(`material-${m.id}`)}
               className="text-left rounded-2xl border border-border bg-background/40 p-4 hover:border-primary/40 hover:bg-primary/5 transition-colors"
             >
-              <div className="text-2xl mb-1">{c.icon}</div>
-              <p className="text-sm font-semibold leading-tight">{CATEGORY_LABELS[c.id]}</p>
+              <div className="text-2xl mb-1">{m.icon}</div>
+              <p className="text-sm font-semibold leading-tight">{m.label}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {contagem.porMaterial[m.id].toLocaleString("pt-BR")} questões
+              </p>
             </button>
           ))}
         </div>
+        {contagem.semClassificacao.length > 0 && (
+          <p className="text-xs text-muted-foreground mt-2">
+            {contagem.semClassificacao.length} questão(ões) sem classificação aguardando revisão no admin — continuam no Geral.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -2016,9 +2109,20 @@ function ReviewCard({
             className="overflow-hidden"
           >
             <div className="px-4 pb-4 space-y-3 border-t border-border/50 pt-3">
-              {q.image_url ? (
+              {ehQuatroPlacas(q) ? (
+              <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4">
+                {q.options.map((rotulo, i) => (
+                  <div key={i} className={`rounded-xl border-2 bg-white p-1.5 text-center ${i === q.correctIndex ? "border-[#22c55e]" : i === picked ? "border-[#f87171]" : "border-border"}`}>
+                    {q.option_images?.[i] && (
+                      <PlacaAlternativaImagem src={q.option_images[i] as string} tarja={q.option_tarjas?.[i]} alt={rotulo} />
+                    )}
+                    <p className="mt-0.5 text-[11px] font-bold leading-tight text-slate-800">{LETTERS[i]}) {rotulo}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (q.image_url ?? q.imagem_revisao_url) ? (
               <div className="flex justify-center pt-2">
-                {ehPlacaSemNome(q.image_url) ? (<ImagemPlacaSemNome src={q.image_url} alt="placa de atrativo turístico" className="max-w-[120px]" />) : (<img src={q.image_url} alt={q.image_url.includes("/cenas/") ? "cena da questão" : "placa de advertência"} className={q.image_url.includes("/cenas/") ? "w-full max-w-[420px] rounded-xl" : "max-w-[120px]"} />)}
+                {ehPlacaSemNome((q.image_url ?? q.imagem_revisao_url)!) ? (<ImagemPlacaSemNome src={(q.image_url ?? q.imagem_revisao_url)!} alt="placa de atrativo turístico" className="max-w-[120px]" />) : (<img src={(q.image_url ?? q.imagem_revisao_url)!} alt={(q.image_url ?? q.imagem_revisao_url)!.includes("/cenas/") ? "cena da questão" : "placa da questão"} className={(q.image_url ?? q.imagem_revisao_url)!.includes("/cenas/") ? "w-full max-w-[420px] rounded-xl" : "max-w-[120px]"} />)}
               </div>
             ) : q.placa ? (
               <div className="flex justify-center pt-2">

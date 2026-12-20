@@ -98,22 +98,10 @@ type NavItemLegacy = {
 };
 
 const ADMIN_ITEMS: NavItemLegacy[] = [
-  { to: "/admin", label: "Vendas", icon: ShoppingBag, adminSection: "sales" },
-  { to: "/admin", label: "Usuarios", icon: Users, adminSection: "users" },
-  { to: "/admin", label: "Feed Admin", icon: Upload, adminSection: "library" },
-  { to: "/admin", label: "Videos", icon: Video, adminSection: "videos" },
-  { to: "/admin", label: "Questões", icon: ListChecks, adminSection: "questoes" },
-  { to: "/admin", label: "Avaliacoes", icon: Star, adminSection: "ratings" },
-  { to: "/admin", label: "Configuracoes", icon: Settings, adminSection: "settings" },
+  { to: "/admin", label: "Central", icon: BarChart3, adminSection: "central" },
 ];
 
-const SUPER_ADMIN_ITEMS: NavItemLegacy[] = [
-  { to: "/admin", label: "Pré-teste", icon: ClipboardList, adminSection: "preteste" },
-  { to: "/admin", label: "DETRAN", icon: BarChart3, adminSection: "detran" },
-  { to: "/admin", label: "Teste MIG (Preview Admin)", icon: Brain, adminSection: "mig" },
-  { to: "/admin", label: "Mais erradas", icon: TrendingDown, adminSection: "maiserradas" },
-  { to: "/admin", label: "Simulado Divulgacao", icon: Video, adminSection: "espelho" },
-];
+const SUPER_ADMIN_ITEMS: NavItemLegacy[] = [];
 
 const STORAGE_SIDEBAR_KEY = "@nexia_sidebar_collapsed";
 const NOT_SET = "not_set";

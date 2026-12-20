@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCpf } from "@/lib/cpf";
+import { inserirTransacaoPagamento } from "@/lib/metodo-pagamento";
 
 function getAdminAuthHeader(): string | null {
   try {
@@ -909,9 +910,7 @@ export const registerPixPayment = createServerFn({ method: "POST" })  .inputVali
 
     const txid = `manual-${crypto.randomUUID()}`;
 
-    const { error: txErr } = await supabaseAdmin
-      .from("pix_transactions")
-      .insert({
+    const { error: txErr } = await inserirTransacaoPagamento(supabaseAdmin, {
         user_id: data.userId,
         txid,
         amount,
@@ -920,7 +919,7 @@ export const registerPixPayment = createServerFn({ method: "POST" })  .inputVali
         pix_copia_e_cola: "baixa-manual",
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-      });
+      }, "manual");
     if (txErr) throw new Error("Erro ao registrar pagamento: " + txErr.message);
 
     const { error: profErr } = await supabaseAdmin

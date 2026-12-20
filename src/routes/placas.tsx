@@ -9,6 +9,7 @@ import {
 } from "@/data/questions";
 import { Placa, type PlacaId } from "@/components/Placa";
 import { GateAcesso } from "@/components/GateAcesso";
+import { QuizPlacasMisto } from "@/components/QuizPlacasMisto";
 import { ImagemPlacaSemNome, ehPlacaSemNome } from "@/components/ImagemPlacaSemNome";
 import {
   CATALOGO,
@@ -41,7 +42,7 @@ export const Route = createFileRoute("/placas")({
   // — os dois apontam para esta rota e escolhem o modo por query param.
   validateSearch: (search: Record<string, unknown>): { ver?: ModoPlacas } => {
     const ver = search.ver;
-    return ver === "catalogo" || ver === "simulado" || ver === "adaptativo"
+    return ver === "catalogo" || ver === "simulado" || ver === "adaptativo" || ver === "misto" || ver === "quatro" || ver === "uma"
       ? { ver }
       : {};
   },
@@ -61,18 +62,24 @@ const SESSION_SIZE = 10;
 const STORAGE_KEY = "nexia:placas:weakness:v1";
 
 /** Modo de visualização da página (query param `ver`). */
-type ModoPlacas = "catalogo" | "simulado" | "adaptativo";
-type ViewMode = "catalog" | "jogo" | "adaptativo";
+type ModoPlacas = "catalogo" | "simulado" | "adaptativo" | "misto" | "quatro" | "uma";
+type ViewMode = "catalog" | "jogo" | "adaptativo" | "misto" | "quatro" | "uma";
 
 const VIEW_POR_PARAM: Record<ModoPlacas, ViewMode> = {
   catalogo: "catalog",
   simulado: "jogo",
   adaptativo: "adaptativo",
+  misto: "misto",
+  quatro: "quatro",
+  uma: "uma",
 };
 const PARAM_POR_VIEW: Record<ViewMode, ModoPlacas> = {
   catalog: "catalogo",
   jogo: "simulado",
   adaptativo: "adaptativo",
+  misto: "misto",
+  quatro: "quatro",
+  uma: "uma",
 };
 
 /** Escolha do aluno dentro do Treino de Placas. */
@@ -89,10 +96,22 @@ const OPCOES_PLACAS: {
     desc: `${CATALOGO.length} placas oficiais com imagem, código e significado — filtre por categoria.`,
   },
   {
-    modo: "jogo",
+    modo: "quatro",
+    emoji: "🪧",
+    titulo: "Quiz 4 placas",
+    desc: "15 perguntas: escolha a placa certa entre 4 parecidas A-D.",
+  },
+  {
+    modo: "uma",
     emoji: "🧠",
-    titulo: "Fazer simulado / quiz de placas",
-    desc: "15 placas por rodada: veja o sinal e escolha o significado certo.",
+    titulo: "Quiz 1 placa",
+    desc: "15 perguntas: 1 placa grande + 4 alternativas em texto.",
+  },
+  {
+    modo: "misto",
+    emoji: "🎲",
+    titulo: "Quiz misto",
+    desc: "15 misturando 4 placas, 1 placa e placa em texto.",
   },
   {
     modo: "adaptativo",
@@ -316,7 +335,13 @@ function PlacasTrainerPage() {
       ? "Catálogo oficial"
       : viewMode === "jogo"
         ? "Quiz das Placas"
-        : "Treino adaptativo";
+        : viewMode === "misto"
+          ? "Quiz misto"
+          : viewMode === "quatro"
+            ? "Quiz 4 placas"
+            : viewMode === "uma"
+              ? "Quiz 1 placa"
+              : "Treino adaptativo";
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 md:py-10">
@@ -334,6 +359,12 @@ function PlacasTrainerPage() {
               `${CATALOGO.length} placas oficiais com imagem, código e significado — filtre por categoria.`}
             {viewMode === "jogo" &&
               "Veja a placa e escolha o significado certo — 15 por rodada."}
+            {viewMode === "quatro" &&
+              "Escolha a placa certa entre 4 parecidas A-D — 15 por rodada."}
+            {viewMode === "uma" &&
+              "1 placa grande e 4 alternativas em texto — 15 por rodada."}
+            {viewMode === "misto" &&
+              "4 placas parecidas A-D, 1 placa com alternativas e placa sem imagem — 15 por rodada."}
             {viewMode === "adaptativo" &&
               "Prioriza automaticamente suas fraquezas + maior incidência."}
           </p>
@@ -353,21 +384,21 @@ function PlacasTrainerPage() {
       </div>
 
       {/* Escolha o que fazer: ver as placas ou fazer o simulado */}
-      <div className="grid sm:grid-cols-3 gap-3 mb-6">
-        {OPCOES_PLACAS.map((o) => {
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-6">
+        {OPCOES_PLACAS.map((o, i) => {
           const ativo = viewMode === o.modo;
           return (
             <button
               key={o.modo}
               type="button"
               onClick={() => trocarModo(o.modo)}
-              className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
+              className={`text-left rounded-2xl border p-3 transition-all cursor-pointer ${i === OPCOES_PLACAS.length - 1 ? "col-span-2 md:col-span-1" : ""} ${
                 ativo
                   ? "border-primary/60 bg-primary/10 shadow-glow"
                   : "border-border/40 bg-background/40 hover:border-primary/40 hover:bg-background/70"
               }`}
             >
-              <div className="text-2xl mb-1">{o.emoji}</div>
+              <div className="text-xl mb-1">{o.emoji}</div>
               <p className="text-sm font-semibold leading-tight">{o.titulo}</p>
               <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{o.desc}</p>
             </button>
@@ -423,6 +454,15 @@ function PlacasTrainerPage() {
       {viewMode === "jogo" && (
         <QuizDasPlacas
           categoria={categoria}
+          onSair={() => trocarModo("catalog")}
+        />
+      )}
+
+      {/* ===== QUIZ DE PLACAS: 4 PLACAS / 1 PLACA / MISTO ===== */}
+      {(viewMode === "quatro" || viewMode === "uma" || viewMode === "misto") && (
+        <QuizPlacasMisto
+          key={viewMode}
+          modo={viewMode}
           onSair={() => trocarModo("catalog")}
         />
       )}

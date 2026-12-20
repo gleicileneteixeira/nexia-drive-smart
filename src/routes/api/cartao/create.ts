@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createCardCharge, isCardEnabled, type CardCustomer } from "@/lib/efi-card.server";
 import { confirmarPagamentoCartao } from "@/lib/cartao-oferta.server";
 import type { ItemOferta } from "@/lib/oferta-24h";
+import { inserirTransacaoPagamento } from "@/lib/metodo-pagamento";
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -109,15 +110,13 @@ export const Route = createFileRoute("/api/cartao/create")({
           });
           const txid = `card_${charge.chargeId}`;
 
-          const { error: insertErr } = await supabaseAdmin
-            .from("pix_transactions")
-            .insert({
+          const { error: insertErr } = await inserirTransacaoPagamento(supabaseAdmin, {
               user_id: userId,
               txid,
               amount,
               plan_type: plan,
               status: "ATIVA",
-            });
+            }, "cartao");
           if (insertErr) {
             // O cartão já foi cobrado: registrar o erro alto para
             // reconciliação manual e responder visível (202), nunca

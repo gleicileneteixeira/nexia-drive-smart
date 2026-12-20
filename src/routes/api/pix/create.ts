@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createPixCharge, isEfiConfigured } from "@/lib/efi-pay.server";
+import { inserirTransacaoPagamento } from "@/lib/metodo-pagamento";
 
 function isSupabaseConfigured(): boolean {
   return !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -114,9 +115,7 @@ export const Route = createFileRoute("/api/pix/create")({
           if (isSupabaseConfigured()) {
             try {
               const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-              const { error: insertErr } = await supabaseAdmin
-                .from("pix_transactions")
-                .insert({
+              const { error: insertErr } = await inserirTransacaoPagamento(supabaseAdmin, {
                   user_id: userId,
                   txid: pix.txid,
                   amount: amount,
@@ -124,7 +123,7 @@ export const Route = createFileRoute("/api/pix/create")({
                   status: "ATIVA",
                   pix_copia_e_cola: pix.pixCopiaECola,
                   qrcode_base64: pix.qrcodeBase64,
-                });
+                }, "pix");
               // Sem registro, o pagamento não libera acesso: melhor falhar
               // antes de mostrar o QR do que a pessoa pagar e ficar travada.
               if (insertErr) throw insertErr;

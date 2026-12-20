@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchLibraryItems, checkIsAdmin, SUPER_ADMIN_EMAIL, CRONOGRAMA_BOOK_KEY, fetchCronogramaBookId, fetchPdfModos, salvarPdfModo, type PdfModo, type LibraryItem, type LibraryItemType } from "@/lib/library";
-import { QUESTIONS, CATEGORY_LABELS, INCIDENCE_META, getQuestionBank, getDisabledQuestionIds, setQuestionOverrides, shuffleOptions, PRE_TESTE_IDS, type Question, type Category } from "@/data/questions";
+import { QUESTIONS, CATEGORY_LABELS, INCIDENCE_META, getQuestionBank, getDisabledQuestionIds, setQuestionOverrides, shuffleOptions, PRE_TESTE_IDS, MATERIAIS_ESTUDO, MATERIAL_ESTUDO_LABELS, materialDaQuestao, contarMateriais, isMaterialEstudoId, materialEstudoDeValor, type MaterialEstudoId, type Question, type Category } from "@/data/questions";
 import { PRE_TESTE_TOTAL, PRE_TESTE_PASS_SCORE } from "@/lib/pre-teste";
 import { useQuestionBank } from "@/hooks/use-question-bank";
 import { Placa, PLACA_SVG_IDS, type PlacaId } from "@/components/Placa";
@@ -57,7 +57,9 @@ import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea
 import * as XLSX from "xlsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useServerFn } from "@tanstack/react-start";
-import { adminResetUserPassword, getSalesReport, type SalesReportProfile } from "@/lib/admin-users.functions";
+import { adminResetUserPassword, getSalesReport, getAdminCentralReport, type SalesReportProfile } from "@/lib/admin-users.functions";
+import { calcularMetricasCentral, type CentralBar } from "@/lib/admin-central-metrics";
+import { METODO_PAGAMENTO_LABEL, pacotePagamentoLabel, type MetodoPagamento } from "@/lib/metodo-pagamento";
 import { sendPasswordReset, deleteUser, deactivateUser, sendViperConnectWelcome, sendWaTest, listViperSessions, listPaidNotInGroup, addUsersToGroup, mintPreTesteLink } from "@/lib/admin-operations.server";
 import {
   WA_TEMPLATE_META,
@@ -175,7 +177,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
       const tabParam = params.get("tab");
       if (tabParam) return tabParam;
     }
-    return "sales";
+    return "central";
   };
   
   const [tab, setTab] = useState(getInitialTab);
@@ -266,6 +268,22 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "espelho", label: "Simulado p/ divulgação", icon: Video },
   ];
 
+  // Central: uma entrada só, com as funções antigas agrupadas dentro.
+  // Os ids antigos continuam valendo nos links (?tab=sales, ?tab=users...).
+  const centralGroups = [
+    { id: "central", label: "Central", icon: BarChart3, tabs: ["central"] },
+    { id: "sales", label: "Vendas", icon: ShoppingBag, tabs: ["sales"] },
+    { id: "users", label: "Usuários", icon: Users, tabs: ["users"] },
+    { id: "library", label: "Conteúdo", icon: Upload, tabs: ["library", "videos"] },
+    { id: "questoes", label: "Questões", icon: ListChecks, tabs: ["questoes", "preteste", "maiserradas"] },
+    { id: "ratings", label: "Avaliações", icon: Star, tabs: ["ratings"] },
+    { id: "detran", label: "Ferramentas", icon: Sparkles, tabs: ["detran", "mig", "espelho", "copiarr2", "oferta", "whatsappfila"] },
+    { id: "settings", label: "Configurações", icon: Settings, tabs: ["settings"] },
+  ].filter((g) => isSuper || !["questoes", "detran"].includes(g.id) || g.id === "questoes");
+  const subItems = [...menuItems, ...(isSuper ? superItems : [])].filter((m) =>
+    centralGroups.find((g) => g.tabs.includes(tab))?.tabs.includes(m.id),
+  );
+
   return (
     <div className="min-h-screen bg-background">
       {/* Back button */}
@@ -284,9 +302,9 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
         className="lg:hidden sticky top-14 z-20 px-4 py-2 bg-background/80 backdrop-blur-xl border-b border-white/10"
       >
         <div className="flex gap-2 overflow-x-auto no-scrollbar">
-          {[...menuItems, ...(isSuper ? superItems : [])].map((m) => {
+          {centralGroups.map((m) => {
             const Icon = m.icon;
-            const active = tab === m.id;
+            const active = m.tabs.includes(tab);
             return (
               <button
                 key={m.id}
@@ -307,12 +325,51 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
             );
           })}
         </div>
+        {subItems.length > 1 && (
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-2" aria-label="Dentro desta seção">
+            {subItems.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => goTab(m.id)}
+                aria-current={tab === m.id ? "page" : undefined}
+                className={cn(
+                  "shrink-0 h-7 px-2.5 rounded-full text-[11px] font-semibold border",
+                  tab === m.id ? "bg-primary text-primary-foreground border-primary" : "bg-white/6 border-white/12 text-muted-foreground",
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
       </nav>
 
       {/* Main Content */}
       <main className="overflow-y-auto">
-        <div className="p-6">
-          {tab === "espelho" && <SimuladoEspelho onExit={() => goTab("sales")} />}
+        <div className="p-3 sm:p-6 max-w-[1400px] mx-auto w-full">
+          <div className="hidden lg:flex flex-wrap gap-2 mb-4" aria-label="Central do super admin">
+            {centralGroups.map((g) => {
+              const Icon = g.icon;
+              const active = g.tabs.includes(tab);
+              return (
+                <button key={g.id} type="button" onClick={() => goTab(g.id)} aria-current={active ? "page" : undefined}
+                  className={cn("flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-semibold border",
+                    active ? "bg-primary text-primary-foreground border-primary" : "bg-white/6 border-white/12 text-muted-foreground hover:text-foreground")}>
+                  <Icon className="h-3.5 w-3.5" />{g.label}
+                </button>
+              );
+            })}
+            {subItems.length > 1 && subItems.map((m) => (
+              <button key={m.id} type="button" onClick={() => goTab(m.id)} aria-current={tab === m.id ? "page" : undefined}
+                className={cn("h-9 px-3 rounded-full text-xs font-semibold border",
+                  tab === m.id ? "bg-primary/15 border-primary/40 text-primary" : "bg-transparent border-white/12 text-muted-foreground")}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+          {tab === "central" && <CentralPanel isSuper={isSuper} goTab={goTab} />}
+          {tab === "espelho" && <SimuladoEspelho onExit={() => goTab("central")} />}
           {tab === "sales" && <SalesPanel />}
           {tab === "users" && <UsersPanel />}
           {tab === "ratings" && <RatingsPanel />}
@@ -427,6 +484,9 @@ type SaleRow = {
   plan_type: string | null;
   status: string;
   created_at: string;
+  metodo_pagamento: MetodoPagamento;
+  acesso_liberado: boolean | null;
+  mensagem_compra: "enviada" | "pendente" | "falhou" | "sem_registro";
 };
 
 const PLAN_SALES_LABELS: Record<string, string> = {
@@ -435,7 +495,22 @@ const PLAN_SALES_LABELS: Record<string, string> = {
 };
 
 function salesPlanLabel(plan: string | null): string {
-  return plan ? PLAN_SALES_LABELS[plan] ?? plan : "—";
+  return plan ? PLAN_SALES_LABELS[plan] ?? pacotePagamentoLabel(plan) : "—";
+}
+
+const METODO_BADGE_CLASS: Record<MetodoPagamento, string> = {
+  pix: "text-emerald-700 bg-emerald-500/10 border-emerald-500/30 dark:text-emerald-300",
+  cartao: "text-sky-700 bg-sky-500/10 border-sky-500/30 dark:text-sky-300",
+  manual: "text-amber-700 bg-amber-500/10 border-amber-500/30 dark:text-amber-300",
+  nao_registrado: "text-muted-foreground bg-muted/40 border-border",
+};
+
+function MetodoPagamentoBadge({ metodo }: { metodo: MetodoPagamento }) {
+  return (
+    <span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${METODO_BADGE_CLASS[metodo]}`}>
+      {METODO_PAGAMENTO_LABEL[metodo]}
+    </span>
+  );
 }
 
 function phoneForWhatsApp(phone: string | null): string {
@@ -595,6 +670,151 @@ function HourRanking({ title, rows, countLabel }: { title: string; rows: [number
   );
 }
 
+
+function CentralBars({ title, rows, empty = "Sem registro" }: { title: string; rows: CentralBar[]; empty?: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <section className="glass rounded-2xl p-4 min-w-0">
+      <h3 className="font-display font-bold mb-3">{title}</h3>
+      {rows.length === 0 || rows.every((r) => r.value === 0) ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <div className="space-y-2">
+          {rows.map((row) => (
+            <div key={row.label} className="grid grid-cols-[minmax(110px,190px)_1fr_auto] items-center gap-2 text-xs">
+              <span className="truncate font-medium" title={row.label}>{row.label}</span>
+              <span className="h-4 rounded-full bg-muted/50 overflow-hidden">
+                <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(row.value ? 4 : 0, (row.value / max) * 100)}%` }} />
+              </span>
+              <span className="font-bold tabular-nums">{row.value}{row.detail ? <span className="ml-1 font-normal text-muted-foreground">{row.detail}</span> : null}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string) => void }) {
+  const centralFn = useServerFn(getAdminCentralReport);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["admin", "central"],
+    queryFn: () => centralFn({ data: undefined }),
+  });
+  const metrics = useMemo(
+    () => data ? calcularMetricasCentral(data.transactions, data.profiles) : null,
+    [data],
+  );
+  const bancoCentral = useQuestionBank();
+  const materiaisCentral = useMemo(() => contarMateriais(bancoCentral), [bancoCentral]);
+  const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const pct = (v: number | null) => v === null ? "sem registro" : `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+
+  if (isLoading) return <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  if (error || !metrics) {
+    return <div className="glass rounded-2xl p-4 text-sm text-destructive">Não consegui carregar a Central: {error instanceof Error ? error.message : "erro desconhecido"}</div>;
+  }
+
+  const kpis = [
+    ["Cadastros hoje", metrics.today.signups], ["Cadastros 7 dias", metrics.last7.signups], ["Cadastros 30 dias", metrics.last30.signups],
+    ["Vendas hoje", metrics.today.sales], ["Vendas 7 dias", metrics.last7.sales], ["Vendas 30 dias", metrics.last30.sales],
+    ["Receita 30 dias", currency.format(metrics.last30.revenue)], ["Ticket médio 30 dias", metrics.last30.ticket === null ? "sem registro" : currency.format(metrics.last30.ticket)],
+    ["Conversão 30 dias", pct(metrics.last30.conversion)], ["Usuários ativos", metrics.active], ["Bloqueados", metrics.blocked], ["Pendentes", metrics.pendingUsers],
+  ] as const;
+  const alerts = [
+    ["Pagos sem acesso", metrics.paidWithoutAccess, "users"],
+    ["Mensagem pendente", metrics.messagePending, "whatsappfila"],
+    ["Mensagem falhou", metrics.messageFailed, "whatsappfila"],
+    ["Mensagem sem registro", metrics.messageNoRecord, "sales"],
+    ["Pagamentos pendentes", metrics.pendingTransactions, "sales"],
+    ["Pagamentos expirados/cancelados", metrics.expiredTransactions, "sales"],
+    ["Acessos expirados", metrics.expiredUsers, "users"],
+    ["Questões sem classificação", materiaisCentral.semClassificacao.length, "questoes"],
+  ] as const;
+  const shortcuts = [
+    ["sales", "Vendas e pagamentos", "Quem pagou, método, pacote e mensagem"],
+    ["users", "Usuários e bloqueios", "Pago, liberado, pendente, bloqueado e ações"],
+    ["library", "Conteúdo / Feed", "Postar e organizar material"],
+    ["videos", "Vídeos", "Tutoriais e vídeos do Feed"],
+    ["questoes", "Questões", "Banco, edição e importação"],
+    ...(isSuper ? [
+      ["preteste", "Pré-teste", "Links e convites"],
+      ["maiserradas", "Mais erradas", "Questões que mais derrubam"],
+      ["detran", "DETRAN", "Estatísticas e índices"],
+      ["mig", "Teste MIG", "Prévia do psicotécnico"],
+      ["espelho", "Simulado divulgação", "Tela para live/divulgação"],
+      ["oferta", "Oferta 3h", "Preços, cupom e janelas"],
+      ["whatsappfila", "Fila WhatsApp", "Mensagens pendentes e falhas"],
+      ["copiarr2", "Copiar para o R2", "Migração de arquivos"],
+    ] as const : []),
+    ["ratings", "Avaliações", "Notas, comentários e contribuições"],
+    ["settings", "Configurações", "WhatsApp, grupo, suporte e mensagens"],
+  ] as const;
+
+  return (
+    <div className="space-y-4">
+      <header className="glass rounded-2xl p-4 sm:p-5">
+        <p className="text-xs font-bold uppercase tracking-wider text-primary">Super admin</p>
+        <h1 className="font-display text-2xl sm:text-3xl font-bold">Central</h1>
+        <p className="text-sm text-muted-foreground mt-1">Tudo num lugar só: vendas, quem pagou, bloqueios, métricas, conteúdo, questões e configurações.</p>
+      </header>
+
+      <section aria-label="Resumo" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-3">
+        {kpis.map(([label, value]) => (
+          <div key={label} className="glass rounded-2xl p-3 sm:p-4 min-w-0">
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+            <p className="text-xl sm:text-2xl font-display font-bold mt-1 break-words">{value}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="glass rounded-2xl p-4">
+        <h2 className="font-display font-bold mb-3">Precisa de atenção</h2>
+        <div className="flex flex-wrap gap-2">
+          {alerts.map(([label, value, tab]) => (
+            <button key={label} type="button" onClick={() => goTab(tab)}
+              className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold",
+                value > 0 ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border bg-muted/30 text-muted-foreground")}>
+              {label}: {value}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <CentralBars
+        title={`Questões por material (${materiaisCentral.total.toLocaleString("pt-BR")} no Geral)`}
+        rows={MATERIAIS_ESTUDO.map((m) => ({ label: m.label, value: materiaisCentral.porMaterial[m.id] }))}
+      />
+      {materiaisCentral.semClassificacao.length > 0 && (
+        <p className="text-xs text-destructive">
+          Sem classificação: {materiaisCentral.semClassificacao.map((q) => q.id).join(", ")} — abra Questões e escolha o material.
+        </p>
+      )}
+
+      <div className="grid gap-3 xl:grid-cols-2">
+        <CentralBars title={`Vendas por dia — últimos 14 dias (média ${metrics.averageSalesPerDay14.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}/dia · pico ${metrics.peakDay14.label}: ${metrics.peakDay14.value})`} rows={metrics.last14} />
+        <CentralBars title="Melhores dias da semana para compra" rows={metrics.weekdays} />
+        <CentralBars title="Melhores horários de compra" rows={metrics.hours} />
+        <CentralBars title="Vendas por método" rows={metrics.methods.map((r) => ({ ...r, label: METODO_PAGAMENTO_LABEL[r.label as MetodoPagamento] ?? r.label }))} />
+        <CentralBars title="Vendas por pacote" rows={metrics.packages.map((r) => ({ ...r, label: r.label === "sem_registro" ? "Sem registro" : salesPlanLabel(r.label) }))} />
+        <CentralBars title="Compradores por origem" rows={metrics.origins.map((r) => ({ ...r, label: r.label === "sem_registro" ? "Sem registro" : comoConheceuLabel(r.label) }))} />
+      </div>
+
+      <section className="glass rounded-2xl p-4">
+        <h2 className="font-display font-bold mb-3">Todas as funções</h2>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {shortcuts.map(([tab, label, detail]) => (
+            <button key={tab} type="button" onClick={() => goTab(tab)} className="text-left rounded-xl border border-border/60 bg-background/40 p-3 hover:border-primary/50">
+              <span className="block font-semibold text-sm">{label}</span>
+              <span className="block text-xs text-muted-foreground mt-0.5">{detail}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function SalesPanel() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -626,6 +846,12 @@ export function SalesPanel() {
   const totalSales = filtered.length;
   const revenue = filtered.reduce((acc, s) => acc + (s.amount ?? 0), 0);
   const uniqueBuyers = new Set(filtered.map((s) => s.user_id)).size;
+  const metodoCounts = {
+    pix: filtered.filter((s) => s.metodo_pagamento === "pix").length,
+    cartao: filtered.filter((s) => s.metodo_pagamento === "cartao").length,
+    manual: filtered.filter((s) => s.metodo_pagamento === "manual").length,
+    nao_registrado: filtered.filter((s) => s.metodo_pagamento === "nao_registrado").length,
+  };
 
   // Cadastros no período (mesmo filtro De/Até) e conversão por coorte: dos
   // cadastros do período, quantos têm Pix confirmado em qualquer data.
@@ -893,7 +1119,14 @@ export function SalesPanel() {
       )}
 
       <div className="glass rounded-2xl p-4">
-        <h2 className="font-display font-bold mb-3">Compradores ({filtered.length})</h2>
+        <h2 className="font-display font-bold mb-2">Compradores ({filtered.length})</h2>
+        <div className="flex flex-wrap gap-1.5 mb-3" aria-label="Vendas por método de pagamento">
+          <span className="text-xs text-muted-foreground self-center">Pagaram por:</span>
+          <MetodoPagamentoBadge metodo="pix" /><span className="text-xs font-semibold self-center">{metodoCounts.pix}</span>
+          <MetodoPagamentoBadge metodo="cartao" /><span className="text-xs font-semibold self-center">{metodoCounts.cartao}</span>
+          <MetodoPagamentoBadge metodo="manual" /><span className="text-xs font-semibold self-center">{metodoCounts.manual}</span>
+          {metodoCounts.nao_registrado > 0 && (<><MetodoPagamentoBadge metodo="nao_registrado" /><span className="text-xs font-semibold self-center">{metodoCounts.nao_registrado}</span></>)}
+        </div>
         <div className="overflow-x-auto rounded-lg border border-border/40">
           <table className="w-full text-sm">
             <thead className="bg-background/50 text-xs uppercase text-muted-foreground">
@@ -901,8 +1134,12 @@ export function SalesPanel() {
                 <th className="text-left px-3 py-2">Nome</th>
                 <th className="text-left px-3 py-2">E-mail</th>
                 <th className="text-left px-3 py-2">Telefone</th>
-                <th className="text-left px-3 py-2">Plano</th>
+                <th className="text-left px-3 py-2">Pacote</th>
+                <th className="text-left px-3 py-2">Pagamento</th>
                 <th className="text-left px-3 py-2">Valor</th>
+                <th className="text-left px-3 py-2">Status</th>
+                <th className="text-left px-3 py-2">Acesso</th>
+                <th className="text-left px-3 py-2">Mensagem</th>
                 <th className="text-left px-3 py-2">Data</th>
                 <th className="text-right px-3 py-2">WhatsApp</th>
               </tr>
@@ -916,8 +1153,12 @@ export function SalesPanel() {
                     <td className="px-3 py-2">{buyer?.display_name ?? "—"}</td>
                     <td className="px-3 py-2">{buyer?.email ?? "—"}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{buyer?.phone ?? "—"}</td>
-                    <td className="px-3 py-2">{salesPlanLabel(sale.plan_type)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{salesPlanLabel(sale.plan_type)}</td>
+                    <td className="px-3 py-2"><MetodoPagamentoBadge metodo={sale.metodo_pagamento} /></td>
                     <td className="px-3 py-2 whitespace-nowrap">{currency.format(sale.amount ?? 0)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{sale.status === "CONCLUIDA" ? "Pago" : sale.status}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{sale.acesso_liberado === null ? "Sem registro" : sale.acesso_liberado ? "Liberado" : "Não liberado"}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{{ enviada: "Enviada", pendente: "Pendente", falhou: "Falhou", sem_registro: "Sem registro" }[sale.mensagem_compra]}</td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       {new Date(sale.created_at).toLocaleDateString("pt-BR")}{" "}
                       <span className="text-muted-foreground">
@@ -944,7 +1185,7 @@ export function SalesPanel() {
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="text-center text-muted-foreground py-6">Nenhuma venda encontrada.</td>
+                  <td colSpan={11} className="text-center text-muted-foreground py-6">Nenhuma venda encontrada.</td>
                 </tr>
               )}
             </tbody>
@@ -1326,6 +1567,7 @@ function sortearOrdem(): number[] {
 const IMPORT_TEMPLATE = [
   {
     category: "legislacao",
+    assunto: "normas-circulacao-conduta",
     statement: "Enunciado objetivo da questão (100 a 200 caracteres).",
     options: ["Alternativa A plausível.", "Alternativa B plausível.", "Alternativa C correta.", "Alternativa D plausível."],
     correctIndex: 2,
@@ -1359,6 +1601,7 @@ function downloadJson(filename: string, data: unknown) {
 function toTemplateShape(q: Question): Record<string, unknown> {
   const out: Record<string, unknown> = {
     category: q.category,
+    assunto: materialDaQuestao(q),
     statement: q.statement,
     options: q.options,
     correctIndex: q.correctIndex,
@@ -1381,6 +1624,7 @@ function toTemplateShape(q: Question): Record<string, unknown> {
 function validateImportItem(it: any, idx: number): string | null {
   if (!it || typeof it !== "object") return `Item ${idx + 1}: objeto inválido.`;
   if (!QCATS.includes(it.category)) return `Item ${idx + 1}: categoria inválida (use: ${QCATS.join(", ")}).`;
+  if (!isMaterialEstudoId(it.assunto)) return `Item ${idx + 1}: assunto obrigatório — escolha um dos 9 materiais (${MATERIAIS_ESTUDO.map((m) => m.id).join(", ")}).`;
   if (typeof it.statement !== "string" || !it.statement.trim()) return `Item ${idx + 1}: enunciado vazio.`;
   if (!Array.isArray(it.options) || it.options.length !== 4 || it.options.some((o: any) => typeof o !== "string" || !o.trim())) return `Item ${idx + 1}: precisa de 4 alternativas preenchidas.`;
   if (!Number.isInteger(it.correctIndex) || it.correctIndex < 0 || it.correctIndex > 3) return `Item ${idx + 1}: correctIndex deve ser 0, 1, 2 ou 3.`;
@@ -1417,6 +1661,7 @@ export function QuestionsPanel() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [cat, setCat] = useState<Category | "all">("all");
+  const [material, setMaterial] = useState<MaterialEstudoId | "all" | "sem">("all");
   const [orig, setOrig] = useState<"all" | "ia" | "oficial" | "custom" | "off">("all");
   const [idx, setIdx] = useState(0);
   const [editing, setEditing] = useState<Question | null>(null);
@@ -1443,6 +1688,7 @@ export function QuestionsPanel() {
   const disabledIds = getDisabledQuestionIds();
   // includeDisabled: o admin precisa ver as desabilitadas (listagem/badge).
   const bank = useQuestionBank(true);
+  const contagemMateriais = contarMateriais(bank.filter((q) => !disabledIds.has(q.id)));
 
   const filtered = bank.filter((q) => {
     // Desabilitadas só aparecem no filtro "Desabilitadas"; nas demais
@@ -1450,6 +1696,8 @@ export function QuestionsPanel() {
     const off = disabledIds.has(q.id);
     if (orig === "off" ? !off : off) return false;
     if (cat !== "all" && q.category !== cat) return false;
+    if (material === "sem" && materialDaQuestao(q)) return false;
+    if (material !== "all" && material !== "sem" && materialDaQuestao(q) !== material) return false;
     const o = originOf(q);
     if (orig === "oficial" && !isOfficial(q)) return false;
     if (orig !== "all" && orig !== "off" && orig !== "oficial" && o !== orig) return false;
@@ -1464,7 +1712,7 @@ export function QuestionsPanel() {
     );
   });
 
-  useEffect(() => { setIdx(0); }, [search, cat, orig]);
+  useEffect(() => { setIdx(0); }, [search, cat, material, orig]);
   const cur = filtered.length ? filtered[Math.min(idx, filtered.length - 1)] : null;
   const go = (d: number) => {
     if (!filtered.length) return;
@@ -1547,6 +1795,7 @@ export function QuestionsPanel() {
         id: nextCustomId(taken),
         data: {
           category: it.category,
+          assunto: it.assunto,
           statement: String(it.statement).trim(),
           options: it.options.map((o: any) => String(o).trim()),
           correctIndex: it.correctIndex,
@@ -1659,7 +1908,7 @@ export function QuestionsPanel() {
       {showImport && (
         <div className="glass rounded-2xl p-4 space-y-2">
           <p className="text-xs text-muted-foreground">Cole o JSON no padrão do modelo ou carregue um arquivo <strong>.json</strong>. Os IDs são gerados automaticamente (sem colisão).</p>
-          <Textarea value={importText} onChange={(e) => setImportText(e.target.value)} rows={6} placeholder='[{"category": "legislacao", "statement": "...", "options": ["...", "...", "...", "..."], "correctIndex": 0, "explanation": "..."}]' className="font-mono text-xs" />
+          <Textarea value={importText} onChange={(e) => setImportText(e.target.value)} rows={6} placeholder='[{"category": "legislacao", "assunto": "normas-circulacao-conduta", "statement": "...", "options": ["...", "...", "...", "..."], "correctIndex": 0, "explanation": "..."}]' className="font-mono text-xs" />
           <div className="flex gap-2 items-center">
             <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-secondary/50 text-xs font-medium cursor-pointer hover:bg-accent/30 transition-colors">
               Escolher arquivo
@@ -1678,7 +1927,29 @@ export function QuestionsPanel() {
           </div>
           <Button type="submit" size="default">Buscar</Button>
         </form>
+        <div className="flex gap-1.5 flex-wrap" aria-label="Contagem por material">
+          {MATERIAIS_ESTUDO.map((m) => (
+            <button key={m.id} type="button" onClick={() => setMaterial(material === m.id ? "all" : m.id)}
+              className={cn("rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+                material === m.id ? "bg-primary text-primary-foreground border-primary" : "border-border bg-muted/30 text-muted-foreground")}>
+              {m.label}: {contagemMateriais.porMaterial[m.id]}
+            </button>
+          ))}
+          <button type="button" onClick={() => setMaterial(material === "sem" ? "all" : "sem")}
+            className={cn("rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+              material === "sem" ? "bg-destructive text-white border-destructive" : "border-destructive/40 bg-destructive/10 text-destructive")}>
+            Sem classificação: {contagemMateriais.semClassificacao.length}
+          </button>
+        </div>
         <div className="flex gap-2 flex-wrap">
+          <Select value={material} onValueChange={(v) => setMaterial(v as MaterialEstudoId | "all" | "sem")}>
+            <SelectTrigger className="w-[240px]"><SelectValue placeholder="Material" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os materiais</SelectItem>
+              {MATERIAIS_ESTUDO.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}
+              <SelectItem value="sem">Sem classificação</SelectItem>
+            </SelectContent>
+          </Select>
           <Select value={cat} onValueChange={(v) => setCat(v as Category | "all")}>
             <SelectTrigger className="w-[200px]"><SelectValue placeholder="Categoria" /></SelectTrigger>
             <SelectContent>
@@ -1731,7 +2002,8 @@ export function QuestionsPanel() {
           <div className="rounded-xl border border-border/40 bg-background/40 p-4 space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
               <Badge variant="secondary" className="text-xs font-mono">{cur.id}</Badge>
-              <Badge variant="secondary" className="text-xs">{CATEGORY_LABELS[cur.category]}</Badge>
+              <Badge variant="secondary" className="text-xs">{(() => { const m = materialDaQuestao(cur); return m ? MATERIAL_ESTUDO_LABELS[m] : "Sem classificação"; })()}</Badge>
+              <Badge variant="outline" className="text-xs">{CATEGORY_LABELS[cur.category]}</Badge>
               <Badge variant="secondary" className="text-xs">{originLabel(cur)}</Badge>
               <Badge variant="secondary" className="text-xs">Nível {cur.difficulty} — {cur.difficulty === 1 ? "Fácil" : cur.difficulty === 2 ? "Média" : "Difícil"}</Badge>
               <Badge variant="secondary" className="text-xs">Incidência: {cur.incidence}</Badge>
@@ -1943,6 +2215,11 @@ function PlacaCombobox({ value, onChange }: { value: string; onChange: (v: strin
 function QuestionForm({ initial, onCancel, onSaved }: { initial: Question | null; onCancel: () => void; onSaved: () => void }) {
   const isNew = !initial;
   const [category, setCategory] = useState<Category>(initial?.category ?? "legislacao");
+  // Material obrigatório: nova começa sem escolha; edição vem classificada
+  // pela regra auditável e ela pode trocar — salvar já conta no material.
+  const [assunto, setAssunto] = useState<MaterialEstudoId | "">(
+    initial ? (materialDaQuestao(initial) ?? "") : "",
+  );
   const [statement, setStatement] = useState(initial?.statement ?? "");
   // ---- Resposta correta + 3 distorções (o formulário NÃO tem letra fixa A/B/C/D) ----
   // Guardamos só o CONTEÚDO; a ordem (e a letra de cada alternativa) é decidida
@@ -2130,6 +2407,7 @@ function QuestionForm({ initial, onCancel, onSaved }: { initial: Question | null
   }
 
   async function handleSave() {
+    if (!assunto) return toast.error("Escolha o material desta questão (um dos 9).");
     if (!statement.trim()) return toast.error("Preencha o enunciado.");
     if (!correctAnswer.trim()) return toast.error("Preencha a Resposta Correta.");
     const distVazia = distractors.findIndex((d) => !d.trim());
@@ -2145,7 +2423,7 @@ function QuestionForm({ initial, onCancel, onSaved }: { initial: Question | null
       const imagensOrdenadas = ordem.map((s) => optionImages[s] ?? null);
       const temImagemOpcao = imagensOrdenadas.some(Boolean);
       const patch: Record<string, unknown> = {
-        category, statement: statement.trim(), options: options.map((o) => o.trim()), correctIndex,
+        category, assunto, statement: statement.trim(), options: options.map((o) => o.trim()), correctIndex,
         explanation: explanation.trim(), detailedExplanation: detailed.trim() || undefined,
         legalBase: legalBase.trim() || undefined, commonMistake: commonMistake.trim() || undefined,
         tip: tip.trim() || undefined, memoryHook: memoryHook.trim() || undefined,
@@ -2177,9 +2455,19 @@ function QuestionForm({ initial, onCancel, onSaved }: { initial: Question | null
   return (
     <div className="glass rounded-2xl p-4 space-y-3">
       <h3 className="font-display font-bold">{isNew ? "Nova questão" : `Editar ${initial.id}`}</h3>
-      <div className="grid sm:grid-cols-3 gap-2">
+      <div className="grid sm:grid-cols-2 gap-2">
         <div className="space-y-1">
-          <Label className="text-xs">Categoria</Label>
+          <Label className="text-xs">Material *</Label>
+          <Select value={assunto} onValueChange={(v) => setAssunto(v as MaterialEstudoId)}>
+            <SelectTrigger><SelectValue placeholder="Escolha o material" /></SelectTrigger>
+            <SelectContent>
+              {MATERIAIS_ESTUDO.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <p className="text-[11px] text-muted-foreground">Ao salvar, a questão já conta neste material.</p>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Categoria do sorteio</Label>
           <Select value={category} onValueChange={(v) => setCategory(v as Category)}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -3966,13 +4254,9 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
   const [topic, setTopic] = useState("");
   const [hashtags, setHashtags] = useState("");
   const [topicSuggestions, setTopicSuggestions] = useState<string[]>([
-    "Direção defensiva",
-    "Legislação",
-    "Mecânica básica",
+    ...MATERIAIS_ESTUDO.map((m) => m.label),
     "Resumão",
     "Placas",
-    "Infrações",
-    "Primeiros socorros",
   ]);
 
   // Sugestões de tópico: os que já existem nos posts + os exemplos.
@@ -4274,6 +4558,10 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
       setBanner({ kind: "err", msg: "Digite o título do item antes de salvar." });
       return;
     }
+    if (moduleType === "teorico" && !materialEstudoDeValor(topic)) {
+      setBanner({ kind: "err", msg: "Escolha o material deste post teórico (um dos 9) antes de salvar." });
+      return;
+    }
     if (!editing) {
       if ((itemType === "pdf" || itemType === "image" || itemType === "audio") && !chosenFile && !url.trim()) {
         setBanner({
@@ -4513,21 +4801,38 @@ function ItemForm({ editing, onDone }: { editing: LibraryItem | null; onDone: ()
       </div>
 
       <div>
-        <Label>Tópico</Label>
-        <Input
-          value={topic}
-          onChange={(e) => setTopic(e.target.value)}
-          placeholder="Ex.: Direção defensiva, Legislação, Mecânica básica, Resumão…"
-          list="library-topics"
-        />
-        <datalist id="library-topics">
-          {topicSuggestions.map((t) => (
-            <option key={t} value={t} />
-          ))}
-        </datalist>
-        <p className="text-xs text-muted-foreground mt-1">
-          Vira filtro no feed: quem quiser estudar só mecânica básica filtra por esse tópico.
-        </p>
+        {moduleType === "teorico" ? (
+          <>
+            <Label>Material *</Label>
+            <Select
+              value={materialEstudoDeValor(topic) ?? ""}
+              onValueChange={(v) => setTopic(MATERIAL_ESTUDO_LABELS[v as MaterialEstudoId])}
+            >
+              <SelectTrigger><SelectValue placeholder="Escolha o material" /></SelectTrigger>
+              <SelectContent>
+                {MATERIAIS_ESTUDO.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-1">
+              Ao postar, já conta neste material e vira filtro no Feed. Psicotécnico, prático, toxicológico e placas seguem nas categorias/hashtags próprias, sem misturar.
+            </p>
+          </>
+        ) : (
+          <>
+            <Label>Tópico</Label>
+            <Input
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder="Ex.: Resumão, Placas…"
+              list="library-topics"
+            />
+            <datalist id="library-topics">
+              {topicSuggestions.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+          </>
+        )}
       </div>
 
       <div>
