@@ -9,7 +9,7 @@ import {
   type Question,
   type Category,
 } from "@/data/questions";
-import { PRE_TESTE_TOKEN, PRE_TESTE_TOTAL, PRE_TESTE_PASS_SCORE } from "@/lib/pre-teste";
+import { PRE_TESTE_TOTAL, PRE_TESTE_PASS_SCORE } from "@/lib/pre-teste";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { useVerComoUsuaria } from "@/lib/ver-como";
 import { normalizePhone } from "@/lib/viperconnect";
@@ -63,7 +63,12 @@ function getMemoryHook(q: Question): string {
   return CATEGORY_HOOKS[q.category];
 }
 
-/** Sorteia 30 questões do banco de 90 do pré-teste, sem repetir. */
+/**
+ * Sorteia 30 questões do banco do pré-teste, sem repetir e sem cair duas
+ * do mesmo `group` (variantes do mesmo fato nunca juntas, igual ao
+ * simulado geral). Se o banco um dia ficar pequeno demais para fechar 30
+ * respeitando os grupos, completa com as restantes para nunca travar.
+ */
 function drawPreTeste(): Question[] {
   const byId = new Map(getQuestionBank().map((q) => [q.id, q]));
   const ids = [...PRE_TESTE_IDS];
@@ -71,11 +76,25 @@ function drawPreTeste(): Question[] {
     const j = Math.floor(Math.random() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
-  return ids
-    .slice(0, PRE_TESTE_TOTAL)
-    .map((id) => byId.get(id))
-    .filter((q): q is Question => !!q)
-    .map(shuffleOptions);
+  const picked: Question[] = [];
+  const usedGroups = new Set<string>();
+  const skipped: Question[] = [];
+  for (const id of ids) {
+    if (picked.length >= PRE_TESTE_TOTAL) break;
+    const q = byId.get(id);
+    if (!q) continue;
+    if (q.group && usedGroups.has(q.group)) {
+      skipped.push(q);
+      continue;
+    }
+    if (q.group) usedGroups.add(q.group);
+    picked.push(q);
+  }
+  for (const q of skipped) {
+    if (picked.length >= PRE_TESTE_TOTAL) break;
+    picked.push(q);
+  }
+  return picked.map(shuffleOptions);
 }
 
 function validWhatsApp(raw: string): boolean {
@@ -94,7 +113,24 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
   // super em Ver como Usuária) só vê o resultado no final, pelo WhatsApp.
   const verComoUsuaria = useVerComoUsuaria(isSuperReal);
   const isSuper = isSuperReal && !verComoUsuaria;
-  const valid = codigo === PRE_TESTE_TOKEN;
+
+  // Link válido por 24h: a conferência é no servidor (assinatura + prazo).
+  const [linkStatus, setLinkStatus] = useState<"checking" | "valid" | "expired" | "invalid">("checking");
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { validatePreTesteCodigo } = await import("@/lib/admin-operations.server");
+        const res = await validatePreTesteCodigo({ data: { codigo } });
+        if (!cancelled) setLinkStatus(res.status);
+      } catch {
+        if (!cancelled) setLinkStatus("invalid");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [codigo]);
 
   const [phase, setPhase] = useState<Phase>("intro");
   const [name, setName] = useState("");
@@ -217,20 +253,29 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, isSuper]);
 
-  if (!valid) {
+  if (linkStatus !== "valid") {
+    const expired = linkStatus === "expired";
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
         <div className="glass rounded-3xl p-8 shadow-card">
-          <h1 className="text-xl font-display font-bold mb-2">Link inválido</h1>
+          <h1 className="text-xl font-display font-bold mb-2">
+            {linkStatus === "checking" ? "Verificando o link…" : expired ? "Este link expirou" : "Link inválido"}
+          </h1>
           <p className="text-sm text-muted-foreground mb-6">
-            Este link do pré-teste não existe ou foi alterado. Peça o link atualizado para quem te enviou.
+            {linkStatus === "checking"
+              ? "Um instante."
+              : expired
+                ? "Este link do pré-teste valia por 24 horas e já venceu. Peça um link novo para quem te enviou."
+                : "Este link do pré-teste não existe ou foi alterado. Peça o link atualizado para quem te enviou."}
           </p>
-          <Link
-            to="/"
-            className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground shadow"
-          >
-            Voltar ao início
-          </Link>
+          {linkStatus !== "checking" && (
+            <Link
+              to="/"
+              className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground shadow"
+            >
+              Voltar ao início
+            </Link>
+          )}
         </div>
       </div>
     );
