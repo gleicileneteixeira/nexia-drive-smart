@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { CronogramaModal } from "./CronogramaModal";
 import { DailyCheckinBanner } from "./DailyCheckinBanner";
-import { CarrinhoDicas } from "./CarrinhoDicas";
+import { CarrinhoDicas, carrinhoDeDicasPermitido } from "./CarrinhoDicas";
 import { PreTesteEntradaPopup } from "./PreTesteEntradaPopup";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
@@ -998,14 +998,11 @@ export function AppShell() {
         )}
 
 
-        {/* Carrinho de Dicas — mascote flutuante no canto inferior
-            esquerdo (lado oposto ao WhatsApp, que fica à direita).
-            Aparece SÓ dentro da plataforma, no módulo teórico: nunca em
-            página pública (landing, login, cadastro, checkout, pré-teste,
-            demo), mesmo que o módulo teórico esteja salvo no navegador. */}
-        {pathname === "/app" && activeModule === "hub" && !isPublicPage && !acesso.carregando && acesso.material && (
-          <CarrinhoDicas />
-        )}
+        {/* Carrinho de Dicas — mascote rosa dirigindo, canto inferior
+            esquerdo. Só tela inicial, Feed e Meu perfil aberto; fora do
+            simulado, da live e do pagamento/checkout. */}
+        {!isPublicPage && !acesso.carregando && acesso.material &&
+          carrinhoDeDicasPermitido(pathname, profileDialogOpen) && <CarrinhoDicas />}
         {/* Pré-teste do dia: pop-up ao entrar, se ganhou e ainda não fez */}
         {!isPublicPage && pathname !== "/checkout" && <PreTesteEntradaPopup />}
 
