@@ -38,7 +38,7 @@ function LandingPage() {
 
   return (
     <iframe
-      src="/landing-kit.html?v=20261220-0030"
+      src="/landing-kit.html?v=20261220-0115"
       title="Kit CNH Fora da Caixinha"
       className="fixed inset-0 z-50 h-dvh w-full border-0 bg-[#fff7fb]"
     />
