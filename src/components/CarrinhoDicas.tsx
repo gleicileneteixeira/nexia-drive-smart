@@ -780,7 +780,7 @@ export function CarrinhoDicas() {
               <X className="h-4 w-4" />
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 pr-10">
               <span className="flex h-11 w-14 shrink-0 items-center justify-center">
                 {imagemOk ? (
                   <img
@@ -795,7 +795,7 @@ export function CarrinhoDicas() {
               </span>
               <p className="text-sm font-bold leading-tight">Carrinho de Dicas</p>
               <span
-                className={`ml-auto rounded-full border px-2.5 py-1 text-[11px] font-bold ${CORES_TIPO[dica.tipo]}`}
+                className={`ml-auto shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${CORES_TIPO[dica.tipo]}`}
               >
                 {TIPO_DICA_ROTULO[dica.tipo]}
               </span>

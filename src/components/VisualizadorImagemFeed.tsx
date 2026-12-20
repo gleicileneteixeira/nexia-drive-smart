@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Maximize, Minus, Plus, Printer, X } from "lucide-react";
+import { baixarImagemComMarca, imprimirImagemComMarca } from "@/lib/marca-dagua";
 
 // Visualizador de imagem do Feed (pedido dela em 2026-12-20, print dos
 // "Macetes"): a imagem abria ocupando a tela toda e não dava para ler,
@@ -15,18 +16,6 @@ function limitarZoom(z: number) {
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 }
 
-function nomeArquivo(titulo: string, url: string) {
-  const base =
-    titulo
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "imagem-feed";
-  const ext = (url.split("?")[0].match(/\.(png|jpe?g|webp|gif)$/i)?.[1] || "jpg").toLowerCase();
-  return `${base}.${ext}`;
-}
 
 export function VisualizadorImagemFeed({
   src,
@@ -154,44 +143,21 @@ export function VisualizadorImagemFeed({
     setBaixando(true);
     setErro(null);
     try {
-      const resp = await fetch(src);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = nomeArquivo(title, src);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-    } catch {
-      // Sem permissão de leitura (CORS): abre o original em nova aba,
-      // onde dá para salvar com o botão direito / segurar o dedo.
-      window.open(src, "_blank", "noopener,noreferrer");
-      setErro("Abri a imagem original em outra aba — salve por lá.");
+      await baixarImagemComMarca(src, title);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não consegui baixar com a marca d'água.");
     } finally {
       setBaixando(false);
     }
   }
 
-  function imprimir() {
-    const janela = window.open("", "_blank");
-    if (!janela) {
-      setErro("O navegador bloqueou a janela de impressão. Toque em Baixar e imprima o arquivo.");
-      return;
+  async function imprimir() {
+    setErro(null);
+    try {
+      await imprimirImagemComMarca(src, title);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não consegui imprimir com a marca d'água.");
     }
-    const tituloSeguro = title.replace(/[<>&"]/g, "");
-    const srcSeguro = src.replace(/"/g, "%22");
-    janela.document.write(
-      `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">` +
-        `<title>${tituloSeguro}</title>` +
-        `<style>@page{margin:10mm}body{margin:0;text-align:center;font-family:sans-serif}` +
-        `h1{font-size:16px}img{max-width:100%;max-height:92vh;object-fit:contain}</style></head>` +
-        `<body><h1>${tituloSeguro}</h1><img src="${srcSeguro}" alt="${tituloSeguro}" ` +
-        `onload="setTimeout(function(){window.print()},150)"></body></html>`,
-    );
-    janela.document.close();
   }
 
   const botao =

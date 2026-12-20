@@ -123,25 +123,6 @@ export function CelularesCadastro({ pausado = false }: { pausado?: boolean }) {
           );
         })}
 
-        {/* Pontos iguais aos da landing */}
-        <div
-          className="absolute left-0 right-0 flex items-center justify-center gap-[7px]"
-          style={{ top: PALCO - 8 }}
-        >
-          {CADASTRO_CELULARES.map((cel, i) => (
-            <button
-              key={cel.alt}
-              type="button"
-              aria-label={`Mostrar celular ${i + 1}`}
-              onClick={() => trazer(i)}
-              className="h-2 cursor-pointer rounded-full transition-all duration-300"
-              style={{
-                width: i === frente ? 26 : 8,
-                backgroundColor: i === frente ? "#db2777" : "#f9a8d4",
-              }}
-            />
-          ))}
-        </div>
       </div>
     </div>
   );
