@@ -7,7 +7,7 @@ export const Route = createFileRoute("/")({
   component: LandingPage,
   head: () => ({
     meta: [
-      { title: "Kit CNH Fora da Caixinha — Garanta sua aprovação de primeira" },
+      { title: "Kit CNH Fora da Caixinha — Garanta sua aprovação de primeira nas provas" },
       {
         name: "description",
         content:
@@ -38,7 +38,7 @@ function LandingPage() {
 
   return (
     <iframe
-      src="/landing-kit.html?v=20261219-2328"
+      src="/landing-kit.html?v=20261219-2336"
       title="Kit CNH Fora da Caixinha"
       className="fixed inset-0 z-50 h-dvh w-full border-0 bg-[#fff7fb]"
     />
