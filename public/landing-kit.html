@@ -44,8 +44,8 @@
   .brand b{font-family:"Sora",sans-serif;font-size:15px;line-height:1.15}
   .login{
     margin-left:auto;
-    font-size:13px;font-weight:700;color:var(--pink-dark);
-    border:1.5px solid var(--line);background:#fff;border-radius:999px;
+    font-size:13px;font-weight:800;color:#fff;
+    border:1.5px solid #e61c6e;background:#e61c6e;box-shadow:0 8px 20px rgba(230,28,110,.4);border-radius:999px;
     padding:9px 14px;white-space:nowrap;min-height:38px;display:inline-flex;align-items:center;
   }
 
@@ -268,7 +268,7 @@
     background:linear-gradient(90deg,var(--pink),var(--fuchsia));color:#fff;
     font-size:16px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;border-radius:16px;
     padding:14px 18px;box-shadow:0 16px 34px -12px rgba(219,39,119,.75);
-    animation:kitTremidinha 2.2s ease-in-out infinite;transform-origin:center;
+    animation:kitPisca 1.6s ease-in-out infinite;transform-origin:center;
   }
   .kit-float:active{animation:none;transform:translateX(-50%) scale(.99)}
   .wa-float{
@@ -503,6 +503,14 @@
   .proof-pill{background:#fff;border:1.5px solid #f9a8d4;color:#22122e;border-radius:999px;padding:8px 14px;font-weight:800;white-space:nowrap}
   .proof-pill b{color:#ec4899}
   .proof-green{background:#dcfce7;border-color:#22c55e;color:#14532d}.proof-green b{color:#16a34a}
+  @keyframes kitPisca{0%,100%{opacity:1;filter:brightness(1);transform:translateX(-50%) scale(1)}50%{opacity:.78;filter:brightness(1.35);transform:translateX(-50%) scale(.97)}}
+
+  .kit-dark{background:linear-gradient(160deg,#22122e,#17102e 60%);border-radius:24px;padding:20px 18px;box-shadow:0 18px 36px -18px rgba(34,18,46,.7)}
+  .kit-checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+  .kit-checks li{display:flex;gap:9px;align-items:flex-start;color:#f3e8ff;font-size:14px;line-height:1.4}
+  .kit-checks i{flex:0 0 22px;width:22px;height:22px;border-radius:50%;background:#22c55e;color:#fff;font-style:normal;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:13px;margin-top:1px}
+  .kit-checks b{color:#fff}
+  @media (max-width:520px){.kit-checks{grid-template-columns:1fr;gap:10px}}
 </style>
 </head>
 <body>
@@ -543,26 +551,7 @@
 
   <div class="offer" id="oferta">
     <h2 class="sec-title">Feito para <span class="pink">você</span></h2>
-    <p class="sec-sub">O que esse kit oferece — e para quem ele foi feito:</p>
-    <div class="audience">
-      <div class="audience-card"><span class="n">1</span><div>
-        <h3>Você que quer passar de primeira na prova</h3>
-        <p>Quer atravessar cada etapa da CNH sem reprovar, sem pagar reteste e sem perder tempo.</p>
-      </div></div>
-      <div class="audience-card"><span class="n">2</span><div>
-        <h3>Você que já tentou e não conseguiu</h3>
-        <p>Está com dificuldade de aprender do jeito tradicional: os termos difíceis travam e parece que nada fica na cabeça.</p>
-      </div></div>
-      <div class="audience-card"><span class="n">3</span><div>
-        <h3>Você que não quer enfrentar essa caminhada sozinha</h3>
-        <p>Quer apoio de verdade até a CNH sair, com grupo de estudos e ajuda para destravar qualquer dúvida.</p>
-      </div></div>
-    </div>
-    <div class="promise">
-      <h3>É muito mais fácil:<br>aqui você aprende de um jeitinho completamente diferente</h3>
-      <p>O kit <strong>CNH Fora da Caixinha</strong> te ensina com <strong>macetes simples</strong> e <strong>termos populares</strong>, em linguagem simples e fácil de aprender, sem ficar decorando nada no escuro. Você entende e nunca mais esquece.</p>
-      <p>Dessa forma, você não perde dias e horas tentando decorar — e nem corre o risco de ter um branco na hora da prova.</p>
-    </div>
+    <p class="sub" style="color:#e9d5ff">Para quem quer <strong style="color:#fff">passar de primeira nas provas</strong>, para quem <strong style="color:#fff">já tentou e não conseguiu</strong> e para quem <strong style="color:#fff">não quer enfrentar essa caminhada sozinho</strong>.</p>
     <a class="cta" href="/cadastro" target="_top">GARANTIR MEU KIT AGORA</a>
     <p class="micro">Faça seu cadastro e veja a condição especial preparada para você.<br>Comece a treinar hoje mesmo, pelo celular.</p>
   </div>
@@ -571,50 +560,18 @@
     <h2 class="sec-title">O que vem no kit</h2>
     <p class="sec-sub">Não é um kit qualquer: você recebe <strong>acesso à plataforma CNH Fora da Caixinha</strong>, com todo o material dentro dela para estudar pelo celular, <strong>imprimir</strong> e <strong>ouvir</strong>. Os downloads de <strong>imagem, artigo, PDF e livro têm marca d’água</strong> da aluna. Do psicotécnico à prova prática, tudo para passar de primeira.</p>
 
-    <div class="kit-group">
-      <h3><span class="num">1</span>O que você recebe para passar de primeira <span class="pink">(sem estudar errado)</span></h3>
-      <ul class="kit-list">
-        <li><b>Acesso à plataforma CNH Fora da Caixinha</b><span>Seu kit fica dentro da plataforma, na sua conta: você entra pelo celular e estuda de onde estiver, sem esperar entrega.</span></li>
-        <li><b>Simulado vivo (+ de 2.000 questões atualizadas todo dia)</b><span>Você treina exatamente o que cai hoje — zero perda de tempo com pergunta velha.</span></li>
-        <li><b>Treino para o psicotécnico</b><span>Prepare-se também para essa etapa, sem chegar no escuro no dia do exame.</span></li>
-        <li><b>Pré-teste de prontidão</b><span>Descubra se já está pronta para gabaritar antes de gastar com a prova oficial.</span></li>
-        <li><b>Seu nível de preparação, com corzinha</b><span>Treine e veja seu nível subir matéria por matéria — a cor mostra se você está no começo, no nível médio ou pronta para marcar a prova.</span></li>
-        <li><b>Cronograma de estudo feito só para você</b><span>Ao entrar, você cria seu cronograma individual e sabe o que estudar em cada dia — e quando vai estar preparada para fazer a prova.</span></li>
-        <li><b>Gráfico de aprovação e reprovação do seu estado</b><span>Veja a realidade da sua região e saiba exatamente onde precisa focar.</span></li>
-        <li><b>+ de 50 pegadinhas do Detran reveladas</b><span>Enxergue as armadilhas da banca antes mesmo de marcar a alternativa.</span></li>
-      </ul>
-    </div>
-
-    <div class="kit-group">
-      <h3><span class="num">2</span>Ferramentas para aprender em minutos <span class="pink">(sem decorar)</span></h3>
-      <ul class="kit-list">
-        <li class="farol">
-          <div class="farol-head">
-            <div class="traffic" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></div>
-            <div><b>Farol da Prova</b><small>Os 3 sinais das palavras-chave</small></div>
-          </div>
-          <span>Bateu o olho, já sabe o que fazer com cada palavra da questão:</span>
-          <div class="farol-legend">
-            <div><i class="r"></i><p><strong>Vermelho — erradas:</strong> palavras que tornam a alternativa errada. Viu, corre dela.</p></div>
-            <div><i class="y"></i><p><strong>Amarelo — cascas de banana:</strong> palavras feitas para te enganar. Para e lê de novo.</p></div>
-            <div><i class="g"></i><p><strong>Verde — certas:</strong> palavras que indicam a resposta certa. Pode abraçar.</p></div>
-          </div>
-        </li>
-        <li><b>Macetes de aprovação</b><span>Atalhos rápidos de memória para você acertar na hora da prova sem quebrar a cabeça.</span></li>
-        <li><b>Tutor de siglas e palavras difíceis</b><span>Traduz o “detranês” para o português simples e popular que você entende de primeira.</span></li>
-        <li><b>Carrinho de dicas dentro do sistema</b><span>Clicou, aprendeu: dicas rápidas e diretas na hora que a dúvida bater.</span></li>
-        <li><b>Jogo das siglas e palavras difíceis</b><span>Treino interativo para fixar os termos que mais caem se divertindo.</span></li>
-        <li><b>Material para imprimir e ouvir</b><span>Sim, pode imprimir: os livrinhos, resumos e a Apostila do Primeiro Condutor ficam dentro da plataforma para você baixar e imprimir se quiser estudar no papel — e também pode ouvir a narração pelo celular. Todo download — imagem, artigo, PDF ou livro — sai com marca d’água.</span></li>
-        <li><b>Quiz de placas + Apostila do Primeiro Condutor</b><span>Sinalização na prática e resumo direto ao ponto para revisar no celular onde quiser.</span></li>
-      </ul>
-    </div>
-
-    <div class="kit-group">
-      <h3><span class="num">3</span>Apoio real até a sua CNH na mão</h3>
-      <ul class="kit-list">
-        <li><b>Grupo de estudos + apoio individual</b><span>Você não estuda sozinha — suporte direto para destravar qualquer dúvida.</span></li>
-        <li><b>Ajuda para a prova prática</b><span>No grupo de apoio, você recebe ajuda para chegar mais segura e passar de primeira na prática também.</span></li>
-        <li><b>Acesso vitalício</b><span>Pagou uma única vez, é seu para sempre. Sem mensalidade, sem surpresa.</span></li>
+    <div class="kit-dark">
+      <ul class="kit-checks">
+        <li><i>✓</i><span><b>Acesso vitalício</b> — pagou uma vez, sem mensalidade</span></li>
+        <li><i>✓</i><span><b>Simulado com +2.000 questões</b> atualizadas</span></li>
+        <li><i>✓</i><span><b>+200 questões do psicotécnico</b></span></li>
+        <li><i>✓</i><span><b>Prova teórica</b> com questões comentadas</span></li>
+        <li><i>✓</i><span><b>Correção na hora</b> e nível de preparação</span></li>
+        <li><i>✓</i><span><b>Farol da Prova</b> e macetes de aprovação</span></li>
+        <li><i>✓</i><span><b>Aplicativos e jogos de fixação</b></span></li>
+        <li><i>✓</i><span><b>Material para imprimir e ouvir</b> — downloads com marca d’água</span></li>
+        <li><i>✓</i><span><b>Grupo de apoio</b> e dicas para a prova prática</span></li>
+        <li><i>✓</i><span><b>Informações sobre o toxicológico</b></span></li>
       </ul>
     </div>
   </section>
