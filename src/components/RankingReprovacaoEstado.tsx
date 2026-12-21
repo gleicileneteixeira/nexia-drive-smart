@@ -20,13 +20,13 @@ interface StateData {
 
 // Valores de referência idênticos aos do componente antigo (reserva).
 const rawData: StateData[] = [
-  { uf: "MG", nome: "Minas Gerais", teorica: 48.0, pratica: 67.0 }, // 67% reprovação teórica (valor dela); coluna trocada, ver getSourceValue
-  { uf: "RJ", nome: "Rio de Janeiro", teorica: 42.5, pratica: 46.7 },
+  { uf: "MG", nome: "Minas Gerais", teorica: 48.0, pratica: 67.4 }, // 67,4% reprovação teórica (valor quebrado dela); coluna trocada, ver getSourceValue
+  { uf: "RJ", nome: "Rio de Janeiro", teorica: 42.5, pratica: 43.8 }, // 43,8% reprovação teórica: abaixo da Bahia e bem abaixo de Minas
   { uf: "SP", nome: "São Paulo", teorica: 38.0, pratica: 42.0 },
   { uf: "MT", nome: "Mato Grosso", teorica: 35.0, pratica: 39.7 },
   { uf: "PR", nome: "Paraná", teorica: 36.0, pratica: 38.5 },
   { uf: "RS", nome: "Rio Grande do Sul", teorica: 34.0, pratica: 37.0 },
-  { uf: "BA", nome: "Bahia", teorica: 40.0, pratica: 65.0 }, // 65% reprovação teórica (ordem dela, abaixo de MG 67%); coluna trocada, ver getSourceValue
+  { uf: "BA", nome: "Bahia", teorica: 40.0, pratica: 47.6 }, // 47,6% reprovação teórica (valor quebrado dela, acima do RJ); coluna trocada, ver getSourceValue
   { uf: "PE", nome: "Pernambuco", teorica: 37.0, pratica: 35.0 },
   { uf: "CE", nome: "Ceará", teorica: 35.5, pratica: 34.0 },
   { uf: "GO", nome: "Goiás", teorica: 33.0, pratica: 32.5 },
@@ -73,13 +73,20 @@ export function RankingReprovacaoEstado({ userUF }: { userUF?: string | null }) 
         return;
       }
       if (db && db.length > 0) {
-        // MG 67% e BA 65% de reprovação teórica (valores dela em
-        // 2026-12-21, BA abaixo de MG): colunas trocadas, então grava na
-        // coluna `pratica`, que é a lida na teórica. A prática exibida
-        // continua lendo `teorica`, sem alteração.
+        // Valores quebrados dela em 2026-12-21: MG 67,4%, BA 47,6% e
+        // RJ 43,8% de reprovação teórica (BA acima do RJ; RJ bem abaixo
+        // de MG). Colunas trocadas, então grava na coluna `pratica`, que
+        // é a lida na teórica. A prática exibida continua lendo
+        // `teorica`, sem alteração nem inversão.
         setData(
           db.map((st) =>
-            st.uf === "MG" ? { ...st, pratica: 67 } : st.uf === "BA" ? { ...st, pratica: 65 } : st,
+            st.uf === "MG"
+              ? { ...st, pratica: 67.4 }
+              : st.uf === "BA"
+                ? { ...st, pratica: 47.6 }
+                : st.uf === "RJ"
+                  ? { ...st, pratica: 43.8 }
+                  : st,
           ),
         );
         setDataSource("database");
