@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, ClipboardCheck, Loader2 } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, Link2, Loader2, Lock } from "lucide-react";
 import { mintPreTesteLink, registrarConvitePreTeste, verificarPreTesteDia } from "@/lib/admin-operations.server";
 
 /**
@@ -62,14 +62,25 @@ export function PreTesteDiaCard() {
   // Fez: some da tela inicial e só volta depois de 24h disponível.
   // Super admin nunca some: sempre pode fazer e gerar link ilimitado.
   if (estado === "feito" && !ehSuperAdmin) return null;
-  // Grupo e pré-teste só para quem pagou; sorteio sem pré-teste pelo link.
+  // Travado para quem não pagou (sorteio incluso): só cadeadinho discreto,
+  // sem texto feio. Super admin nunca vê este bloco.
   if (pago === false && !ehSuperAdmin) {
     return (
-      <section className="glass space-y-3 rounded-3xl p-4 shadow-card sm:p-5">
-        <h2 className="font-display text-lg font-bold">Pré-teste e grupo — só para quem pagou 🔒</h2>
-        <p className="text-sm text-muted-foreground">O pré-teste de hoje e o grupo de estudos fazem parte do kit completo. Garanta o seu para liberar.</p>
+      <section className="glass space-y-2 rounded-3xl p-3.5 shadow-card sm:p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+            <ClipboardCheck className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold">
+              Pré-teste de hoje
+              <Lock aria-label="Bloqueado" className="h-4 w-4 shrink-0 text-primary/70" />
+            </h2>
+            <p className="text-sm text-muted-foreground">O pré-teste de hoje e o grupo de estudos fazem parte do kit completo.</p>
+          </div>
+        </div>
         <button type="button" onClick={() => navigate({ to: "/checkout" })}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl gradient-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-glow active:scale-95 sm:w-auto">
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl gradient-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-glow active:scale-95 sm:w-auto">
           Quero o kit completo
         </button>
       </section>
@@ -89,13 +100,13 @@ export function PreTesteDiaCard() {
   }
 
   return (
-    <section className="glass space-y-3 rounded-3xl p-4 shadow-card sm:p-5">
+    <section className="glass space-y-2 rounded-3xl p-3.5 shadow-card sm:p-4">
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-          {estado === "feito" ? <CheckCircle2 className="h-6 w-6" /> : <ClipboardCheck className="h-6 w-6" />}
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+          {estado === "feito" ? <CheckCircle2 className="h-5 w-5" /> : <ClipboardCheck className="h-5 w-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-lg font-bold">Pré-teste de hoje</h2>
+          <h2 className="font-display text-base font-bold">Pré-teste de hoje</h2>
           <p className="text-sm text-muted-foreground">
             {ehSuperAdmin
               ? "Super admin: você sempre pode fazer e gerar link ilimitado. Para as alunas, 1 a cada 24h."
@@ -106,20 +117,20 @@ export function PreTesteDiaCard() {
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={fazer} disabled={busy || estado === "carregando"}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl gradient-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition-transform active:scale-95 disabled:opacity-60 sm:w-auto">
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl gradient-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-glow transition-transform active:scale-95 disabled:opacity-60 sm:w-auto">
           {busy || estado === "carregando" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Fazer meu pré-teste de hoje
+          {ehSuperAdmin ? "Fazer pré-teste" : "Fazer meu pré-teste de hoje"}
         </button>
         {ehSuperAdmin && (
           <button type="button" onClick={gerarLinkIlimitado} disabled={busy}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border px-5 py-3 text-sm font-semibold disabled:opacity-60">
-            Gerar link ilimitado
+            className="inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold disabled:opacity-60">
+            <Link2 className="h-3.5 w-3.5" /> Pegar link para mandar
           </button>
         )}
       </div>
       {linkGerado && (
         <p className="break-all rounded-xl border p-3 text-xs font-semibold">
-          Link gerado e copiado: {linkGerado}
+          Link copiado, é só colar e mandar: {linkGerado}
         </p>
       )}
     </section>

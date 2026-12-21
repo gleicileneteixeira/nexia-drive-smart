@@ -2413,18 +2413,20 @@ export const verificarPreTesteDia = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      // Super admin primeiro: ela nunca cai no bloco travado, nem se a
+      // leitura dos convites falhar.
+      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      const { SUPER_ADMIN_EMAIL } = await import("@/lib/library");
+      const ehSuperAdmin = authUser?.user?.email === SUPER_ADMIN_EMAIL;
       const { data: rows, error } = await supabaseAdmin
         .from("pre_teste_convites")
         .select("status, codigo, created_at, updated_at, concluido_at")
         .eq("user_id", context.userId)
         .order("created_at", { ascending: false })
         .limit(10);
-      if (error) return { disponivel: false, pago: false, feitoHoje: false, voltaEm: null as string | null, ehSuperAdmin: false, codigo: null as string | null, erro: error.message };
+      if (error && !ehSuperAdmin) return { disponivel: false, pago: false, feitoHoje: false, voltaEm: null as string | null, ehSuperAdmin: false, codigo: null as string | null, erro: error.message };
       const lista = rows ?? [];
-      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
-      const { SUPER_ADMIN_EMAIL } = await import("@/lib/library");
-      const ehSuperAdmin = authUser?.user?.email === SUPER_ADMIN_EMAIL;
-      const pago = await podePreTestePago(supabaseAdmin, context.userId);
+      const pago = ehSuperAdmin || (await podePreTestePago(supabaseAdmin, context.userId));
       const ultimaConclusao = lista.find((r: any) => r.status === "concluiu" && r.concluido_at);
       const voltaEm = ultimaConclusao
         ? new Date(new Date(ultimaConclusao.concluido_at).getTime() + 24 * 60 * 60 * 1000)
@@ -2432,7 +2434,7 @@ export const verificarPreTesteDia = createServerFn({ method: "POST" })
       const feitoNas24h = !!voltaEm && voltaEm.getTime() > Date.now();
       const aceitoHoje = lista.find((r: any) => r.status === "aceitou" && ehHojeBrasilia(r.created_at));
       return {
-        disponivel: pago && (ehSuperAdmin || !feitoNas24h),
+        disponivel: ehSuperAdmin || (pago && !feitoNas24h),
         pago,
         feitoHoje: !ehSuperAdmin && feitoNas24h,
         voltaEm: feitoNas24h ? voltaEm!.toISOString() : null,

@@ -13,6 +13,7 @@ import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { NativePdfModal } from "@/components/NativePdfModal";
 import { RankingUsuarios } from "@/components/RankingUsuarios";
 import { PreTesteDiaCard } from "@/components/PreTesteDiaCard";
+import { GrupoInicioCard } from "@/components/GrupoInicioCard";
 import { RankingReprovacaoEstado } from "@/components/RankingReprovacaoEstado";
 import { ScoreProntidao } from "@/components/ScoreProntidao";
 import { HCarousel } from "@/components/HCarousel";
@@ -206,12 +207,15 @@ function ModuleHub({
         <RankingReprovacaoEstado userUF={profile?.uf} />
       </div>
 
-      <div className="mx-auto max-w-4xl">
-        <RankingUsuarios />
+      {/* Inicial compacta: grupo + pré-teste lado a lado no computador,
+          empilhados no celular; ranking top 5 logo abaixo. */}
+      <div className="mx-auto grid max-w-4xl gap-3 text-left md:grid-cols-2">
+        <GrupoInicioCard />
+        <PreTesteDiaCard />
       </div>
 
       <div className="mx-auto max-w-4xl text-left">
-        <PreTesteDiaCard />
+        <RankingUsuarios />
       </div>
     </div>
   );
