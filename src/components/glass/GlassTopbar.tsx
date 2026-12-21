@@ -5,14 +5,18 @@ import { cn } from "@/lib/utils";
 
 /**
  * Topbar de VIDRO — fina, sticky, sem poluição.
- * Esquerda: logo + contexto da página (breadcrumb/título).
+ * Esquerda: logo + categoria atual (escrita, com setinha) + contexto
+ * da página (breadcrumb/título).
  * Centro: mensagem motivacional curta.
- * Direita: chip do usuário / ações.
+ * Direita: casinha + chip do usuário / ações (sem lua: claro/escuro
+ * fica dentro do Meu perfil).
  */
 export interface GlassTopbarProps {
   title: string;
   /** subtítulo em caixa alta pequena (contexto, ex.: "Estudar") */
   eyebrow?: string;
+  /** logo depois da logo, à esquerda (ex.: categoria escrita + setinha) */
+  afterLogo?: ReactNode;
   /** mensagem motivacional curta (desktop) */
   message?: ReactNode;
   /** chip à direita */
@@ -29,6 +33,7 @@ export interface GlassTopbarProps {
 export function GlassTopbar({
   title,
   eyebrow,
+  afterLogo,
   message,
   right,
   logoHref,
@@ -67,6 +72,9 @@ export function GlassTopbar({
         >
           <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-full w-full object-contain drop-shadow-[0_0_8px_rgba(236,72,153,0.55)]" />
         </Link>
+
+        {/* Categoria atual, escrita com setinha, colada na logo */}
+        {afterLogo && <div className="shrink-0">{afterLogo}</div>}
 
         {/* Contexto da página */}
         <div className="min-w-0 flex-1">

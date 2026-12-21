@@ -49,6 +49,7 @@ import {
   ArrowDown,
   Video,
   MoreVertical,
+  Scale,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { baixarArquivo, nomeArquivoPdf } from "@/lib/download";
@@ -181,6 +182,10 @@ function BibliotecaPage() {
     : categoriaTravada === "toxicologico" ? "Toxicológico" : "Prática";
   const [typeTab, setTypeTab] = useState<"all" | "images" | "videos" | "carousel" | "links" | "pdfs">("all");
   const [topicTab, setTopicTab] = useState<string>("all");
+  // Campo Macetes: filtro próprio, dentro da categoria travada (na
+  // inicial, macetes de todas). Post é macete pela hashtag #macetes
+  // (campo "É macete" na postagem) ou tópico "Macetes".
+  const [soMacetes, setSoMacetes] = useState(false);
   const [query, setQuery] = useState("");
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [rolagemAuto, setRolagemAuto] = useState(() => {
@@ -208,10 +213,9 @@ function BibliotecaPage() {
       toast.success(fixado ? "Desfixado do seu Feed." : "Fixado no topo do seu Feed 📌");
     }
   }
-  // Ver em grade: perfis por material/categoria, sem rolar o Feed inteiro.
-  const [visao, setVisao] = useState<"feed" | "grade">(() => {
-    try { return localStorage.getItem("feed-visao") === "grade" ? "grade" : "feed"; } catch { return "feed"; }
-  });
+  // Grade SÓ se ela marcar "Grade" (decisão dela, 2026-12-21): entrar no
+  // Feed sempre abre no Feed, sem lembrar a grade da visita anterior.
+  const [visao, setVisao] = useState<"feed" | "grade">("feed");
   const [perfil, setPerfil] = useState<string | null>(null);
   // "Já visto" com dado real: só o que ESTA usuária abriu neste aparelho
   // (não há tabela de visualizações no servidor — sem registro, sem selo).
@@ -233,13 +237,13 @@ function BibliotecaPage() {
   }
   function trocarVisao(v: "feed" | "grade") {
     setVisao(v);
-    try { localStorage.setItem("feed-visao", v); } catch { /* sem storage */ }
   }
   function abrirPerfil(id: string | null) {
+    // Trocou de assunto, continua onde está (decisão dela, 2026-12-21):
+    // no Feed segue no Feed filtrado pelo assunto; a grade só aparece se
+    // ela marcar "Grade". Limpa os outros filtros que esconderiam itens.
     setPerfil(id);
-    trocarVisao("grade");
-    // Grade só daquele perfil: limpa os outros filtros que esconderiam itens.
-    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setQuery("");
+    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setSoMacetes(false); setQuery("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -334,10 +338,20 @@ function BibliotecaPage() {
     : (data ?? []);
   const topics = [...new Set(baseCategoria.map((i) => i.topic?.trim()).filter(Boolean))] as string[];
   const hashtags = [...new Set(baseCategoria.flatMap((i) => hashtagsDe(i)))].sort();
-  const filtroAtivo = (moduleTab !== "all" && moduleTab !== categoriaTravada) || typeTab !== "all" || topicTab !== "all" || !!query.trim();
+  const filtroAtivo = (moduleTab !== "all" && moduleTab !== categoriaTravada) || typeTab !== "all" || topicTab !== "all" || soMacetes || !!query.trim() || !!perfil;
   function limparFiltros() {
-    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setQuery("");
+    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setSoMacetes(false); setQuery(""); setPerfil(null);
   }
+
+  // Assunto marcado (bolinha de material/categoria/macetes): vale no
+  // Feed E na grade, sempre dentro da categoria travada.
+  const itemDoPerfil = (i: LibraryItem) => {
+    if (!perfil) return true;
+    if (perfil === "macetes") return ehMacete(i);
+    if (perfil.startsWith("modulo:")) return i.module_type === perfil.slice(7);
+    if (perfil.startsWith("topico:")) return (i.topic?.trim() ?? "") === perfil.slice(7);
+    return materialDoItem(i) === perfil;
+  };
 
   // Feed: mais novo primeiro (created_at desc). O fetch já ordena por
   // sort_order + created_at, mas o feed manda a data: reordena aqui.
@@ -346,6 +360,7 @@ function BibliotecaPage() {
       if (categoriaTravada && i.module_type !== categoriaTravada) return false;
       if (moduleTab !== "all" && i.module_type !== moduleTab) return false;
       if (topicTab !== "all" && (i.topic?.trim() ?? "") !== topicTab) return false;
+      if (soMacetes && !ehMacete(i)) return false;
       if (typeTab === "images") return i.item_type === "image";
       if (typeTab === "videos") return i.item_type === "video" && !ehVideoExterno(i.url);
       if (typeTab === "carousel") return i.item_type === "carousel";
@@ -357,6 +372,7 @@ function BibliotecaPage() {
     })
     .filter((i) => matchesQuery(i, query));
   const items = filtrarItens((data ?? []).filter((i) => i.published || (isSuper && i.is_private)))
+    .filter(itemDoPerfil)
     .sort((a, b) => {
       // Fixados dela primeiro; dentro de cada grupo, mais novo primeiro.
       const pa = meusFixados.has(a.id) ? 0 : 1;
@@ -372,6 +388,12 @@ function BibliotecaPage() {
   // tópicos que não são um dos 9). Contagem real dos itens visíveis.
   const visiveis = baseCategoria.filter((i) => i.published || (isSuper && i.is_private));
   const perfis = [
+    {
+      id: "macetes",
+      label: "Macetes",
+      icon: "🪄",
+      count: visiveis.filter((i) => ehMacete(i)).length,
+    },
     ...MATERIAIS_ESTUDO.map((m) => ({
       id: m.id as string,
       label: m.label,
@@ -392,7 +414,7 @@ function BibliotecaPage() {
         icon: "🏷️",
         count: visiveis.filter((i) => (i.topic?.trim() ?? "") === t).length,
       })),
-  ].filter((pf) => !categoriaTravada || pf.id === `modulo:${categoriaTravada}` || (categoriaTravada === "teorico" && MATERIAIS_ESTUDO.some((m) => m.id === pf.id)))
+  ].filter((pf) => !categoriaTravada || pf.id === "macetes" || pf.id === `modulo:${categoriaTravada}` || (categoriaTravada === "teorico" && MATERIAIS_ESTUDO.some((m) => m.id === pf.id)))
     .filter((pf) => pf.count > 0 || MATERIAIS_ESTUDO.some((m) => m.id === pf.id));
   const perfilAtual = perfis.find((pf) => pf.id === perfil) ?? null;
   // Grade de postados da super admin inclui rascunho e privado (para
@@ -400,12 +422,10 @@ function BibliotecaPage() {
   const gradeBase = isSuper
     ? filtrarItens(data ?? []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
     : items;
-  const gradeItems = [...new Map(gradeBase.map((i) => [i.id, i])).values()].filter((i) => {
-    if (!perfil) return true;
-    if (perfil.startsWith("modulo:")) return i.module_type === perfil.slice(7);
-    if (perfil.startsWith("topico:")) return (i.topic?.trim() ?? "") === perfil.slice(7);
-    return materialDoItem(i) === perfil;
-  });
+  const gradeItems = [...new Map(gradeBase.map((i) => [i.id, i])).values()]
+    // Grade só da categoria travada e do assunto marcado.
+    .filter((i) => !categoriaTravada || i.module_type === categoriaTravada)
+    .filter(itemDoPerfil);
 
   // "Subir novo" dentro de um material/categoria herda automaticamente:
   // categoria (module_type), material/tópico e as hashtags mais usadas
@@ -421,6 +441,7 @@ function BibliotecaPage() {
     base.forEach((i) => hashtagsDe(i).forEach((t) => contagem.set(t, (contagem.get(t) ?? 0) + 1)));
     const tags = [...contagem.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t);
     if (query.trim().startsWith("#") && !tags.includes(query.trim())) tags.unshift(query.trim());
+    if ((perfil === "macetes" || soMacetes) && !tags.includes("#macetes")) tags.unshift("#macetes");
     return { moduleType: material ? "teorico" : modulo, topic: material, hashtags: tags.join(" ") };
     function gradeItemsHeranca(mod?: string, mat?: string) {
       return (data ?? []).filter((i) =>
@@ -464,6 +485,10 @@ function BibliotecaPage() {
             <LayoutGrid className="h-4 w-4" /> Grade
           </button>
         </div>
+        <button type="button" onClick={() => setSoMacetes((v) => !v)} aria-pressed={soMacetes}
+          className={`h-11 px-4 rounded-full font-bold text-sm flex items-center gap-2 shrink-0 cursor-pointer border transition-colors ${soMacetes ? "bg-primary text-primary-foreground border-primary" : "bg-background/60 border-border/40 hover:border-primary/60"}`}>
+          🪄 Macetes
+        </button>
         <button type="button" onClick={() => setFiltrosAbertos((v) => !v)} aria-expanded={filtrosAbertos}
           className={`h-11 px-4 rounded-full font-bold text-sm flex items-center gap-2 shrink-0 cursor-pointer border transition-colors ${filtrosAbertos || filtroAtivo ? "bg-primary text-primary-foreground border-primary" : "bg-background/60 border-border/40 hover:border-primary/60"}`}>
           <SlidersHorizontal className="h-4 w-4" /> Filtro{filtroAtivo ? " •" : ""}
@@ -688,12 +713,12 @@ function BibliotecaPage() {
         </section>
       )}
 
-      {/* Perfis por material/categoria: clicar abre a grade só dele */}
+      {/* Assuntos: clicar filtra sem sair do Feed (grade só no botão Grade) */}
       <nav className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Perfis por material">
         {!categoriaTravada && (
         <button type="button" onClick={() => abrirPerfil(null)}
           className={`shrink-0 flex flex-col items-center gap-1 w-[76px] cursor-pointer`}>
-          <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === null && visao === "grade" ? "border-primary bg-primary/15" : "border-border/40 bg-background/60"}`}>✨</span>
+          <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === null ? "border-primary bg-primary/15" : "border-border/40 bg-background/60"}`}>✨</span>
           <span className="text-[11px] font-semibold text-center leading-tight">Todos</span>
           <span className="text-[10px] text-muted-foreground">{visiveis.length}</span>
         </button>
@@ -701,13 +726,40 @@ function BibliotecaPage() {
         {perfis.map((pf) => (
           <button key={pf.id} type="button" onClick={() => abrirPerfil(pf.id)}
             className="shrink-0 flex flex-col items-center gap-1 w-[76px] cursor-pointer"
-            aria-label={`Ver grade de ${pf.label} (${pf.count})`}>
-            <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === pf.id && visao === "grade" ? "border-primary bg-primary/15" : "border-border/40 bg-background/60"}`}>{pf.icon}</span>
+            aria-label={`Ver ${pf.label} (${pf.count})`}>
+            <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === pf.id ? "border-primary bg-primary/15" : "border-border/40 bg-background/60"}`}>{pf.icon}</span>
             <span className="text-[11px] font-semibold text-center leading-tight line-clamp-2">{pf.label}</span>
             <span className="text-[10px] text-muted-foreground">{pf.count}</span>
           </button>
         ))}
       </nav>
+
+      {/* Guia de Infrações do CTB: lugar ÚNICO (decisão dela, 2026-12-21).
+          Antes o atalho morava no Meu perfil, longe do assunto, e a aluna
+          via infrações em três lugares. Agora o guia fica aqui, dentro do
+          material Infrações e penalidades do Feed do Teórico, junto das
+          dicas e dos PDFs do mesmo tema. Questões de infrações continuam
+          no Simulador (treino), sem duplicar o guia. */}
+      {perfil === "infracoes-penalidades" && (
+        <Link
+          to="/infracoes"
+          className="flex items-center gap-3 rounded-3xl border border-primary/30 bg-primary/10 p-4 hover:bg-primary/15 transition-colors"
+          aria-label="Abrir o Guia de Infrações do CTB"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl gradient-primary text-primary-foreground">
+            <Scale className="h-6 w-6" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display font-bold leading-tight">Guia de Infrações do CTB</span>
+            <span className="block text-sm text-muted-foreground leading-snug">
+              Consulte gravidade, pontos, valor da multa, penalidade e medida administrativa.
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">
+            Abrir guia
+          </span>
+        </Link>
+      )}
 
       {isLoading && (
         <div className="flex items-center justify-center py-20 text-muted-foreground">
@@ -716,7 +768,7 @@ function BibliotecaPage() {
       )}
       {error && <p className="text-destructive">Erro ao carregar biblioteca.</p>}
 
-      {!isLoading && (visao === "grade" ? gradeItems.length === 0 : items.length === 0) && (
+      {!isLoading && perfil !== "infracoes-penalidades" && (visao === "grade" ? gradeItems.length === 0 : items.length === 0) && (
         <div className="glass rounded-3xl p-12 text-center">
           <Book className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
           <p className="text-muted-foreground">
@@ -750,12 +802,6 @@ function BibliotecaPage() {
                 visto={vistos.has(item.id)}
                 onAbrir={() => marcarVisto(item.id)}
                 isSuper={isSuper}
-                onVerNoFeed={() => {
-                  trocarVisao("feed");
-                  window.setTimeout(() => {
-                    document.getElementById(`post-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }, 80);
-                }}
               />
               {isSuper && (
                 <div className="mt-1.5 space-y-1.5">
@@ -917,18 +963,13 @@ function GradeCard({
   item,
   visto,
   onAbrir,
-  onVerNoFeed,
   isSuper = false,
 }: {
   item: LibraryItem;
   visto: boolean;
   onAbrir: () => void;
-  onVerNoFeed: () => void;
   isSuper?: boolean;
 }) {
-  const abreLivrinho =
-    item.item_type === "pdf" || item.item_type === "carousel" ||
-    (item.item_type === "image" && item.narrated);
   const conteudo = (
     <>
       <CapaGrade item={item} />
@@ -973,25 +1014,26 @@ function GradeCard({
       </a>
     );
   }
-  if (abreLivrinho) {
-    return (
-      <Link to="/biblioteca/$id" params={{ id: item.id }} className={classe}
-        aria-label={`Abrir livrinho: ${item.title}`} onClick={onAbrir}>
-        {conteudo}
-      </Link>
-    );
-  }
+  // Clicou na grade, abre SÓ o item (decisão dela, 2026-12-21): imagem
+  // abre só a imagem, vídeo só o vídeo, PDF o livrinho — nunca joga a
+  // pessoa de volta para o Feed rolando até o post.
   return (
-    <button type="button" className={classe} aria-label={`Ver no Feed: ${item.title}`}
-      onClick={() => { onAbrir(); onVerNoFeed(); }}>
+    <Link to="/biblioteca/$id" params={{ id: item.id }} className={classe}
+      aria-label={`Abrir: ${item.title}`} onClick={onAbrir}>
       {conteudo}
-    </button>
+    </Link>
   );
 }
 
 /** Sem acento, minúsculo, hífen/underline viram espaço: "#parada-obrigatoria" = "parada obrigatoria". */
 function normalizar(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[#\-_]+/g, " ");
+}
+
+/** Macete = hashtag #macetes (campo da postagem) ou tópico Macetes. */
+function ehMacete(item: LibraryItem): boolean {
+  return (item.topic?.trim().toLowerCase() ?? "") === "macetes"
+    || hashtagsDe(item).some((t) => t.toLowerCase() === "#macetes");
 }
 
 function hashtagsDe(item: LibraryItem): string[] {

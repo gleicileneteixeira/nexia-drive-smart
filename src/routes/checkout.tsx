@@ -160,8 +160,13 @@ function CheckoutPage() {
   const [discountTimeLeft, setDiscountTimeLeft] = useState(120 * 60);
   const [payMethod, setPayMethod] = useState<"pix" | "cartao">("pix");
   const [ofertaCfg, setOfertaCfg] = useState<ConfigOferta>(CONFIG_PADRAO);
-  // Aceite que reinicia o relógio de 3h (oferta 3 desligada).
+  // Valor temporário R$ 29,90: relógio de 3h que, depois de zerar,
+  // conta de novo na próxima entrada (carrinho desligado).
   const [ofertaAceitaEm, setOfertaAceitaEm] = useState<string | null>(null);
+  const [ofertaCfgCarregada, setOfertaCfgCarregada] = useState(false);
+  // Zerou com a página aberta: só volta a contar na próxima entrada.
+  const relogioZerouNestaEntradaRef = useRef(false);
+  const [relogioZerouNestaEntrada, setRelogioZerouNestaEntrada] = useState(false);
   useEffect(() => {
     if (!user) return;
     try { setOfertaAceitaEm(localStorage.getItem(`nexia:oferta_aceita_em:${user.id}`)); } catch { /* sem storage */ }
@@ -215,6 +220,7 @@ function CheckoutPage() {
         const map = Object.fromEntries(data.map((r) => [r.key, r.value]));
         setFreeTrialGlobalEnabled(map.free_trial_enabled !== "false");
         try { if (map.oferta_24h) setOfertaCfg(parseConfig(JSON.parse(map.oferta_24h))); } catch { /* padrão */ }
+        setOfertaCfgCarregada(true);
         const n = parseInt(map.free_trial_questions ?? "", 10);
         if (n === 3 || n === 5 || n === 7) setFreeTrialQuestions(n);
       }
@@ -278,6 +284,18 @@ function CheckoutPage() {
       navigate({ to: "/app", replace: true });
     }
   }, [user, profile, authLoading, navigate, paymentConfirmed, jaPagou]);
+
+  // Próxima entrada depois que o relógio zerou: conta de novo
+  // sozinho, sem tela de aceitar (valor temporário ligado e
+  // carrinho desligado). Quem já pagou nunca entra nisto.
+  useEffect(() => {
+    if (!ofertaCfgCarregada || !user || !profile || jaPagou) return;
+    if (relogioZerouNestaEntradaRef.current) return;
+    if (!relogioReiniciaAoAceitar(ofertaCfg)) return;
+    if (inicioJanelaOferta(profile.created_at, ofertaAceitaEm, ofertaCfg)) return;
+    aceitarOferta();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ofertaCfgCarregada, user, profile, jaPagou, ofertaCfg, ofertaAceitaEm]);
 
   // Reconciliação automática: se o perfil ainda está pendente/expirado mas a
   // pessoa já pagou (webhook pode não ter chegado), confirmamos de novo e
@@ -600,8 +618,8 @@ function CheckoutPage() {
   const giftOfferActive = isGiftOpened && discountTimeLeft > 0;
   const inicioJanela = profile ? inicioJanelaOferta(profile.created_at, ofertaAceitaEm, ofertaCfg) : null;
   const dentroJanela = inicioJanela ? dentroDaJanela(inicioJanela, ofertaCfg) : false;
-  // Oferta 3 desligada + janela expirada = aguardando ela aceitar
-  // de novo; aceitou, o relógio de 3h começa outra vez.
+  // Carrinho desligado + relógio zerado nesta entrada = tela de
+  // zerou; na próxima entrada o relógio conta de novo sozinho.
   const aguardandoAceite = Boolean(profile) && relogioReiniciaAoAceitar(ofertaCfg) && !inicioJanela;
   const ofertaAtiva = ofertaCfg.ativa && !aguardandoAceite && (
     (dentroJanela && ofertaCfg.ofertas.oferta2) ||
@@ -848,21 +866,24 @@ function CheckoutPage() {
         {aguardandoAceite && !paymentConfirmed && !jaPagou && (
           <div className="max-w-md mx-auto rounded-3xl border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)] p-6 space-y-4 text-center">
             <p className="text-4xl" aria-hidden="true">⏰</p>
-            <h2 className="text-2xl font-display font-black">Seu desconto ainda pode valer</h2>
+            <h2 className="text-2xl font-display font-black">{relogioZerouNestaEntrada ? "O relógio zerou ⏰" : "Começando seu relógio de novo…"}</h2>
             <p className="text-sm text-white/80 leading-relaxed">
-              Aceite a oferta e o relógio começa de novo: você tem <b className="text-pink-400">3 horas</b> para
-              garantir o Kit completo com desconto. Depois disso, <b>o desconto pode acabar</b>.
+              {relogioZerouNestaEntrada ? (<>Seu tempo de <b className="text-pink-400">3 horas</b> do valor temporário de
+              <b className="text-pink-400"> R$ 29,90</b> acabou. Na sua próxima entrada o relógio
+              começa a contar de novo — mas <b>o desconto pode acabar a qualquer momento</b>.</>)
+              : (<>Valor temporário de <b className="text-pink-400">R$ 29,90</b> com relógio de
+              <b className="text-pink-400"> 3 horas</b> na tela. O desconto pode acabar a qualquer momento.</>)}
             </p>
             <Button onClick={aceitarOferta}
               className="w-full h-14 rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
-              Aceitar desconto e começar as 3 horas
+              Começar as 3 horas de novo — R$ 29,90
             </Button>
           </div>
         )}
         {ofertaAtiva && profile && !paymentConfirmed && !jaPagou && (
           <OfertaCheckout cfg={ofertaCfg} cadastroEm={(inicioJanela ?? new Date(profile.created_at)).toISOString()}
             relogioReinicia={relogioReiniciaAoAceitar(ofertaCfg)}
-            onJanelaExpirar={() => setOfertaAceitaEm(null)}
+            onJanelaExpirar={() => { relogioZerouNestaEntradaRef.current = true; setRelogioZerouNestaEntrada(true); setOfertaAceitaEm(null); }}
             loading={pixLoading} cardEnabled={CARD_ENABLED} onPagar={handlePagarOferta} />
         )}
         {/* Plans grid (venda simples, oferta desligada) */}

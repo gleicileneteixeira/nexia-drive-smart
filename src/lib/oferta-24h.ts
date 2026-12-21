@@ -210,14 +210,32 @@ export function textoFollowup(nome: string, restamHoras: number, cfg: ConfigOfer
     .replaceAll("{link}", "https://nexia-drive-simulado.vercel.app");
 }
 
-// ── Relógio que reinicia ao aceitar (pedido dela 2026-12-20) ─────
-// Com a oferta 3 (carrinho que muda os valores) DESLIGADA, passar
-// das 3h não mata o desconto para sempre: na próxima vez que a
-// pessoa ACEITAR a oferta, o relógio começa de novo por 3h. Na
-// tela sempre aparece que o desconto pode acabar. Com a oferta 3
-// LIGADA nada muda: expirou, entra o pedido separado.
+// ── Valor temporário R$ 29,90 + relógio de 3h (2026-12-21) ──────
+// Botão no admin liga/desliga este modo. Ligado: Kit completo por
+// R$ 29,90 com o relógio de 3h na tela; zerou, na PRÓXIMA ENTRADA
+// da pessoa o relógio começa a contar de novo sozinho (sem tela
+// de aceitar). A opção carrinho que muda os valores (oferta 3)
+// fica em segundo plano, DESLIGADA por enquanto, ligada ou
+// desligada esta chave — ela não volta sozinha. Na tela sempre
+// aparece que o desconto pode acabar a qualquer momento.
 export function relogioReiniciaAoAceitar(cfg: ConfigOferta): boolean {
   return cfg.ativa && cfg.ofertas.oferta2 && !cfg.ofertas.oferta3;
+}
+/** O botão "Valor temporário R$ 29,90" está ligado? */
+export function valorTemporarioAtivo(cfg: ConfigOferta): boolean {
+  return relogioReiniciaAoAceitar(cfg);
+}
+/** Liga/desliga o valor temporário sem tocar no carrinho (oferta 3
+ *  continua desligada/em segundo plano nos dois casos). Desligado
+ *  = sem relógio na tela (venda simples), nunca o pedido separado. */
+export function aplicarValorTemporario(cfg: ConfigOferta, ligado: boolean): ConfigOferta {
+  return {
+    ...cfg,
+    ativa: ligado,
+    janelaHoras: 3,
+    precoKit: ligado ? 29.9 : cfg.precoKit,
+    ofertas: { ...cfg.ofertas, oferta2: ligado ? true : cfg.ofertas.oferta2, oferta3: false },
+  };
 }
 /** Início válido da janela atual, ou null se expirou aguardando aceite. */
 export function inicioJanelaOferta(
@@ -230,5 +248,5 @@ export function inicioJanelaOferta(
   if (!relogioReiniciaAoAceitar(cfg)) return Number.isFinite(cadastro) ? new Date(cadastro) : null;
   const aceite = aceitaEm ? new Date(aceitaEm).getTime() : NaN;
   if (Number.isFinite(aceite) && agora.getTime() - aceite <= janelaMs) return new Date(aceite);
-  return null; // expirou: só volta quando ela aceitar de novo
+  return null; // zerou: na próxima entrada o relógio conta de novo
 }
