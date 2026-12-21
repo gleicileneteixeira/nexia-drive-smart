@@ -12,6 +12,7 @@ import { useAcessoOferta } from "@/lib/entitlements";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { NativePdfModal } from "@/components/NativePdfModal";
 import { RankingUsuarios } from "@/components/RankingUsuarios";
+import { PreTesteDiaCard } from "@/components/PreTesteDiaCard";
 import { RankingReprovacaoEstado } from "@/components/RankingReprovacaoEstado";
 import { ScoreProntidao } from "@/components/ScoreProntidao";
 import { HCarousel } from "@/components/HCarousel";
@@ -207,6 +208,10 @@ function ModuleHub({
 
       <div className="mx-auto max-w-4xl">
         <RankingUsuarios />
+      </div>
+
+      <div className="mx-auto max-w-4xl text-left">
+        <PreTesteDiaCard />
       </div>
     </div>
   );

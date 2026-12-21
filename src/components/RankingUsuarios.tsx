@@ -20,7 +20,8 @@ export function RankingUsuarios() {
           Ranking de usuários
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Classificação pelos pontos desta semana (segunda a domingo).
+          Melhores pontuações e mais acertos desta semana (segunda a domingo).
+          Todo mundo aparece, sem corte — cada acerto conta, mesmo abaixo de 25. 💖
         </p>
       </div>
 
@@ -41,7 +42,11 @@ export function RankingUsuarios() {
           Ainda não há pontos nesta semana. Faça um simulado para entrar no ranking.
         </p>
       ) : (
-        <ol className="space-y-2">
+        <>
+        <p className="text-xs font-semibold text-muted-foreground">
+          {ranking.length} pessoa(s) no ranking — role para ver todas, em ordem.
+        </p>
+        <ol className="max-h-[520px] space-y-2 overflow-y-auto pr-1">
           {ranking.map((entry, index) => (
             <li
               key={entry.userId}
@@ -60,12 +65,18 @@ export function RankingUsuarios() {
                   <span className="ml-2 text-[10px] font-bold uppercase text-primary">Você</span>
                 )}
               </span>
-              <span className="shrink-0 text-sm font-bold text-primary">
-                {entry.points.toLocaleString("pt-BR")} pts
+              <span className="shrink-0 text-right">
+                <span className="block text-sm font-bold text-primary">
+                  {entry.bestCorrect}/{entry.bestTotal} acertos
+                </span>
+                <span className="block text-[11px] text-muted-foreground">
+                  {"★".repeat(entry.stars)} · {entry.points.toLocaleString("pt-BR")} pts
+                </span>
               </span>
             </li>
           ))}
         </ol>
+        </>
       )}
     </section>
   );

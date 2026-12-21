@@ -26,6 +26,9 @@ function PixIcon({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 export const Route = createFileRoute("/checkout")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    retornoPreTeste: typeof s.retornoPreTeste === "string" ? s.retornoPreTeste : undefined,
+  }),
   component: CheckoutPage,
   head: () => ({ meta: [{ title: "Checkout Pix — CNH Fora da Caixinha Detran" }] }),
 });
@@ -138,7 +141,20 @@ function numeroCartaoValido(numeroBruto: string): boolean {
 
 function CheckoutPage() {
   const navigate = useNavigate();
+  const { retornoPreTeste } = Route.useSearch();
   const { user, profile, loading: authLoading, refreshProfile } = useAuth();
+  // Veio pelo link do pré-teste sem pagar: pagou, cai no pré-teste
+  // dentro da plataforma completa (acesso conforme o kit comprado).
+  const codigoRetorno = retornoPreTeste
+    || (typeof window !== "undefined" ? sessionStorage.getItem("nexia:retorno_pre_teste") || undefined : undefined);
+  const irParaDestino = () => {
+    if (codigoRetorno) {
+      try { sessionStorage.removeItem("nexia:retorno_pre_teste"); } catch { /* segue */ }
+      navigate({ to: "/pre-teste/$codigo", params: { codigo: codigoRetorno }, replace: true });
+    } else {
+      irParaDestino();
+    }
+  };
 
   useEffect(() => { trackSite("oferta_view"); }, []);
   const [pedidoCartao, setPedidoCartao] = useState<PedidoCartao | null>(null);
@@ -281,7 +297,7 @@ function CheckoutPage() {
 
   useEffect(() => {
     if (!authLoading && user && profile && !paymentConfirmed && jaPagou) {
-      navigate({ to: "/app", replace: true });
+      irParaDestino();
     }
   }, [user, profile, authLoading, navigate, paymentConfirmed, jaPagou]);
 
@@ -315,7 +331,7 @@ function CheckoutPage() {
         if (!cancelled && res.activated) {
           await refreshProfile();
           trackSite("pagamento_confirmado"); toast.success("Pagamento confirmado com sucesso!");
-          setTimeout(() => navigate({ to: "/app", replace: true }), 1200);
+          setTimeout(irParaDestino, 1200);
           return true;
         }
       } catch (err) {
@@ -601,7 +617,7 @@ function CheckoutPage() {
     const t = setTimeout(() => {
       if (!groupVisibleRef.current) {
         setGrupoDecidido(true);
-        if (!ofertaAtivaRef.current) navigate({ to: "/app", replace: true });
+        if (!ofertaAtivaRef.current) irParaDestino();
       }
     }, 2500);
     return () => clearTimeout(t);
@@ -1002,7 +1018,7 @@ function CheckoutPage() {
           <div className="rounded-xl border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white px-4 py-3 text-center font-bold">
             ✅ Pagamento confirmado! Acesso liberado.</div>
           <CompletarPerfil perfil={profile as any} email={user?.email ?? ""}
-            onPronto={() => navigate({ to: "/app", replace: true })} />
+            onPronto={irParaDestino} />
         </div>
       )}
 
@@ -1156,7 +1172,7 @@ function CheckoutPage() {
           groupStatus={profile?.group_status ?? null}
           canInviteWhatsappGroup={itensComprados.includes("kit") || itensComprados.includes("grupo")}
           onVisibleChange={(v) => { groupVisibleRef.current = v; }}
-          onDone={() => { setGrupoDecidido(true); if (!ofertaAtiva) navigate({ to: "/app", replace: true }); }}
+          onDone={() => { setGrupoDecidido(true); if (!ofertaAtiva) irParaDestino(); }}
         />
       )}
     </div>

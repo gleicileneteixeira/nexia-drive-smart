@@ -17,7 +17,7 @@ import { Placa } from "@/components/Placa";
 import { OptionImage } from "@/components/OptionImage";
 import { VideoExplainerButton } from "@/components/VideoExplainerButton";
 import { useAuth } from "@/hooks/use-auth";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
@@ -106,7 +106,8 @@ type Phase = "intro" | "quiz" | "done";
 type SendStatus = "idle" | "sending" | "sent" | "error";
 
 export function SimuladoPreTeste({ codigo }: { codigo: string }) {
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
   const isSuperReal = user?.email === SUPER_ADMIN_EMAIL;
   // Pré-teste Admin x Usuária: Admin (super logada, Ver como Admin) vê o
   // gabarito na hora — é o de live/divulgação. Usuária (aluna pelo link, ou
@@ -115,14 +116,23 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
   const isSuper = isSuperReal && !verComoUsuaria;
 
   // Link válido por 24h: a conferência é no servidor (assinatura + prazo).
-  const [linkStatus, setLinkStatus] = useState<"checking" | "valid" | "expired" | "invalid">("checking");
+  const [linkStatus, setLinkStatus] = useState<"checking" | "valid" | "expired" | "invalid" | "sem-acesso">("checking");
   useEffect(() => {
+    if (authLoading) return;
     let cancelled = false;
     (async () => {
       try {
         const { validatePreTesteCodigo } = await import("@/lib/admin-operations.server");
-        const res = await validatePreTesteCodigo({ data: { codigo } });
-        if (!cancelled) setLinkStatus(res.status);
+        const res = await validatePreTesteCodigo({ data: { codigo, userId: user?.id ?? null } });
+        if (cancelled) return;
+        // Link válido mas não pagou (inclui sorteio): tela de pagamento
+        // do kit completo, guardando o retorno para cair aqui depois.
+        if (res.status === "valid" && !res.acesso) {
+          try { sessionStorage.setItem("nexia:retorno_pre_teste", codigo); } catch { /* segue */ }
+          navigate({ to: "/checkout", search: { retornoPreTeste: codigo } as any, replace: true });
+          return;
+        }
+        setLinkStatus(res.status);
       } catch {
         if (!cancelled) setLinkStatus("invalid");
       }
@@ -130,7 +140,7 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
     return () => {
       cancelled = true;
     };
-  }, [codigo]);
+  }, [codigo, user?.id, authLoading, navigate]);
 
   const [phase, setPhase] = useState<Phase>("intro");
   const [name, setName] = useState("");
@@ -253,7 +263,7 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, isSuper]);
 
-  if (linkStatus !== "valid") {
+  if (linkStatus !== "valid") { // sem-acesso já redirecionou ao checkout
     const expired = linkStatus === "expired";
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">

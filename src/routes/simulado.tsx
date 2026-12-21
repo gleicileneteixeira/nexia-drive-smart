@@ -620,6 +620,8 @@ function SimuladoPage() {
     if (user?.id && acertos > 0) {
       void registrarPontosFn({ data: {
         pontos: acertos * 10,
+        acertos,
+        totalQuestoes: qs.length,
         aprovado: acertos >= Math.ceil(qs.length * 0.7),
         gabaritado: acertos === qs.length,
       } }).catch((err) => {

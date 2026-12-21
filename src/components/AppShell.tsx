@@ -31,7 +31,6 @@ import {
 import { CronogramaModal } from "./CronogramaModal";
 import { DailyCheckinBanner } from "./DailyCheckinBanner";
 import { CarrinhoDicas, carrinhoDeDicasPermitido } from "./CarrinhoDicas";
-import { PreTesteEntradaPopup } from "./PreTesteEntradaPopup";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { definirVerComo, useVerComoUsuaria } from "@/lib/ver-como";
@@ -149,9 +148,15 @@ export function AppShell() {
     pathname === "/cadastro" ||
     pathname === "/auth" ||
     pathname === "/reset-password" ||
-    pathname === "/simulado-demo" ||
-    pathname.startsWith("/pre-teste");
+    pathname === "/simulado-demo";
   const isActive = (profile?.status === "ativo" && !isProfileExpired(profile)) || isAdmin;
+  // Link do pré-teste: guarda o retorno antes de qualquer desvio
+  // (cadastro/checkout), para pagou cair no pré-teste na plataforma.
+  useEffect(() => {
+    if (pathname.startsWith("/pre-teste/")) {
+      try { sessionStorage.setItem("nexia:retorno_pre_teste", pathname.split("/pre-teste/")[1] ?? ""); } catch { /* segue */ }
+    }
+  }, [pathname]);
 
   const [activeModule, setActiveModule] = useState<"hub" | "teorico" | "psicotecnico" | "direcao">(() => {
     if (typeof window !== "undefined") {
@@ -1023,8 +1028,7 @@ export function AppShell() {
             simulado, da live e do pagamento/checkout. */}
         {!isPublicPage && !acesso.carregando && acesso.material &&
           carrinhoDeDicasPermitido(pathname, profileDialogOpen) && <CarrinhoDicas />}
-        {/* Pré-teste do dia: pop-up ao entrar, se ganhou e ainda não fez */}
-        {!isPublicPage && pathname !== "/checkout" && <PreTesteEntradaPopup />}
+        {/* Pré-teste: sem pop-up. Cartão na tela inicial, abaixo do ranking. */}
 
         {/* Main Content — o simulado gerencia o próprio espaço (altura fixa). */}
         <main
