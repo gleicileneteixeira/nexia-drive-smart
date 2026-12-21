@@ -89,25 +89,44 @@ export async function gerarImagemComMarca(src: string): Promise<Blob> {
   const linhas = [MARCA, id.nome, id.email].filter(Boolean);
   const fonte = Math.max(18, Math.min(44, W / 26));
 
-  // Uma marca no meio, bem clarinha: identifica sem atrapalhar a leitura.
+  // Uma marca no meio, visível mas clarinha: identifica sem atrapalhar
+  // a leitura (antes 7–9% sumia em fundo claro; agora 13–16% com halo
+  // branco leve, que mantém a escrita de baixo legível).
   ctx.save();
   ctx.translate(W / 2, H / 2);
   ctx.rotate((-28 * Math.PI) / 180);
   ctx.textAlign = "center";
   linhas.forEach((linha, i) => {
     const tam = i === 0 ? fonte * 0.82 : fonte;
-    ctx.font = `700 ${tam}px sans-serif`;
-    ctx.fillStyle = i === 0 ? "rgba(190,24,93,0.07)" : "rgba(70,70,70,0.09)";
-    ctx.fillText(linha, 0, (i - (linhas.length - 1) / 2) * (fonte + 8));
+    const y = (i - (linhas.length - 1) / 2) * (fonte + 8);
+    ctx.font = `800 ${tam}px sans-serif`;
+    ctx.lineWidth = Math.max(2, tam / 14);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.strokeText(linha, 0, y);
+    ctx.fillStyle = i === 0 ? "rgba(190,24,93,0.14)" : "rgba(60,60,60,0.16)";
+    ctx.fillText(linha, 0, y);
   });
   ctx.restore();
 
-  // Rodapé legível: logo (se carregar) + marca + nome/e-mail/código.
-  const alturaRodape = Math.max(44, Math.min(84, H * 0.07));
-  ctx.fillStyle = "rgba(255,255,255,0.72)";
+  // Assinatura discreta na lateral direita: se cortarem o rodapé,
+  // a origem continua na imagem, sem cobrir o conteúdo.
+  ctx.save();
+  ctx.translate(W - Math.max(14, W * 0.018), H / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = "center";
+  ctx.font = `700 ${Math.max(13, Math.min(22, W / 48))}px sans-serif`;
+  ctx.fillStyle = "rgba(190,24,93,0.38)";
+  ctx.fillText(`Dicas da Gleicy • ${MARCA} • ${id.email}`, 0, 0);
+  ctx.restore();
+
+  // Rodapé BEM visível: faixa quase sólida + logo + "Dicas da Gleicy"
+  // + marca + nome/e-mail/código (pedido dela: pessoal pegando o
+  // material para vender; rodapé tem que denunciar a origem).
+  const alturaRodape = Math.max(56, Math.min(104, H * 0.085));
+  ctx.fillStyle = "rgba(255,255,255,0.94)";
   ctx.fillRect(0, H - alturaRodape, W, alturaRodape);
-  ctx.fillStyle = "rgba(190,24,93,0.9)";
-  ctx.fillRect(0, H - alturaRodape, W, Math.max(3, alturaRodape * 0.06));
+  ctx.fillStyle = "rgba(219,39,119,1)";
+  ctx.fillRect(0, H - alturaRodape, W, Math.max(5, alturaRodape * 0.09));
   const logo = await carregarLogo();
   let textoX = 18;
   if (logo) {
@@ -115,13 +134,13 @@ export async function gerarImagemComMarca(src: string): Promise<Blob> {
     ctx.drawImage(logo, 12, H - alturaRodape + (alturaRodape - lado) / 2, lado, lado);
     textoX = 12 + lado + 12;
   }
-  const tamRodape = Math.max(15, Math.min(30, alturaRodape * 0.34));
+  const tamRodape = Math.max(16, Math.min(32, alturaRodape * 0.36));
   ctx.textAlign = "left";
-  ctx.fillStyle = "#831843";
-  ctx.font = `800 ${tamRodape}px sans-serif`;
-  ctx.fillText(MARCA, textoX, H - alturaRodape / 2 - tamRodape * 0.12);
-  ctx.font = `600 ${tamRodape * 0.82}px sans-serif`;
-  ctx.fillStyle = "#44403c";
+  ctx.fillStyle = "#be185d";
+  ctx.font = `900 ${tamRodape}px sans-serif`;
+  ctx.fillText(`Dicas da Gleicy • ${MARCA}`, textoX, H - alturaRodape / 2 - tamRodape * 0.12);
+  ctx.font = `700 ${tamRodape * 0.82}px sans-serif`;
+  ctx.fillStyle = "#292524";
   ctx.fillText(
     `${id.nome} • ${id.email} • Inscrito ${id.codigo}`,
     textoX,
@@ -226,23 +245,62 @@ export async function aplicarMarcaPdf(original: Blob): Promise<Blob> {
         size: tam,
         font: fonte,
         color: i === 0 ? rosa : cinza,
-        opacity: i === 0 ? 0.06 : 0.08,
+        // Visível sem atrapalhar: antes 6–8% sumia; agora 12–15%.
+        opacity: i === 0 ? 0.12 : 0.15,
         rotate: degrees(-28),
       });
     });
-    const rodape = textoSeguro(`${MARCA} • ${id.nome} • ${id.email} • Inscrito ${id.codigo}`);
-    const tamRodape = 7.5;
+    // Lateral direita discreta: cortou o rodapé, a origem fica.
+    const lateral = textoSeguro(`Dicas da Gleicy - ${MARCA} - ${id.email}`);
+    pagina.drawText(lateral, {
+      x: width - 14,
+      y: height / 2 - fonte.widthOfTextAtSize(lateral, 8) / 2,
+      size: 8,
+      font: fonte,
+      color: rosa,
+      opacity: 0.35,
+      rotate: degrees(90),
+    });
+    // Rodapé BEM visível em faixa: logo + Dicas da Gleicy + marca +
+    // nome/e-mail/código, texto escuro em opacidade cheia.
+    const alturaFaixa = 36;
+    pagina.drawRectangle({
+      x: 0,
+      y: 0,
+      width,
+      height: alturaFaixa,
+      color: rgb(1, 1, 1),
+      opacity: 0.94,
+    });
+    pagina.drawRectangle({
+      x: 0,
+      y: alturaFaixa - 3,
+      width,
+      height: 3,
+      color: rgb(0.86, 0.15, 0.47),
+      opacity: 1,
+    });
     if (logoPdf) {
-      const lado = 22;
-      pagina.drawImage(logoPdf, { x: 18, y: 12, width: lado, height: lado, opacity: 0.7 });
+      const lado = 28;
+      pagina.drawImage(logoPdf, { x: 10, y: 4, width: lado, height: lado, opacity: 1 });
     }
-    pagina.drawText(rodape, {
-      x: Math.max(48, width / 2 - fonteNormal.widthOfTextAtSize(rodape, tamRodape) / 2),
-      y: 18,
-      size: tamRodape,
+    const linha1 = textoSeguro(`Dicas da Gleicy - ${MARCA}`);
+    const linha2 = textoSeguro(`${id.nome} - ${id.email} - Inscrito ${id.codigo}`);
+    pagina.drawText(linha1, {
+      x: 46,
+      y: 21,
+      size: 10,
+      font: fonte,
+      color: rgb(0.75, 0.09, 0.37),
+      opacity: 1,
+    });
+    pagina.drawText(linha2, {
+      x: 46,
+      y: 9,
+      size: 8.5,
       font: fonteNormal,
-      color: cinza,
-      opacity: 0.45,
+      color: rgb(0.16, 0.15, 0.14),
+      opacity: 1,
     });
   }
   const saida = await pdf.save();

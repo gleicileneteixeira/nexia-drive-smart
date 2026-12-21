@@ -387,7 +387,7 @@ export async function uploadToBucket(
 }
 
 /** Hashtags do post moram na descrição (sem coluna nova no banco). */
-const HASHTAGS_SUGERIDAS = ["#prova-teorica", "#psicotecnico", "#pratico", "#placas", "#regulamentacao", "#parada-obrigatoria", "#legislacao", "#infracoes", "#direcao-defensiva", "#primeiros-socorros", "#mecanica"];
+const HASHTAGS_SUGERIDAS = ["#macetes", "#prova-teorica", "#psicotecnico", "#pratico", "#placas", "#regulamentacao", "#parada-obrigatoria", "#legislacao", "#infracoes", "#direcao-defensiva", "#primeiros-socorros", "#mecanica"];
 function extrairHashtags(texto: string): string[] {
   return [...new Set(texto.match(/#[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? [])];
 }
@@ -991,6 +991,26 @@ export function FeedItemForm({ editing, onDone, padrao }: { editing: LibraryItem
             </datalist>
           </>
         )}
+      </div>
+
+      {/* Campo Macetes: ligado = post entra no filtro 🪄 Macetes do
+          Feed (grava #macetes junto das hashtags, sem apagar categoria
+          nem material). Desligado tira só o #macetes. */}
+      <div>
+        <Label>Macetes</Label>
+        <button type="button" aria-pressed={normalizarHashtags(hashtags).includes("#macetes")}
+          onClick={() => {
+            const tags = normalizarHashtags(hashtags);
+            setHashtags(tags.includes("#macetes")
+              ? tags.filter((t) => t !== "#macetes").join(" ")
+              : ["#macetes", ...tags].join(" "));
+          }}
+          className={`mt-1 w-full h-11 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer border transition-colors ${normalizarHashtags(hashtags).includes("#macetes") ? "bg-primary text-primary-foreground border-primary" : "bg-background/60 border-border/40 hover:border-primary/60"}`}>
+          🪄 É macete {normalizarHashtags(hashtags).includes("#macetes") ? "· ligado" : "· desligado"}
+        </button>
+        <p className="text-xs text-muted-foreground mt-1">
+          Ligado, o post aparece no filtro Macetes da categoria dele (e no Macetes da página inicial).
+        </p>
       </div>
 
       <div>

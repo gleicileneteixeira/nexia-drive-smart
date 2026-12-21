@@ -3,7 +3,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   IconeCronograma,
   IconeFeed,
-  IconePlacas,
   IconeTeorico,
   IconeToxicologico,
   IconeTreino,
@@ -26,7 +25,6 @@ import {
   LogOut,
   Sparkles,
   Gauge,
-  Scale,
   ClipboardCheck,
   User,
   CreditCard,
@@ -211,21 +209,15 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
   }
 
   if (modulo === "teorico") {
-    // Teórico (mapa dela): Simulador · Placas (estudar os desenhos) ·
-    // Feed · Cronograma. Simulado de placas não é item da barra: já é
-    // categoria dentro do Simulador.
+    // Teórico: Simulador · Feed · Cronograma. Placas NÃO é item da
+    // barra (decisão dela, 2026-12-21): estudar, quiz de 4, quiz de 1,
+    // misto e quiz antigo moram num lugar só, dentro do Simulador.
     return [
       {
         id: "simulado",
         label: "Simulador",
         icon: IconeVolante,
         action: { kind: "link", to: "/simulado" },
-      },
-      {
-        id: "placas",
-        label: "Placas",
-        icon: IconePlacas,
-        action: { kind: "link", to: "/placas", search: { ver: "catalogo" } },
       },
       {
         id: "aulas",
@@ -308,13 +300,13 @@ export const NAV_SECTIONS: NavSection[] = [
       { id: "psicotecnico", label: "Psicotécnico", icon: Brain, action: { kind: "module", module: "psicotecnico" }, keywords: ["ateno", "memoria", "raciocinio", "palografico", "teste"] },
       { id: "galerias", label: "Feed", icon: Clapperboard, action: { kind: "link", to: "/biblioteca" }, keywords: ["livros", "pdf", "materiais", "videos", "galeria", "apostila", "biblioteca", "feed"] },
       { id: "carrinho-dicas", label: "Carrinho de dicas", icon: Car, action: { kind: "carrinho" }, keywords: ["dicas", "carrinho", "macetes"] },
-      {
-        id: "infracoes-ctb",
-        label: "Infrações do CTB",
-        icon: Scale,
-        action: { kind: "link", to: "/infracoes" },
-        keywords: ["infrações", "multas", "gravidade", "pontos", "artigos", "legislação"],
-      },
+      // Infrações do CTB NÃO mora mais no Meu perfil (decisão dela,
+      // 2026-12-21: três lugares com a mesma função confundiam). O guia
+      // fica num lugar só, onde a aluna já estuda o assunto:
+      // Teórico → Feed → Infrações e penalidades (cartão no topo da
+      // grade daquele material, em biblioteca.tsx). A rota /infracoes
+      // continua existindo; só o atalho duplicado saiu daqui. Questões
+      // de infrações seguem no Simulador, que é treino, não o guia.
       { id: "pratico", label: "Direção Prática", icon: Car, action: { kind: "module", module: "direcao" }, keywords: ["pratica", "baliza", "manobras"] },
     ],
   },
@@ -360,8 +352,8 @@ export interface AcessoNav {
 }
 
 // Botões visíveis só do que a pessoa pagou (regra dela, 2026-12-18):
-// - só simulado = Início, Simulado completo (geral/categorias) e Placas
-//   (simulado de placas); os outros botões ficam ocultos;
+// - só simulado = Início e Simulador (geral/categorias e o hub de
+//   Placas dentro dele); os outros botões ficam ocultos;
 // - material/feed libera aulas, psicotécnico/joguinhos, Feed, carrinho
 //   de dicas, infrações, direção prática, turbo e conquistas;
 // - pré-teste e grupo não têm botão no menu (pop-up, já com trava);
@@ -373,7 +365,6 @@ const ITENS_MATERIAL = new Set([
   "psicotecnico",
   "galerias", // Feed
   "carrinho-dicas",
-  "infracoes-ctb",
   "pratico",
   "turbo",
   "conquistas",
@@ -384,9 +375,10 @@ const ITENS_MATERIAL = new Set([
 
 export function itemVisivelNoMenu(id: string, acesso: AcessoNav): boolean {
   if (ITENS_MATERIAL.has(id)) return !acesso.carregando && acesso.material;
-  // Simulado/placas/eixos só para quem comprou o simulador (carregando
-  // mantém visível: é o item base de todo pacote pago).
-  if (id === "simulado" || id === "placas" || id.startsWith("eixo-")) {
+  // Simulador/eixos só para quem comprou o simulador (carregando
+  // mantém visível: é o item base de todo pacote pago). Placas não tem
+  // item próprio: fica dentro do Simulador, com a mesma trava dele.
+  if (id === "simulado" || id.startsWith("eixo-")) {
     return acesso.carregando || acesso.simulado;
   }
   return true;
@@ -446,8 +438,6 @@ const ITENS_POR_MODULO: Record<Exclude<ModuloAtivo, "hub">, Set<string>> = {
     "teorico",
     "galerias",
     "carrinho-dicas",
-    "placas",
-    "infracoes-ctb",
     "simulado",
     "turbo",
     "conquistas",

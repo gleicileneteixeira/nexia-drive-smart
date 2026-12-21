@@ -60,6 +60,7 @@ import {
   Video,
 } from "lucide-react";
 import { Placa } from "@/components/Placa";
+import { PlacasHub, type ModoPlacas } from "@/routes/placas";
 import { ImagemPlacaSemNome, ehPlacaSemNome } from "@/components/ImagemPlacaSemNome";
 import { OptionImage } from "@/components/OptionImage";
 import { PlacaAlternativaImagem } from "@/components/PlacaAlternativaImagem";
@@ -88,6 +89,8 @@ export const Route = createFileRoute("/simulado")({
     categoria: typeof search.categoria === "string" ? (search.categoria as string) : undefined,
     assunto: typeof search.assunto === "string" ? (search.assunto as string) : undefined,
     modo: typeof search.modo === "string" ? (search.modo as string) : undefined,
+    // Hub de Placas dentro do Simulador: ?placas=catalogo|quatro|uma|misto|simulado|adaptativo
+    placas: typeof search.placas === "string" ? (search.placas as string) : undefined,
   }),
   head: () => ({
     meta: [
@@ -643,6 +646,16 @@ function SimuladoPage() {
   // modo=completo -> Simulado Geral (30 questões); categoria=X -> Simulado por categoria.
   // Se já existe um simulado salvo para retomar, NÃO auto-inicia — preserva o progresso.
   const search = Route.useSearch();
+  // Placas num lugar só, dentro do Simulador: o cartão do ModePicker e o
+  // link antigo /placas (redirecionado para ?placas=...) abrem este hub.
+  const MODOS_PLACAS: ModoPlacas[] = ["catalogo", "quatro", "uma", "misto", "simulado", "adaptativo"];
+  const [placasModo, setPlacasModo] = useState<ModoPlacas | null>(
+    MODOS_PLACAS.includes(search.placas as ModoPlacas) ? (search.placas as ModoPlacas) : null,
+  );
+  const fecharPlacas = () => {
+    setPlacasModo(null);
+    if (search.placas) navigate({ to: "/simulado", search: {}, replace: true });
+  };
   const autoStartedRef = useRef(false);
   useEffect(() => {
     if (!hydrated || authLoading || autoStartedRef.current) return;
@@ -857,12 +870,16 @@ function SimuladoPage() {
       </div>
     );
   }
+  if (placasModo) {
+    return <PlacasHub modoInicial={placasModo} onVoltar={fecharPlacas} />;
+  }
   if (showPicker || !questions.length) {
     return (
       <>
         <ModePicker
           isSuperAdmin={isSuperAdmin}
           onPick={requestStart}
+          onPlacas={() => setPlacasModo("catalogo")}
           onBack={hasInProgress() ? continueCurrent : undefined}
         />
 <SwitchSimuladoDialog
@@ -1853,7 +1870,7 @@ function DetailedFeedback({
   );
 }
 
-function ModePicker({ onPick, onBack, isSuperAdmin = false }: { onPick: (m: SimMode) => void; onBack?: () => void; isSuperAdmin?: boolean }) {
+function ModePicker({ onPick, onBack, onPlacas, isSuperAdmin = false }: { onPick: (m: SimMode) => void; onBack?: () => void; onPlacas?: () => void; isSuperAdmin?: boolean }) {
   const [uf, setUf] = useState<EstadoUF>("MG");
   // Navegação exata pelos 9 materiais dela, com contagem real do banco
   // único (mesma questão do Geral, sem duplicar). Placas/quiz e Geral
@@ -1969,11 +1986,11 @@ function ModePicker({ onPick, onBack, isSuperAdmin = false }: { onPick: (m: SimM
           <div className="text-2xl mb-1">🔥</div>
           <p className="text-sm font-semibold leading-tight">Questões que mais caem</p>
         </Link>
-        <Link to="/placas" className="text-left rounded-2xl border border-primary/40 bg-primary/10 p-4 hover:bg-primary/15 transition-colors">
+        <button type="button" onClick={onPlacas} className="text-left rounded-2xl border border-primary/40 bg-primary/10 p-4 hover:bg-primary/15 transition-colors">
           <div className="text-2xl mb-1">🚸</div>
           <p className="text-sm font-semibold leading-tight">Placas</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Só ver ou fazer o quiz</p>
-        </Link>
+          <p className="text-xs text-muted-foreground mt-0.5">Estudar, quiz de 4, quiz de 1 e misto — tudo aqui</p>
+        </button>
       </div>
 
       <div className="mt-6">

@@ -400,27 +400,28 @@ export function AppShell() {
   // NAVEGAÇÃO — fonte única de ação (bolinhas embaixo, Meu perfil e paleta passam
   // por aqui). Só navegação/estado de UI; nenhuma regra de negócio.
   // ---------------------------------------------------------------------------
-  // Barra de baixo recolhível: some sozinha depois de alguns segundos
-  // sem uso (mais rápido com vídeo/imagem aberta), a setinha recolhe na
-  // hora e ficam só os 3 risquinhos; clicou nos risquinhos, ela volta.
+  // Barra de baixo FIXA (2026-12-21): não some sozinha, sem timer e sem
+  // pontinhos/risquinhos. Na TELA INICIAL (/app) ela é fixa de verdade:
+  // sempre visível, sem setinha para recolher. Fora da inicial, só recolhe
+  // quando a pessoa toca na setinha ⌄; recolhida, fica só a setinha ⌃.
+  // Sem opção "fixo/móvel" nas configurações (decisão dela): não criar
+  // toggle de modo da barra no Meu perfil — o comportamento é este, fixo.
+  const naTelaInicial = pathname === "/app";
   const [barraRecolhida, setBarraRecolhida] = useState(false);
-  const barraTimer = useRef<number | null>(null);
-  const agendarRecolherBarra = useCallback((segundos = 5) => {
-    if (barraTimer.current) window.clearTimeout(barraTimer.current);
-    barraTimer.current = window.setTimeout(() => setBarraRecolhida(true), segundos * 1000);
-  }, []);
-  const mostrarBarra = useCallback(() => { setBarraRecolhida(false); agendarRecolherBarra(5); }, [agendarRecolherBarra]);
+  const barraVisivel = naTelaInicial || !barraRecolhida;
+  const mostrarBarra = useCallback(() => setBarraRecolhida(false), []);
   useEffect(() => {
-    agendarRecolherBarra(5);
-    const onMidia = (e: Event) => {
-      const aberta = (e as CustomEvent).detail?.aberta;
-      if (aberta) agendarRecolherBarra(1.5); else mostrarBarra();
+    // Voltou para a tela inicial: a barra reaparece e fica fixa nela.
+    if (naTelaInicial) setBarraRecolhida(false);
+  }, [naTelaInicial]);
+  useEffect(() => {
+    const onAlternar = () => {
+      if (pathname === "/app") return; // inicial: clique não esconde a barra
+      setBarraRecolhida((v) => !v);
     };
-    const onAlternar = () => setBarraRecolhida((v) => { if (v) agendarRecolherBarra(5); return !v; });
-    window.addEventListener("nexia:midia-aberta", onMidia);
     window.addEventListener("nexia:barra-alternar", onAlternar);
-    return () => { window.removeEventListener("nexia:midia-aberta", onMidia); window.removeEventListener("nexia:barra-alternar", onAlternar); if (barraTimer.current) window.clearTimeout(barraTimer.current); };
-  }, [agendarRecolherBarra, mostrarBarra]);
+    return () => window.removeEventListener("nexia:barra-alternar", onAlternar);
+  }, [pathname]);
 
   const goHome = useCallback(() => {
     setActiveAdminSection(null);
@@ -614,25 +615,20 @@ export function AppShell() {
   // Query string atual, vinda do roteador (reage a navigate/replace sem reload).
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
 
-  // Modo da página de placas (?ver=catalogo|simulado|adaptativo) — define qual
-  // dos dois itens do menu fica aceso e o título/contexto da topbar.
-  const verPlacas = useMemo(
-    () => new URLSearchParams(searchStr).get("ver"),
-    [searchStr],
-  );
-  const placasEmTreino = verPlacas === "simulado" || verPlacas === "adaptativo";
+  // Placas mora dentro do Simulador (?placas=catalogo|quatro|uma|misto|
+  // simulado|adaptativo): só muda o título da topbar, sem item próprio.
+  const placasNoSimulador =
+    pathname === "/simulado" && new URLSearchParams(searchStr).has("placas");
   const navContext =
     pathname === "/simulado" ||
     pathname === "/psicotecnico" ||
     pathname === "/conquistas" ||
     pathname === "/turbo" ||
-    pathname === "/mais-caem" ||
-    (pathname === "/placas" && placasEmTreino)
+    pathname === "/mais-caem"
       ? "simulado"
       : pathname === "/biblioteca" ||
           pathname.startsWith("/biblioteca/") ||
           pathname === "/livro" ||
-          pathname === "/placas" ||
           pathname === "/infracoes"
         ? "materiais"
         : undefined;
@@ -677,13 +673,10 @@ export function AppShell() {
       }
       return "simulado";
     }
-    // Placas: dois itens do menu apontam para /placas — o query param decide
-    // qual fica aceso (catálogo = aulas; quiz = simulados).
-    if (pathname === "/placas") return "placas";
     const flat = sections.flatMap((s) => s.items);
     const hit = flat.find((i) => i.action.kind === "link" && i.action.to === pathname);
     return hit?.id ?? null;
-  }, [pathname, activeModule, activeAdminSection, searchStr, sections, verPlacas]);
+  }, [pathname, activeModule, activeAdminSection, searchStr, sections]);
 
   // Cabeçalho clicável das seções (Meu perfil): AULAS E MATERIAIS
   // leva às galerias do módulo escolhido; SIMULADOS leva ao simulado do
@@ -702,7 +695,6 @@ export function AppShell() {
 
   const tabBarActiveId = (() => {
     if (cronogramaOpen && activeModule === "teorico") return "cronograma";
-    if (pathname === "/placas") return "placas";
     if (pathname === "/psicotecnico") return "psicotecnico";
     if (navContext === "simulado") {
       return activeModule === "psicotecnico" ? "psicotecnico" : "simulado";
@@ -714,30 +706,24 @@ export function AppShell() {
   })();
 
   // Título/contexto da topbar (mesma semântica de antes)
+  // Na Área do aluno a categoria já aparece na pílula de troca do topo
+  // (ex.: "Psicotécnico ⌄"); repetir no título duplicava o nome.
   const pageTitle =
     pathname === "/app"
-      ? activeModule === "psicotecnico"
-        ? "Psicotécnico"
-        : activeModule === "teorico"
-          ? "Feed"
-          : activeModule === "direcao"
-            ? "Direção Prática"
-             : ""
+      ? "Área do aluno"
       : pathname === "/biblioteca"
         ? "Feed"
         : pathname === "/infracoes"
           ? "Infrações do CTB"
           : pathname === "/simulado"
-            ? "Simulados"
+            ? placasNoSimulador
+              ? "Placas"
+              : "Simulados"
             : pathname === "/conquistas"
               ? "Conquistas"
               : pathname === "/admin"
                 ? "Admin"
-                : pathname === "/placas"
-                  ? placasEmTreino
-                    ? "Quiz de placas"
-                    : "Placas"
-                  : pathname === "/turbo"
+                : pathname === "/turbo"
                     ? "Revisão Turbo"
                     : pathname === "/mais-caem"
                       ? "Questões que mais caem"
@@ -749,16 +735,12 @@ export function AppShell() {
 
   const pageEyebrow =
     pathname === "/app"
-      ? "Área do aluno"
+      ? ""
       : pathname === "/biblioteca" || pathname === "/livro"
         ? "Feed"
         : pathname === "/infracoes"
           ? "Feed"
-          : pathname === "/placas"
-            ? placasEmTreino
-              ? "Simulados"
-              : "Feed"
-            : pathname === "/simulado" ||
+          : pathname === "/simulado" ||
                 pathname === "/psicotecnico" ||
                 pathname === "/conquistas" ||
                 pathname === "/turbo" ||
@@ -806,27 +788,31 @@ export function AppShell() {
                 </span>
               )
             }
+            afterLogo={
+              <>
+                {/* Categoria escrita + setinha, colada na logo (esquerda) */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="glass-pill flex h-10 items-center gap-1.5 px-3 text-sm font-bold text-primary transition-colors hover:text-foreground" aria-label="Trocar de categoria" title="Trocar de categoria">
+                    <span className="max-w-[110px] truncate">{activeModule === "hub" ? "Início" : activeModule === "teorico" ? "Teórico" : activeModule === "psicotecnico" ? "Psicotécnico" : "Prática"}</span>
+                    <ChevronDown className="h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="glass-strong w-56 border border-white/15 p-1.5">
+                  <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Trocar de categoria</p>
+                  <DropdownMenuItem onClick={() => void trocarCategoria("psicotecnico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Brain className="h-4 w-4" /><span className="flex-1">Psicotécnico</span>{activeModule === "psicotecnico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void trocarCategoria("teorico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><BookOpen className="h-4 w-4" /><span className="flex-1">Teórico</span>{activeModule === "teorico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void trocarCategoria("direcao")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Car className="h-4 w-4" /><span className="flex-1">Prática</span>{activeModule === "direcao" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "toxicologico" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Flame className="h-4 w-4" /><span className="flex-1">Toxicológico</span></DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "todas" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Video className="h-4 w-4" /><span className="flex-1">Feed — todas as categorias</span></DropdownMenuItem>
+                  <DropdownMenuItem onClick={goHome} className="flex items-center gap-2 cursor-pointer rounded-xl"><Home className="h-4 w-4" /><span className="flex-1">Início</span>{activeModule === "hub" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              </>
+            }
             right={
               <div className="flex items-center gap-2">
-                {/* Topo: logo + categoria atual + setinha para trocar de categoria */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button type="button" className="glass-pill flex h-10 items-center gap-1.5 px-3 text-sm font-bold text-primary transition-colors hover:text-foreground" aria-label="Trocar de categoria" title="Trocar de categoria">
-                      <span className="max-w-[110px] truncate">{activeModule === "hub" ? "Início" : activeModule === "teorico" ? "Teórico" : activeModule === "psicotecnico" ? "Psicotécnico" : "Prática"}</span>
-                      <ChevronDown className="h-4 w-4" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="glass-strong w-56 border border-white/15 p-1.5">
-                    <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Trocar de categoria</p>
-                    <DropdownMenuItem onClick={() => void trocarCategoria("psicotecnico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Brain className="h-4 w-4" /><span className="flex-1">Psicotécnico</span>{activeModule === "psicotecnico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => void trocarCategoria("teorico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><BookOpen className="h-4 w-4" /><span className="flex-1">Teórico</span>{activeModule === "teorico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => void trocarCategoria("direcao")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Car className="h-4 w-4" /><span className="flex-1">Prática</span>{activeModule === "direcao" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "toxicologico" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Flame className="h-4 w-4" /><span className="flex-1">Toxicológico</span></DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "todas" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Video className="h-4 w-4" /><span className="flex-1">Feed — todas as categorias</span></DropdownMenuItem>
-                    <DropdownMenuItem onClick={goHome} className="flex items-center gap-2 cursor-pointer rounded-xl"><Home className="h-4 w-4" /><span className="flex-1">Início</span>{activeModule === "hub" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
                 <button
                   type="button"
                   onClick={goHome}
@@ -836,15 +822,7 @@ export function AppShell() {
                 >
                   <Home className="h-4 w-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="glass-pill flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-                  aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
-                  title={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
-                >
-                  {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                </button>
+                {/* Sem lua aqui: claro/escuro fica dentro do Meu perfil */}
                 {user && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -1319,18 +1297,18 @@ export function AppShell() {
       {verComoUsuaria && (
         <button type="button" onClick={() => definirVerComo("admin")} className="fixed bottom-24 right-3 z-[999] rounded-full bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground shadow-2xl">👁 Vendo como Usuária · Voltar para Admin</button>
       )}
-        <div className={`transition-all duration-500 ${barraRecolhida ? "translate-y-24 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`} onPointerDown={() => agendarRecolherBarra(5)}>
-          <button type="button" onClick={() => setBarraRecolhida(true)} aria-label="Recolher a barra" title="Recolher a barra" className="fixed bottom-[92px] left-1/2 z-[70] flex h-6 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-primary/90 text-white shadow-lg cursor-pointer">⌄</button>
+        <div className={`transition-all duration-500 ${barraVisivel ? "translate-y-0 opacity-100" : "translate-y-24 opacity-0 pointer-events-none"}`}>
+          {!naTelaInicial && (
+            <button type="button" onClick={() => setBarraRecolhida(true)} aria-label="Recolher a barra" title="Recolher a barra" className="fixed bottom-[92px] left-1/2 z-[70] flex h-6 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-primary/90 text-white shadow-lg cursor-pointer">⌄</button>
+          )}
           <GlassTabBar
             items={filtrarTabBarPorAcesso(tabBarItems(activeModule), acesso)}
             activeId={tabBarActiveId}
-            onTab={(item) => { agendarRecolherBarra(5); runAction(item); }}
+            onTab={runAction}
           />
         </div>
-        {barraRecolhida && (
-          <button type="button" onClick={mostrarBarra} aria-label="Mostrar a barra" title="Mostrar a barra" className="fixed bottom-3 left-1/2 z-[70] flex h-11 w-14 -translate-x-1/2 flex-col items-center justify-center gap-[3px] rounded-full border border-white/40 bg-primary text-white shadow-2xl cursor-pointer">
-            <span className="h-[2.5px] w-5 rounded bg-white" /><span className="h-[2.5px] w-5 rounded bg-white" /><span className="h-[2.5px] w-5 rounded bg-white" />
-          </button>
+        {!naTelaInicial && barraRecolhida && (
+          <button type="button" onClick={mostrarBarra} aria-label="Mostrar a barra" title="Mostrar a barra" className="fixed bottom-3 left-1/2 z-[70] flex h-8 w-14 -translate-x-1/2 items-center justify-center rounded-full border border-white/40 bg-primary text-lg font-extrabold leading-none text-white shadow-2xl cursor-pointer">⌃</button>
         )}
       </>)}
 

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -8,7 +8,6 @@ import {
   type Question,
 } from "@/data/questions";
 import { Placa, type PlacaId } from "@/components/Placa";
-import { GateAcesso } from "@/components/GateAcesso";
 import { QuizPlacasMisto } from "@/components/QuizPlacasMisto";
 import { ImagemPlacaSemNome, ehPlacaSemNome } from "@/components/ImagemPlacaSemNome";
 import {
@@ -37,9 +36,18 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/placas")({
-  component: () => (<GateAcesso recurso="simulado" titulo="Placas de Trânsito"><PlacasTrainerPage /></GateAcesso>),
-  // O menu separa "Guia de placas" (conteúdo) de "Treino de placas" (simulado)
-  // — os dois apontam para esta rota e escolhem o modo por query param.
+  // Placas mora num lugar só: dentro do Simulador (decisão dela,
+  // 2026-12-21). Link antigo /placas?ver=... cai no hub de Placas do
+  // Simulador no mesmo modo — estudar, quiz de 4, quiz de 1, misto,
+  // quiz antigo e adaptativo, tudo acoplado lá dentro.
+  beforeLoad: ({ search }) => {
+    throw redirect({
+      to: "/simulado",
+      search: { placas: search.ver ?? "catalogo" },
+      replace: true,
+    });
+  },
+  component: () => null,
   validateSearch: (search: Record<string, unknown>): { ver?: ModoPlacas } => {
     const ver = search.ver;
     return ver === "catalogo" || ver === "simulado" || ver === "adaptativo" || ver === "misto" || ver === "quatro" || ver === "uma"
@@ -62,20 +70,12 @@ const SESSION_SIZE = 10;
 const STORAGE_KEY = "nexia:placas:weakness:v1";
 
 /** Modo de visualização da página (query param `ver`). */
-type ModoPlacas = "catalogo" | "simulado" | "adaptativo" | "misto" | "quatro" | "uma";
+export type ModoPlacas = "catalogo" | "simulado" | "adaptativo" | "misto" | "quatro" | "uma";
 type ViewMode = "catalog" | "jogo" | "adaptativo" | "misto" | "quatro" | "uma";
 
 const VIEW_POR_PARAM: Record<ModoPlacas, ViewMode> = {
   catalogo: "catalog",
   simulado: "jogo",
-  adaptativo: "adaptativo",
-  misto: "misto",
-  quatro: "quatro",
-  uma: "uma",
-};
-const PARAM_POR_VIEW: Record<ViewMode, ModoPlacas> = {
-  catalog: "catalogo",
-  jogo: "simulado",
   adaptativo: "adaptativo",
   misto: "misto",
   quatro: "quatro",
@@ -92,7 +92,7 @@ const OPCOES_PLACAS: {
   {
     modo: "catalog",
     emoji: "📖",
-    titulo: "Só ver as placas",
+    titulo: "Estudar placas",
     desc: `${CATALOGO.length} placas oficiais com imagem, código e significado — filtre por categoria.`,
   },
   {
@@ -104,14 +104,20 @@ const OPCOES_PLACAS: {
   {
     modo: "uma",
     emoji: "🧠",
-    titulo: "Quiz 1 placa",
+    titulo: "Quiz 1 placa (individual)",
     desc: "15 perguntas: 1 placa grande + 4 alternativas em texto.",
   },
   {
     modo: "misto",
     emoji: "🎲",
-    titulo: "Quiz misto",
+    titulo: "Quiz misto (múltiplo)",
     desc: "15 misturando 4 placas, 1 placa e placa em texto.",
+  },
+  {
+    modo: "jogo",
+    emoji: "🚸",
+    titulo: "Quiz das placas (antigo)",
+    desc: "O quiz antigo acoplado aqui: veja a placa e escolha o significado certo.",
   },
   {
     modo: "adaptativo",
@@ -211,9 +217,13 @@ function embaralhar<T>(arr: T[]): T[] {
 // PÁGINA
 // ==========================================
 
-function PlacasTrainerPage() {
-  const { ver } = Route.useSearch();
-  const navigate = useNavigate();
+export function PlacasHub({
+  modoInicial = "catalogo",
+  onVoltar,
+}: {
+  modoInicial?: ModoPlacas;
+  onVoltar?: () => void;
+}) {
   const [hydrated, setHydrated] = useState(false);
   const [weakness, setWeakness] = useState<WeaknessMap>({});
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -221,19 +231,13 @@ function PlacasTrainerPage() {
   const [selected, setSelected] = useState<number | null>(null);
   const [answers, setAnswers] = useState<(number | null)[]>([]);
   const [done, setDone] = useState(false);
-  // A URL é a fonte do modo: ?ver=catalogo (conteúdo) ou ?ver=simulado (quiz).
+  // Dentro do Simulador o modo é estado local do hub (sem sair da tela
+  // nem trocar de rota); o modo inicial vem de ?placas= no Simulador.
   const [viewMode, setViewMode] = useState<ViewMode>(
-    ver ? VIEW_POR_PARAM[ver] : "catalog",
+    VIEW_POR_PARAM[modoInicial] ?? "catalog",
   );
 
-  useEffect(() => {
-    if (ver) setViewMode(VIEW_POR_PARAM[ver]);
-  }, [ver]);
-
-  const trocarModo = (modo: ViewMode) => {
-    setViewMode(modo);
-    navigate({ to: "/placas", search: { ver: PARAM_POR_VIEW[modo] }, replace: true });
-  };
+  const trocarModo = (modo: ViewMode) => setViewMode(modo);
 
   // Filtro de categoria compartilhado entre catálogo e quiz (como no
   // souhabilitado: "Todas / Advertência / Regulamentação / Indicação").
@@ -349,7 +353,7 @@ function PlacasTrainerPage() {
       <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
         <div>
           <p className="text-xs uppercase tracking-widest text-primary-glow font-semibold flex items-center gap-2">
-            <TrafficCone className="h-4 w-4" /> Placas · {rotuloModo}
+            <TrafficCone className="h-4 w-4" /> Simulador · Placas · {rotuloModo}
           </p>
           <h1 className="text-2xl md:text-3xl font-display font-bold mt-1">
             Placas de <span className="gradient-text">trânsito</span>
@@ -383,8 +387,18 @@ function PlacasTrainerPage() {
         )}
       </div>
 
-      {/* Escolha o que fazer: ver as placas ou fazer o simulado */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-6">
+      {onVoltar && (
+        <button
+          type="button"
+          onClick={onVoltar}
+          className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+        >
+          ← Voltar ao Simulador
+        </button>
+      )}
+
+      {/* Escolha o que fazer: estudar ou fazer quiz — tudo neste hub */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-6">
         {OPCOES_PLACAS.map((o, i) => {
           const ativo = viewMode === o.modo;
           return (
