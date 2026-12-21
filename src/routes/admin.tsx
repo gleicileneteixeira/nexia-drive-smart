@@ -35,6 +35,7 @@ import { AdminWhatsAppFila } from "@/components/AdminWhatsAppFila";
 import { AdminFluxosPotentes } from "@/components/AdminFluxosPotentes";
 import { AdminAfiliadas } from "@/components/AdminAfiliadas";
 import { AdminParcerias } from "@/components/AdminParcerias";
+import { AdminLandingEditor } from "@/components/AdminLandingEditor";
 import { FileDrop, caminhoDaUrlPublica, nomeBaseParaBucket, uploadToBucket } from "@/components/FeedPostarForm";
 import { AdminPreTesteConvites } from "@/components/AdminPreTesteConvites";
 import { Button } from "@/components/ui/button";
@@ -204,7 +205,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
 
   const menuItems = [
     { id: "sales", label: "Vendas", icon: ShoppingBag },
-    { id: "users", label: "Pessoas", icon: Users },
+    { id: "users", label: "Usuários", icon: Users },
     { id: "questoes", label: "Questões", icon: ListChecks },
     { id: "ratings", label: "Avaliações", icon: Star },
     { id: "settings", label: "Configurações", icon: Settings },
@@ -222,6 +223,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "parcerias", label: "Parcerias", icon: Sparkles },
     { id: "espelho", label: "Simulado para live", icon: Video },
     { id: "ferramentas", label: "Ferramentas", icon: Sparkles },
+    { id: "landing", label: "Tela de início", icon: Sparkles },
   ];
 
   // Central: uma entrada só, com as funções antigas agrupadas dentro.
@@ -231,11 +233,11 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
   const centralGroups = [
     { id: "central", label: "Central", icon: BarChart3, tabs: ["central", "ratings"] },
     { id: "sales", label: "Vendas", icon: ShoppingBag, tabs: ["sales", "oferta", "afiliadas"] },
-    { id: "users", label: "Pessoas", icon: Users, tabs: ["users"] },
+    { id: "users", label: "Usuários", icon: Users, tabs: ["users"] },
     { id: "questoes", label: "Questões", icon: ListChecks, tabs: ["questoes", "preteste", "maiserradas", "detran", "mig", "espelho"] },
     { id: "fluxos", label: "Fluxos", icon: Sparkles, tabs: ["fluxos", "whatsappfila"] },
     { id: "parcerias", label: "Parcerias", icon: Sparkles, tabs: ["parcerias"] },
-    { id: "settings", label: "Configurações", icon: Settings, tabs: ["settings", "ferramentas"] },
+    { id: "settings", label: "Configurações", icon: Settings, tabs: ["settings", "landing", "ferramentas"] },
   ].filter((g) => isSuper || !["fluxos", "parcerias"].includes(g.id));
   const subItems = [...menuItems, ...(isSuper ? superItems : [])].filter((m) =>
     centralGroups.find((g) => g.tabs.includes(tab))?.tabs.includes(m.id),
@@ -333,6 +335,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
           {tab === "settings" && <SettingsPanel />}
           {tab === "questoes" && <QuestionsPanel />}
           {tab === "ferramentas" && isSuper && <FerramentasPanel goTab={goTab} />}
+          {tab === "landing" && isSuper && <AdminLandingEditor />}
           {tab === "detran" && <AdminDetranStats />}
           {tab === "mig" && <AdminMigPreview />}
           {tab === "preteste" && isSuper && <PreTestePanel />}
@@ -389,11 +392,24 @@ function MetodoPagamentoBadge({ metodo }: { metodo: MetodoPagamento }) {
   );
 }
 
+// WhatsApp real: só monta o link com número brasileiro válido.
+// 10/11 dígitos = DDD + número (põe o 55); 12/13 começando com 55 já tem país.
+// DDD 55 com 11 dígitos NÃO é código do país — também ganha o 55 na frente.
 function phoneForWhatsApp(phone: string | null): string {
   if (!phone) return "";
   const digits = phone.replace(/\D/g, "");
-  if (!digits) return "";
-  return digits.startsWith("55") ? digits : "55" + digits;
+  if (digits.length === 10 || digits.length === 11) return "55" + digits;
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) return digits;
+  return "";
+}
+
+function formatPhoneBR(phone: string | null): string {
+  const wa = phoneForWhatsApp(phone);
+  if (!wa) return phone ?? "—";
+  const d = wa.slice(2);
+  return d.length === 11
+    ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+    : `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
 }
 
 function dayKey(iso: string): string {
@@ -616,7 +632,7 @@ function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string
     pessoa?: "pendentes";
   }> = [
     { label: "Pagos sem acesso", value: metrics.paidWithoutAccess, tab: "users" },
-    { label: "Pessoas pendentes", value: metrics.pendingUsers, tab: "users", pessoa: "pendentes" },
+    { label: "Usuários pendentes", value: metrics.pendingUsers, tab: "users", pessoa: "pendentes" },
     ...(isSuper ? [
       {
         label: "Pendentes de recuperação (com telefone p/ chamar)",
@@ -649,7 +665,7 @@ function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string
   ];
   const shortcuts = [
     ["sales", "Vendas e pagamentos", "Quem pagou, método, pacote e mensagem"],
-    ["users", "Pessoas", "Leads e compradores numa tela só: busca, datas, senha, acesso e WhatsApp"],
+    ["users", "Usuários", "Leads e compradores numa tela só: busca, datas, senha, acesso e WhatsApp"],
     ["questoes", "Questões", "Banco, edição e importação"],
     ...(isSuper ? [
       ["preteste", "Pré-teste", "Links e convites"],
@@ -670,7 +686,7 @@ function CentralPanel({ isSuper, goTab }: { isSuper: boolean; goTab: (id: string
       <header className="glass rounded-2xl p-4 sm:p-5">
         <p className="text-xs font-bold uppercase tracking-wider text-primary">Super admin</p>
         <h1 className="font-display text-2xl sm:text-3xl font-bold">Central</h1>
-        <p className="text-sm text-muted-foreground mt-1">Só o que precisa de atenção e os atalhos. Gráficos e números de vendas/pessoas ficam nas telas Vendas e Pessoas.</p>
+        <p className="text-sm text-muted-foreground mt-1">Só o que precisa de atenção e os atalhos. Gráficos e números de vendas/usuários ficam nas telas Vendas e Usuários.</p>
       </header>
 
       <section className="glass rounded-2xl p-4">
@@ -1079,11 +1095,16 @@ function IndiceVideosPanel() {
 }
 
 export function SalesPanel() {
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  // Padrão dela: abre só em Hoje. Outros períodos continuam como opção.
+  const hojeISO = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  const [dateFrom, setDateFrom] = useState(hojeISO);
+  const [dateTo, setDateTo] = useState(hojeISO);
   const [showBestDays, setShowBestDays] = useState(false);
   // Preset ativo (para destacar o botão); null = período personalizado (De/Até)
-  const [activePreset, setActivePreset] = useState<string | null>("tudo");
+  const [activePreset, setActivePreset] = useState<string | null>("hoje");
   const salesFn = useServerFn(getSalesReport);
 
   const { data, isLoading } = useQuery({
@@ -1272,7 +1293,7 @@ export function SalesPanel() {
           })}
         </div>
         <p className="text-xs text-muted-foreground ml-auto">
-          Vendas confirmadas no período escolhido. Pessoas ficam na tela Pessoas.
+          Vendas confirmadas no período escolhido. Usuários ficam na tela Usuários.
         </p>
       </div>
 
@@ -1426,7 +1447,7 @@ export function SalesPanel() {
       <FunilSitePanel />
       <div className="glass rounded-2xl p-4">
         <h2 className="font-display font-bold mb-1">Procurando uma pessoa?</h2>
-        <p className="text-sm text-muted-foreground">Aqui em Vendas ficam só números, gráficos e o funil. A lista de pessoas (leads e compradores, com datas, pacote, pagamento, senha, acesso e WhatsApp) fica na tela <strong>Pessoas</strong>.</p>
+        <p className="text-sm text-muted-foreground">Aqui em Vendas ficam só números, gráficos e o funil. A lista de usuários (leads e compradores, com datas, pacote, pagamento, senha, acesso e WhatsApp) fica na tela <strong>Usuários</strong>.</p>
       </div>
     </div>
   );
@@ -3386,51 +3407,32 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   }
 
   return (
-    <div className="glass rounded-2xl p-3 sm:p-4 space-y-4 min-w-0 overflow-hidden">
-      <div>
-        <h2 className="font-display font-bold">Pessoas</h2>
-        <p className="text-xs text-muted-foreground">Leads e compradores numa tela só. Alguém chamou? Busque pelo nome, e-mail, telefone ou CPF e resolva senha, acesso ou WhatsApp na mesma linha — sem procurar em outra tela.</p>
-      </div>
-      <div className="relative">
-        <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input id="search" aria-label="Buscar pessoa por nome, e-mail, telefone ou CPF" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          placeholder="Buscar pessoa: nome, e-mail, telefone ou CPF" className="pl-9 pr-11 h-11 text-base" />
-        {search && (
-          <button type="button" aria-label="Limpar busca" title="Limpar busca"
-            onClick={() => { setSearch(""); setPage(1); }}
-            className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full text-lg font-bold text-muted-foreground hover:bg-muted hover:text-foreground">×</button>
-        )}
-      </div>
-      {search.trim() && !isLoading && (
-        <p className="text-sm font-semibold" role="status">
-          {filtered.length === 0
-            ? <>Ninguém encontrado para “{search.trim()}”. Confira o e-mail/nome ou toque no × para limpar.</>
-            : filtered.length === 1
-              ? <>1 pessoa encontrada para “{search.trim()}”.</>
-              : <>{filtered.length} pessoas encontradas para “{search.trim()}”.</>}
-        </p>
-      )}
+    <div className="glass rounded-2xl p-3 sm:p-4 space-y-3 min-w-0 overflow-hidden">
+      {/* Ordem do topo: 1 controles coloridos com quantidade,
+          2 setinha dos filtros, 3 lupa de busca, 4 contatos.
+          Sem escrita ocupando espaço; nome completo no hover. */}
       {/* Atalhos com a cor de cada categoria, no mesmo visual atual
           (pílula rounded-full); selecionado preenche com a cor dela. */}
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar pessoas">
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar usuários">
         {([
           ["todos", "Todos", "border-primary/40 bg-primary/10 text-primary", "border-primary bg-primary text-primary-foreground"],
-          ["leads", "Leads · só cadastrou", "border-pink-500/40 bg-pink-500/10 text-pink-600 dark:text-pink-300", "border-pink-500 bg-pink-500 text-white"],
-          ["compradores", "Compradores · pagou", "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300", "border-emerald-500 bg-emerald-500 text-white"],
-          ["pendentes", "Pendentes · escolheu, não pagou", "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300", "border-amber-500 bg-amber-500 text-white"],
+          ["leads", "Leads", "border-pink-500/40 bg-pink-500/10 text-pink-600 dark:text-pink-300", "border-pink-500 bg-pink-500 text-white"],
+          ["compradores", "Compradores", "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300", "border-emerald-500 bg-emerald-500 text-white"],
+          ["pendentes", "Pendentes", "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300", "border-amber-500 bg-amber-500 text-white"],
           ["sem_senha", "Sem senha", "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-300", "border-red-500 bg-red-500 text-white"],
           ["bloqueados", "Bloqueados", "border-zinc-500/40 bg-zinc-500/10 text-zinc-600 dark:text-zinc-300", "border-zinc-500 bg-zinc-500 text-white"],
         ] as const).map(([id, label, cor, corAtiva]) => (
           <button key={id} type="button" role="tab" aria-selected={pessoaFilter === id}
+            title={label} aria-label={label}
             onClick={() => { setPessoaFilter(id); setPage(1); }}
-            className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold",
+            className={cn("rounded-full border px-2.5 py-1 text-xs font-semibold",
               pessoaFilter === id ? corAtiva : cor)}>
             {label} <span className="tabular-nums opacity-80">({pessoaCounts[id].toLocaleString("pt-BR")})</span>
           </button>
         ))}
       </div>
-      <details className="rounded-xl border border-border/40 px-3 py-2">
-        <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">Filtros avançados (ocupação, motivo, senha, situação, compra, pagamento e datas)</summary>
+      <details className="rounded-xl border border-border/40 px-2 py-1.5">
+        <summary aria-label="Filtros avançados" title="Filtros avançados: ocupação, motivo, senha, situação, compra, pagamento e datas" className="flex h-7 w-7 cursor-pointer list-none items-center justify-center rounded-full border border-violet-500/40 bg-violet-500/10 text-violet-600 dark:text-violet-300 [&::-webkit-details-marker]:hidden"><ChevronDown className="h-4 w-4" /></summary>
       <div className="flex flex-wrap items-end gap-3 pt-3">
         <div className="min-w-[160px]">
           <Label className="text-xs">Situação</Label>
@@ -3513,39 +3515,74 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3 border-t border-border/20 pt-3">
-        <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold self-center">Filtro por data</p>
-        <div>
-          <Label className="text-xs">Cadastro de</Label>
-          <Input type="date" value={createdFrom} onChange={(e) => { setCreatedFrom(e.target.value); setPage(1); }} className="w-40" />
+      {/* Filtro por data recolhido atrás da setinha: abre só ao clicar,
+          compacto. Bolinha com a quantidade avisa quando há data ativa,
+          para o filtro não ficar escondido e esquecido. */}
+      <details className="border-t border-border/20 pt-2 [&[open]>summary_.setinha-data]:rotate-180">
+        <summary aria-label="Filtro por data" title="Filtro por data: cadastro, expiração e compra"
+          className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-600 dark:text-sky-300 [&::-webkit-details-marker]:hidden">
+          <CalendarClock className="h-3.5 w-3.5" />
+          Datas
+          {(createdFrom || createdTo || expiresFrom || expiresTo || purchaseFrom || purchaseTo) && (
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-bold tabular-nums text-white">
+              {[createdFrom, createdTo, expiresFrom, expiresTo, purchaseFrom, purchaseTo].filter(Boolean).length}
+            </span>
+          )}
+          <ChevronDown className="setinha-data h-3.5 w-3.5 transition-transform" />
+        </summary>
+        <div className="flex flex-wrap items-end gap-2 pt-2">
+          <div>
+            <Label className="text-xs">Cadastro de</Label>
+            <Input type="date" value={createdFrom} onChange={(e) => { setCreatedFrom(e.target.value); setPage(1); }} className="h-9 w-36" />
+          </div>
+          <div>
+            <Label className="text-xs">Cadastro até</Label>
+            <Input type="date" value={createdTo} onChange={(e) => { setCreatedTo(e.target.value); setPage(1); }} className="h-9 w-36" />
+          </div>
+          <div>
+            <Label className="text-xs">Expiração de</Label>
+            <Input type="date" value={expiresFrom} onChange={(e) => { setExpiresFrom(e.target.value); setPage(1); }} className="h-9 w-36" />
+          </div>
+          <div>
+            <Label className="text-xs">Expiração até</Label>
+            <Input type="date" value={expiresTo} onChange={(e) => { setExpiresTo(e.target.value); setPage(1); }} className="h-9 w-36" />
+          </div>
+          <div>
+            <Label className="text-xs">Compra de</Label>
+            <Input type="date" value={purchaseFrom} onChange={(e) => { setPurchaseFrom(e.target.value); setPage(1); }} className="h-9 w-36" />
+          </div>
+          <div>
+            <Label className="text-xs">Compra até</Label>
+            <Input type="date" value={purchaseTo} onChange={(e) => { setPurchaseTo(e.target.value); setPage(1); }} className="h-9 w-36" />
+          </div>
+          {(createdFrom || createdTo || expiresFrom || expiresTo || purchaseFrom || purchaseTo) && (
+            <Button variant="ghost" size="sm" onClick={() => { setCreatedFrom(""); setCreatedTo(""); setExpiresFrom(""); setExpiresTo(""); setPurchaseFrom(""); setPurchaseTo(""); setPage(1); }}>
+              Limpar datas
+            </Button>
+          )}
         </div>
-        <div>
-          <Label className="text-xs">Cadastro até</Label>
-          <Input type="date" value={createdTo} onChange={(e) => { setCreatedTo(e.target.value); setPage(1); }} className="w-40" />
-        </div>
-        <div>
-          <Label className="text-xs">Expiração de</Label>
-          <Input type="date" value={expiresFrom} onChange={(e) => { setExpiresFrom(e.target.value); setPage(1); }} className="w-40" />
-        </div>
-        <div>
-          <Label className="text-xs">Expiração até</Label>
-          <Input type="date" value={expiresTo} onChange={(e) => { setExpiresTo(e.target.value); setPage(1); }} className="w-40" />
-        </div>
-        <div>
-          <Label className="text-xs">Compra de</Label>
-          <Input type="date" value={purchaseFrom} onChange={(e) => { setPurchaseFrom(e.target.value); setPage(1); }} className="w-40" />
-        </div>
-        <div>
-          <Label className="text-xs">Compra até</Label>
-          <Input type="date" value={purchaseTo} onChange={(e) => { setPurchaseTo(e.target.value); setPage(1); }} className="w-40" />
-        </div>
-        {(createdFrom || createdTo || expiresFrom || expiresTo || purchaseFrom || purchaseTo) && (
-          <Button variant="ghost" size="sm" onClick={() => { setCreatedFrom(""); setCreatedTo(""); setExpiresFrom(""); setExpiresTo(""); setPurchaseFrom(""); setPurchaseTo(""); setPage(1); }}>
-            Limpar datas
-          </Button>
+      </details>
+      </details>
+
+      <div className="relative w-full max-w-[340px]">
+        <Search className="h-4 w-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <Input id="search" aria-label="Buscar usuário por nome, e-mail, telefone ou CPF" title="Buscar por nome, e-mail, telefone ou CPF" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+          placeholder="Buscar usuário…" className="pl-8 pr-9 h-9 text-sm" />
+        {search && (
+          <button type="button" aria-label="Limpar busca" title="Limpar busca"
+            onClick={() => { setSearch(""); setPage(1); }}
+            className="absolute right-1 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full text-base font-bold text-muted-foreground hover:bg-muted hover:text-foreground">×</button>
         )}
       </div>
-      </details>
+      {search.trim() && !isLoading && (
+        <p className="text-sm font-semibold" role="status">
+          {filtered.length === 0
+            ? <>Ninguém encontrado para “{search.trim()}”. Confira o e-mail/nome ou toque no × para limpar.</>
+            : filtered.length === 1
+              ? <>1 usuário encontrado para “{search.trim()}”.</>
+              : <>{filtered.length} usuários encontrados para “{search.trim()}”.</>}
+        </p>
+      )}
 
       <div className="text-xs text-muted-foreground">
         {isLoading ? "Carregando…" : (
@@ -3653,7 +3690,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
               </div>
               <p className="text-muted-foreground">Cadastro: {fmtDataHora(u.created_at)} · Compra: {sale ? fmtDataHora(sale.created_at) : "sem compra"}</p>
               <p className="break-all">{u.email ?? "—"}</p>
-              <p>{u.phone ?? "—"}{u.cpf ? ` · CPF ${u.cpf}` : ""}</p>
+              <p>{formatPhoneBR(u.phone)}{u.cpf ? ` · CPF ${u.cpf}` : ""}</p>
               {sale && <p>{salesPlanLabel(sale.plan_type)} · {currency.format(sale.amount ?? 0)} · {sale.status === "CONCLUIDA" ? "Pago" : sale.status} · Acesso: {sale.acesso_liberado === null ? "Sem registro" : sale.acesso_liberado ? "Liberado" : "Não liberado"} · Mensagem: {{ enviada: "Enviada", pendente: "Pendente", falhou: "Falhou", sem_registro: "Sem registro" }[sale.mensagem_compra]}</p>}
               <div className="rounded-lg bg-muted/30 px-2.5 py-2 space-y-1">
                 <p><strong>Pacote:</strong> {pacoteLabel(pacotesUsuarios[u.id], isPaid(u))}</p>
@@ -3667,8 +3704,8 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
               <p className="text-muted-foreground">{u.employment_status === "outro" ? `Outro: ${u.employment_other ?? ""}` : EMPLOYMENT_LABELS[u.employment_status ?? ""] ?? (u.employment_status ?? "—")} · {comoConheceuLabel(u.como_conheceu)} · Expira: {u.expires_at ? new Date(u.expires_at).toLocaleDateString("pt-BR") : "—"}</p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {wa ? (
-                  <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-success bg-success/10 border border-success/30 px-2.5 py-1 rounded-full">
-                    <MessageCircle className="h-3.5 w-3.5" /> Chamar no WhatsApp
+                  <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label={`Abrir conversa no WhatsApp com ${u.display_name ?? "usuário"}`} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-bold text-white bg-[#25d366] px-3 py-1.5 rounded-full shadow-sm active:scale-[0.98]">
+                    <MessageCircle className="h-4 w-4" /> Abrir WhatsApp
                   </a>
                 ) : <span className="text-[11px] text-muted-foreground self-center">Sem telefone</span>}
                 <Button size="sm" onClick={() => setAcessoTarget(u)}><BadgeDollarSign className="h-3.5 w-3.5 mr-1" /> Acesso e pagamento</Button>
@@ -3689,9 +3726,11 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
         {!isLoading && filtered.length === 0 && <p className="text-center text-muted-foreground py-6 text-sm">Nenhum usuário encontrado.</p>}
       </div>
 
-      {/* Computador: tabela única inteira na tela, datas no começo */}
-      <div className="hidden md:block rounded-lg border border-border/40 overflow-x-auto">
-        <table className="w-full min-w-[1080px] table-fixed text-xs leading-snug">
+      {/* Computador: tabela com rolagem horizontal própria, sem espremer
+          as colunas nem estourar a tela; datas no começo. */}
+      <p className="hidden md:block text-[11px] text-muted-foreground -mb-2">↔ Arraste a tabela para o lado para ver todas as colunas.</p>
+      <div className="hidden md:block max-w-full rounded-lg border border-border/40 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
+        <table className="w-full min-w-[1280px] table-fixed text-[13px] leading-snug">
           <colgroup>
             <col className="w-[2.5%]" /><col className="w-[6.5%]" /><col className="w-[6.5%]" />
             <col className="w-[8%]" /><col className="w-[11%]" /><col className="w-[9%]" />
@@ -3736,13 +3775,15 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                   </td>
                   <td className="px-1 py-1.5">{sale ? <MetodoPagamentoBadge metodo={sale.metodo_pagamento} /> : "—"}</td>
                   <td className="px-1 py-1.5 break-words">{sale ? currency.format(sale.amount ?? 0) : "—"}</td>
-                  <td className="px-1 py-1.5 break-words">
-                    {u.phone ?? "—"}
-                    {wa && (
-                      <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-success bg-success/10 border border-success/30 px-1.5 py-0.5 rounded-full" title={`Chamar ${u.display_name ?? "cliente"} no WhatsApp`}>
-                        <MessageCircle className="h-3 w-3" /> Chamar
+                  <td className="px-1 py-1.5 whitespace-nowrap">
+                    {wa ? (
+                      <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer"
+                        aria-label={`Abrir conversa no WhatsApp com ${u.display_name ?? "usuário"}`}
+                        title={`Abrir conversa no WhatsApp com ${u.display_name ?? "usuário"}`}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#25d366] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm hover:brightness-95 active:scale-[0.98]">
+                        <MessageCircle className="h-3.5 w-3.5 shrink-0" /> {formatPhoneBR(u.phone)}
                       </a>
-                    )}
+                    ) : <span className="text-muted-foreground">{u.phone ? `${u.phone} (conferir)` : "sem telefone"}</span>}
                   </td>
                   <td className="px-1 py-1.5"><span className={`inline-flex rounded-full border px-2 py-0.5 font-bold ${isPaid(u) && u.status === "ativo" ? "text-success bg-success/10 border-success/30" : u.status === "ativo" ? "text-warning bg-warning/10 border-warning/30" : "text-muted-foreground bg-muted/40 border-border/40"}`}>{motivoAcessoLabel(u, isPaid(u))}</span></td>
                   <td className="px-1 py-1.5"><BlockStatusSelect user={u} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} /></td>

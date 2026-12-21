@@ -24,7 +24,10 @@ export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: Con
   const unicos = [...new Set(itens)];
   if (!unicos.length || unicos.some((i) => !permitidos.includes(i))) return null;
   if (unicos.includes("kit") && unicos.length > 1) return null;
-  if (!unicos.includes("kit") && !unicos.includes("simulado")) return null;
+  // Base obrigatória: kit, simulado, teórico ou psicotécnico.
+  if (!unicos.some((i) => ["kit","simulado","teorico","psicotecnico"].includes(i))) return null;
+  // Pré-teste R$19,90 nunca sozinho: só com simulado/teórico/kit.
+  if (unicos.includes("preteste") && !unicos.some((i) => ["kit","simulado","teorico"].includes(i))) return null;
   const subtotal = totalServidor(unicos, cfg);
   if (subtotal === null || subtotal <= 0) return null;
   // Código da live SÓ libera o Kit a R$29,90: nenhum desconto extra,
@@ -36,7 +39,7 @@ export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: Con
 export const planTypeOferta = (itens: ItemOferta[]) => `oferta:${itens.join("+")}`;
 export function itensDoPlanType(planType: string | null | undefined): ItemOferta[] {
   if (!planType?.startsWith("oferta:")) return ["kit"];
-  const validos: ItemOferta[] = ["kit", "simulado", "material", "grupo"];
+  const validos: ItemOferta[] = ["kit", "simulado", "material", "grupo", "psicotecnico", "teorico", "preteste"];
   return planType.slice(7).split("+").filter((i): i is ItemOferta => validos.includes(i as ItemOferta));
 }
 

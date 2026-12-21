@@ -3,7 +3,7 @@
 // follow-up da oferta. Desligado = venda simples atual (Kit R$29,90 tudo).
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { CONFIG_PADRAO, parseConfig, gerarCodigoLive, valorTemporarioAtivo, aplicarValorTemporario, type ConfigOferta, type Cupom } from "@/lib/oferta-24h";
+import { CONFIG_PADRAO, parseConfig, gerarCodigoLive, valorTemporarioAtivo, aplicarValorTemporario, validarJanelaFollowup, validarDuracaoCodigoLive, expiracaoCodigoLive, codigoLiveExpirado, type ConfigOferta, type Cupom } from "@/lib/oferta-24h";
 import { listarFollowupOferta, statusFollowupOferta } from "@/lib/followup-oferta.server";
 import { PreviaOferta } from "@/components/PreviaOferta";
 
@@ -14,6 +14,9 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
   const [msg, setMsg] = useState("");
   const [logs, setLogs] = useState<any[]>([]);
   const [statusFu, setStatusFu] = useState<any>(null);
+  const [duracaoInput, setDuracaoInput] = useState("");
+  const [agoraTick, setAgoraTick] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setAgoraTick(Date.now()), 30_000); return () => clearInterval(id); }, []);
   useEffect(() => { statusFollowupOferta().then(setStatusFu).catch(() => {}); }, []);
   async function carregarLogs() { try { setLogs(await listarFollowupOferta({ data: { limit: 200 } })); } catch (e: any) { setMsg(`Erro logs: ${e.message}`); } }
   const setMarco = (i: number, patch: object) => setCfg({ ...cfg, followup: { ...cfg.followup, marcos: cfg.followup.marcos.map((m, j) => j === i ? { ...m, ...patch } : m) } });
@@ -22,7 +25,7 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
       .then(({ data }) => {
         const m = Object.fromEntries((data ?? []).map((r: any) => [r.key, r.value]));
         if (m.oferta_24h) setCfg(parseConfig(JSON.parse(m.oferta_24h)));
-        if (m.cupom_live) setCupom(JSON.parse(m.cupom_live));
+        if (m.cupom_live) { const c = JSON.parse(m.cupom_live); setCupom(c); setDuracaoInput(c.duracaoHoras ? String(c.duracaoHoras) : ""); }
       });
   }, []);
   async function gravarCupom(novo: Cupom) {
@@ -31,14 +34,42 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
       .upsert([{ key: "cupom_live", value: JSON.stringify(novo) }], { onConflict: "key" });
     setMsg(error ? `Erro: ${error.message}` : novo.ativo ? `Código da live LIGADO: ${novo.codigo} — dita esse na live.` : "Código da live desligado e apagado.");
   }
-  const ligarLive = () => gravarCupom({ codigo: gerarCodigoLive(), tipo: "fixo", valor: 0, ativo: true, maxUsos: null, usos: 0 });
-  const desligarLive = () => gravarCupom({ codigo: "", tipo: "fixo", valor: 0, ativo: false, maxUsos: null, usos: 0 });
+  const ligarLive = () => {
+    const erroDuracao = validarDuracaoCodigoLive(duracaoInput);
+    if (erroDuracao) { setMsg(`Erro: ${erroDuracao}`); return; }
+    const duracaoHoras = duracaoInput.trim() === "" || Number(duracaoInput) === 0 ? null : Number(duracaoInput);
+    const agora = new Date();
+    void gravarCupom({ codigo: gerarCodigoLive(), tipo: "fixo", valor: 0, ativo: true, maxUsos: null, usos: 0,
+      duracaoHoras, criadoEm: agora.toISOString(), expiraEm: expiracaoCodigoLive(duracaoHoras, agora) });
+  };
+  const salvarDuracao = () => {
+    const erroDuracao = validarDuracaoCodigoLive(duracaoInput);
+    if (erroDuracao) { setMsg(`Erro: ${erroDuracao} Nada foi salvo.`); return; }
+    const duracaoHoras = duracaoInput.trim() === "" || Number(duracaoInput) === 0 ? null : Number(duracaoInput);
+    void gravarCupom({ ...cupom, duracaoHoras, expiraEm: expiracaoCodigoLive(duracaoHoras) });
+  };
+  const desligarLive = () => gravarCupom({ codigo: "", tipo: "fixo", valor: 0, ativo: false, maxUsos: null, usos: 0, duracaoHoras: null, criadoEm: null, expiraEm: null });
   async function salvar() {
+    const erroJanela = validarJanelaFollowup(cfg.followup.horaInicio, cfg.followup.horaFim);
+    if (erroJanela) { setMsg(`Erro: ${erroJanela} Nada foi salvo.`); return; }
     const { error } = await supabase.from("app_settings").upsert([
       { key: "oferta_24h", value: JSON.stringify(cfg) },
       { key: "cupom_live", value: JSON.stringify(cupom) },
     ], { onConflict: "key" });
-    setMsg(error ? `Erro: ${error.message}` : "Salvo ✅");
+    if (error) { setMsg(`Erro: ${error.message}`); return; }
+    try {
+      const { data } = await supabase.from("app_settings").select("value").eq("key", "gestao_potente_fluxos").maybeSingle();
+      if (data?.value) {
+        const gestao = JSON.parse(data.value);
+        gestao.horaInicio = cfg.followup.horaInicio; gestao.horaFim = cfg.followup.horaFim;
+        const { error: erroSync } = await supabase.from("app_settings")
+          .upsert([{ key: "gestao_potente_fluxos", value: JSON.stringify(gestao) }], { onConflict: "key" });
+        if (erroSync) throw erroSync;
+      }
+      setMsg("Salvo ✅");
+    } catch (e: any) {
+      setMsg(`Salvo na oferta, mas o horário não sincronizou com os Fluxos: ${e.message}`);
+    }
   }
   const num = (v: string) => { const n = parseFloat(v.replace(",", ".")); return Number.isFinite(n) ? n : null; };
   return (
@@ -95,10 +126,12 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
         </div>
         </label>
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <label>Enviar das (h)<input type="number" disabled className="border rounded px-2 py-1 w-full opacity-70" value={8} /></label>
-          <label>Até (h)<input type="number" disabled className="border rounded px-2 py-1 w-full opacity-70" value={20} /></label>
+          <label>Enviar das (h)<input type="number" min={0} max={23} className="border rounded px-2 py-1 w-full" value={cfg.followup.horaInicio}
+            onChange={(e) => setCfg({ ...cfg, followup: { ...cfg.followup, horaInicio: Number(e.target.value) } })} /></label>
+          <label>Até (h)<input type="number" min={1} max={24} className="border rounded px-2 py-1 w-full" value={cfg.followup.horaFim}
+            onChange={(e) => setCfg({ ...cfg, followup: { ...cfg.followup, horaFim: Number(e.target.value) } })} /></label>
         </div>
-        <p className="text-xs opacity-70">Conversão só das 08h às 20h (Brasília), fixo. Compra e reset de senha vão a qualquer hora. Duas chamadas: 15 min após o cadastro e faltando 1h15 para acabar. Variáveis no texto: {"{nome}"} {"{tempo}"} {"{link}"}. Para ao comprar; nunca duplica marco.</p>
+        <p className="text-xs opacity-70">Horário fixo do follow-up, editável (padrão das 08h às 20h, Brasília) — salvar grava e sincroniza com os Fluxos. Compra e reset de senha vão a qualquer hora. Duas chamadas: 15 min após o cadastro e faltando 1h15 para acabar. Variáveis no texto: {"{nome}"} {"{tempo}"} {"{link}"}. Para ao comprar; nunca duplica marco.</p>
         {cfg.followup.marcos.map((m, i) => (
           <div key={m.marco} className="rounded-lg border p-3 space-y-2 text-sm">
             <div className="flex items-center gap-3">
@@ -126,6 +159,25 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
         {cupom.ativo && cupom.codigo && (
           <p className="text-center text-3xl font-black tracking-[0.3em] rounded-xl border-2 border-dashed py-3">{cupom.codigo}</p>
         )}
+        <div className="flex flex-wrap items-end gap-2 text-sm">
+          <label className="font-semibold">Duração do código (horas)
+            <input type="number" min={0} max={720} step={0.5} placeholder="0 = até desligar"
+              className="ml-2 w-36 rounded border px-2 py-1" value={duracaoInput}
+              onChange={(e) => setDuracaoInput(e.target.value)} />
+          </label>
+          {cupom.ativo && <button type="button" onClick={salvarDuracao}
+            className="rounded-lg bg-pink-600 px-3 py-1.5 font-bold text-white">Salvar duração (vale a partir de agora)</button>}
+          <span className="text-xs opacity-70">Vazio ou 0 = sem prazo, vale até você desligar (padrão de hoje).</span>
+        </div>
+        {cupom.ativo && (
+          <p className={`rounded-xl border px-3 py-2 text-sm font-semibold ${codigoLiveExpirado(cupom, new Date(agoraTick)) ? "border-red-400 text-red-500" : "border-green-400"}`}>
+            {cupom.expiraEm
+              ? codigoLiveExpirado(cupom, new Date(agoraTick))
+                ? `⏰ Código EXPIRADO em ${new Date(cupom.expiraEm).toLocaleString("pt-BR")} — não vale mais. Gere outro ou desligue.`
+                : `⏰ Relógio do código: expira em ${new Date(cupom.expiraEm).toLocaleString("pt-BR")} · faltam ${Math.floor((new Date(cupom.expiraEm).getTime() - agoraTick) / 3600_000)}h ${String(Math.floor(((new Date(cupom.expiraEm).getTime() - agoraTick) % 3600_000) / 60_000)).padStart(2, "0")}min`
+              : "⏰ Relógio do código: sem prazo — vale até você desligar."}
+          </p>
+        )}
         <div className="flex gap-2">
           <button type="button" className="rounded-lg bg-success text-white px-4 py-2 font-bold" onClick={ligarLive}>
             {cupom.ativo ? "Gerar outro código" : "🔴 Ligar código da live"}</button>
@@ -133,7 +185,7 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
         </div>
       </div>
       <div className="flex gap-2 items-center"><button className="rounded-lg bg-primary text-primary-foreground px-4 py-2" onClick={salvar}>Salvar</button><PreviaOferta /></div>
-      {msg && <p className="text-sm">{msg}</p>}
+      {msg && <p className={`text-sm font-semibold ${msg.startsWith("Erro") || msg.includes("não sincronizou") ? "text-red-500" : ""}`}>{msg}</p>}
     </div>
   );
 }

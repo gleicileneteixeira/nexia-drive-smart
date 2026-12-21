@@ -15,6 +15,7 @@ import { RankingUsuarios } from "@/components/RankingUsuarios";
 import { PreTesteDiaCard } from "@/components/PreTesteDiaCard";
 import { GrupoInicioCard } from "@/components/GrupoInicioCard";
 import { RankingReprovacaoEstado } from "@/components/RankingReprovacaoEstado";
+import { CombosOfertaCard } from "@/components/CombosOfertaCard";
 import { ScoreProntidao } from "@/components/ScoreProntidao";
 import { HCarousel } from "@/components/HCarousel";
 import { GlassCard } from "@/components/glass";
@@ -102,7 +103,7 @@ function DashboardGate() {
 
   return (
     <>
-      <DashboardController temMaterial={acesso.material} />
+      <DashboardController temMaterial={acesso.material} acessoCompleto={acesso.grupo && acesso.material} />
       {user && profile && profile.status === "ativo" && profile.access_reason === "pago" && !appDecidido && (
         <InstalarAppPrimeiroAcesso userId={user.id} onDecidido={() => setAppDecidido(true)} />
       )}
@@ -122,7 +123,7 @@ function DashboardGate() {
   );
 }
 
-function DashboardController({ temMaterial }: { temMaterial: boolean }) {
+function DashboardController({ temMaterial, acessoCompleto = true }: { temMaterial: boolean; acessoCompleto?: boolean }) {
   const [activeModule, setActiveModule] = useState<"hub" | "teorico" | "psicotecnico" | "direcao">(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("nexia:active_module");
@@ -156,7 +157,7 @@ function DashboardController({ temMaterial }: { temMaterial: boolean }) {
   return (
     <AnimatePresence mode="wait">
       {moduloVisivel === "hub" ? (
-        <ModuleHub key="hub" onSelect={selectModule} temMaterial={temMaterial} />
+        <ModuleHub key="hub" onSelect={selectModule} temMaterial={temMaterial} acessoCompleto={acessoCompleto} />
       ) : moduloVisivel === "teorico" ? (
         <TeoricoDashboard key="teorico" />
       ) : moduloVisivel === "psicotecnico" ? (
@@ -175,9 +176,11 @@ function DashboardController({ temMaterial }: { temMaterial: boolean }) {
 function ModuleHub({
   onSelect,
   temMaterial,
+  acessoCompleto = true,
 }: {
   onSelect: (mod: "teorico" | "psicotecnico" | "direcao") => void;
   temMaterial: boolean;
+  acessoCompleto?: boolean;
 }) {
   const { profile } = useAuth();
   return (
@@ -203,6 +206,15 @@ function ModuleHub({
       {/* Ranking de reprovação por estado (voltou em 2026-12-21; as bolinhas
           duplicadas do topo continuam fora). Barras horizontais legíveis no
           celular, sem roubar a primeira tela: 5 estados + ver todos. */}
+      {/* Combos na inicial: só p/ quem ainda não tem tudo (kit
+          completo foguetinho é o mais vantajoso). Quem já pagou
+          tudo/super admin não vê oferta. */}
+      {!acessoCompleto && (
+        <div className="mx-auto max-w-4xl text-left">
+          <CombosOfertaCard />
+        </div>
+      )}
+
       <div className="mx-auto max-w-4xl">
         <RankingReprovacaoEstado userUF={profile?.uf} />
       </div>

@@ -101,6 +101,22 @@ export function normalizarDelay(v: number | undefined | null): number {
   return Math.min(60, Math.max(0, Math.round(v)));
 }
 
+
+/** Horário fixo do follow-up/conversão: editável pela admin, padrão
+ *  08h–20h Brasília. Compra e reset NÃO usam esta janela. */
+export function validarJanelaFollowup(inicio: unknown, fim: unknown): string | null {
+  const i = Number(inicio), f = Number(fim);
+  if (!Number.isInteger(i) || i < 0 || i > 23) return "Horário inválido: o início precisa ser uma hora cheia de 0 a 23.";
+  if (!Number.isInteger(f) || f < 1 || f > 24) return "Horário inválido: o fim precisa ser uma hora cheia de 1 a 24.";
+  if (i >= f) return "Horário inválido: o início precisa ser antes do fim (ex.: das 8h às 20h).";
+  return null;
+}
+export function normalizarJanelaFollowup(inicio: unknown, fim: unknown): { horaInicio: number; horaFim: number } {
+  return validarJanelaFollowup(inicio, fim)
+    ? { horaInicio: 8, horaFim: 20 }
+    : { horaInicio: Number(inicio), horaFim: Number(fim) };
+}
+
 const bloco = (id: string, tipo: BlocoTipo, titulo: string, cor: string, extra: Partial<BlocoFluxo> = {}): BlocoFluxo =>
   ({ id, tipo, titulo, cor, delaySegundos: DELAY_PADRAO_SEGUNDOS, ...extra });
 
@@ -215,11 +231,11 @@ export function parseConfigGestao(raw: unknown): ConfigGestao {
     backfillDias: Math.min(15, Math.max(1, Number.isFinite(r.backfillDias) ? Number(r.backfillDias) : 15)),
     primeiraRodadaFeita: r.primeiraRodadaFeita === true,
     ativadoEm: r.ativadoEm ?? null,
-    // Conversão (Leads/Pendentes): janela FIXA 08h–20h Brasília.
-    // Config salva não muda; compra/reset não usam esta janela.
+    // Conversão (Leads/Pendentes): horário fixo editável pela admin,
+    // padrão 08h–20h Brasília; inválido volta ao padrão. Compra/reset
+    // não usam esta janela (qualquer hora).
     followupRecuperacaoAtivo: r.followupRecuperacaoAtivo === true,
-    horaInicio: 8,
-    horaFim: 20,
+    ...normalizarJanelaFollowup(r.horaInicio, r.horaFim),
     limitePorRodada: Math.min(2, Math.max(1, Number.isFinite(r.limitePorRodada) ? Number(r.limitePorRodada) : 2)),
     limitePorDia: Math.min(30, Math.max(1, Number.isFinite(r.limitePorDia) ? Number(r.limitePorDia) : 30)),
     intervaloSegundos: Math.min(1800, Math.max(60, Number.isFinite(r.intervaloSegundos) ? Number(r.intervaloSegundos) : 60)),
@@ -284,7 +300,7 @@ export function aprovacaoValida(fluxo: Fluxo, textoQueVaiEnviar: string): Veredi
 }
 
 /**
- * Conversão (cadastrou e não comprou: Leads/Pendentes) só 08h–20h.
+ * Conversão (cadastrou e não comprou: Leads/Pendentes) só no horário fixo salvo (padrão 08h–20h).
  * Compra/boas-vindas e sorteio liberado por ela vão a qualquer hora,
  * igual reset de senha (que nem passa por aqui).
  */
@@ -296,7 +312,7 @@ export function fluxoConversao(fluxo: Fluxo, coluna?: ColunaKanban | null): bool
 
 /**
  * Pode disparar? Geral E fluxo E coluna (quando houver) ligados e
- * aprovação válida. Janela 08h–20h só para conversão.
+ * aprovação válida. Janela do horário salvo só para conversão.
  * Qualquer interruptor desligado = não dispara.
  */
 export function podeDisparar(cfg: ConfigGestao, fluxo: Fluxo, texto: string,
@@ -314,7 +330,7 @@ export function podeDisparar(cfg: ConfigGestao, fluxo: Fluxo, texto: string,
 }
 
 /** Marco de 15 min: login/cadastro sem pagar e Pix/cartão pendente.
- *  Conversão só 08h–20h; comprou antes, para. Reset não usa marco. */
+ *  Conversão só no horário salvo; comprou antes, para. Reset não usa marco. */
 export function marco15Devido(cfg: ConfigGestao, fluxo: Fluxo, desdeISO: string | null,
   comprou: boolean, coluna?: ColunaKanban | null, agora = new Date()): Veredito {
   if (fluxo.gatilho !== "cadastro" && fluxo.gatilho !== "pagamento")

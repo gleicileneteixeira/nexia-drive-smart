@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2, Clock, CreditCard } from "lucide-react";
 import { IMAGENS_COMBO } from "@/lib/combo-imagens";
-import { dentroDaJanela, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
+import { combosOferta, dentroDaJanela, totalSeparado, valoresItensKit, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
 
 const fmt = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 
@@ -32,6 +32,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
   const dentroBruto = dentroDaJanela(cadastroEm, cfg);
   const [material, setMaterial] = useState(true); // flagado
   const [grupo, setGrupo] = useState(true);       // flagado
+  const [preteste, setPreteste] = useState(true); // só com simulado
   const [cupom, setCupom] = useState("");
   const [cupomMsg, setCupomMsg] = useState("");
   const [kitLive, setKitLive] = useState(false); // código da live válido
@@ -95,7 +96,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
         <h2 className="text-center text-3xl font-display font-black leading-tight">Kit CNH Fora da Caixinha</h2>
         <p className="text-center">
           <span className="inline-block rounded-full bg-pink-600 px-4 py-1 text-xs font-extrabold tracking-wide">
-            🔥 KIT COMPLETO COM {descontoPct}% DE DESCONTO
+            🚀 MAIS VANTAJOSO — KIT COMPLETO COM {descontoPct}% DE DESCONTO
           </span>
         </p>
         <p className="text-center text-sm text-white/85">
@@ -115,7 +116,12 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
             </div>
           ))}
         </div>
-        <p className="text-center text-sm text-white/80">De {fmt(cfg.precoAncora)} por apenas</p>
+        <div className="rounded-2xl border border-white/10 bg-black/30 p-3 text-sm space-y-1">
+          <p className="font-extrabold text-center">Valor de cada item separado</p>
+          {valoresItensKit(cfg).map(v=><p key={v.item} className="flex justify-between gap-2"><span>{v.titulo}</span><b>{fmt(v.preco)}</b></p>)}
+          <p className="flex justify-between border-t border-white/15 pt-1 font-extrabold"><span>Separado</span><span>{fmt(totalSeparado(cfg) ?? 89.6)}</span></p>
+        </div>
+        <p className="text-center text-sm text-white/80">De {fmt(totalSeparado(cfg) ?? cfg.precoAncora)} por apenas</p>
         <p className="text-center text-5xl font-black text-pink-500 -mt-2">{fmt(cfg.precoKit)}</p>
         <p className="text-center text-xs text-white/70 -mt-2">Preço único • Sem mensalidades • Acesso imediato</p>
         {dentro ? (
@@ -138,6 +144,28 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
           </Button>
         )}
         <p className="text-center text-xs text-white/70">Acesso imediato • Compra 100% segura • Satisfação garantida</p>
+        {/* Combos: só uma parte por R$29,90; kit segue o mais
+            vantajoso (foguetinho). Preço confirmado no servidor. */}
+        <div className="space-y-2">
+          <p className="text-center text-xs font-bold text-white/70">OU ESCOLHA SÓ UMA PARTE — ACESSO SÓ DO QUE COMPRAR</p>
+          <div className="grid grid-cols-2 gap-2">
+            {combosOferta(cfg).filter((c) => !c.destaque).map((c) => (
+              <div key={c.item} className="rounded-2xl border border-white/15 bg-white/5 p-3 text-center space-y-2">
+                <p className="text-sm font-extrabold">{c.item === "psicotecnico" ? "🧠" : "📘"} {c.titulo}</p>
+                <p className="text-2xl font-black text-pink-500">{fmt(c.preco)}</p>
+                <Button disabled={loading} onClick={() => onPagar([c.item], "", c.preco, "pix")}
+                  className="w-full h-10 rounded-xl font-extrabold text-sm bg-white/10 hover:bg-white/20 text-white cursor-pointer">
+                  Quero só {c.item === "psicotecnico" ? "o psicotécnico" : "o teórico"}
+                </Button>
+                {cardEnabled && (
+                  <button type="button" disabled={loading} onClick={() => onPagar([c.item], "", c.preco, "cartao")}
+                    className="w-full text-xs underline text-white/60 cursor-pointer">ou 1x no cartão</button>
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="text-center text-xs text-amber-300 font-bold">🚀 Separado sai {fmt(combosOferta(cfg)[2].separado ?? 89.6)} — no Kit Completo você leva tudo por {fmt(cfg.precoKit)}.</p>
+        </div>
       </div>
     </div>
   );
@@ -151,9 +179,9 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
   const precoGrupo = cfg.adicionais.grupo.preco ?? 0;
   const materialEfetivo = material && materialDisp;
   const grupoEfetivo = grupo && grupoDisp;
-  const subtotal = cfg.precoSimulado + (materialEfetivo ? precoMaterial : 0) + (grupoEfetivo ? precoGrupo : 0);
+  const subtotal = cfg.precoSimulado + (materialEfetivo ? precoMaterial : 0) + (grupoEfetivo ? precoGrupo : 0) + (preteste ? cfg.precoPreTeste : 0);
   const total = Math.round(subtotal * 100) / 100;
-  const itens: ItemOferta[] = ["simulado", ...(materialEfetivo ? ["material" as const] : []), ...(grupoEfetivo ? ["grupo" as const] : [])];
+  const itens: ItemOferta[] = ["simulado", ...(materialEfetivo ? ["material" as const] : []), ...(grupoEfetivo ? ["grupo" as const] : []), ...(preteste ? ["preteste" as const] : [])];
   const bump = (ativo: boolean, set: (v: boolean) => void, img: string, titulo: string, desc: string, de: number, por: number, nao: string) => (
     <div className={`rounded-2xl border-2 border-dashed p-4 space-y-3 ${ativo ? "border-pink-500 bg-white/5" : "border-white/15 bg-black/40"}`}>
       <span className="inline-block bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-white rounded-full px-3 py-0.5 text-[11px] font-extrabold">OFERTA ESPECIAL</span>
@@ -171,7 +199,14 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
   return (
     <div className="max-w-md mx-auto rounded-3xl border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)] p-6 space-y-4">
       <p className="text-center text-sm font-semibold">Dicas simples, fora da caixinha, de fácil aprendizado.</p>
-      <p className="font-black tracking-[0.2em] text-xs text-white/70">SEU PEDIDO</p>
+      <p className="font-black tracking-[0.2em] text-xs text-white/70">SEU PEDIDO — DEPOIS DAS 3H, SEPARADO</p>
+      <div className="rounded-2xl border border-amber-500/40 bg-black/30 p-3 text-xs space-y-1">
+        <p className="flex justify-between"><span>🧠 Psicotécnico separado</span><b>{fmt(cfg.precoPsicotecnico)}</b></p>
+        <p className="flex justify-between"><span>📘 Teórico + simulado separado</span><b>{fmt(cfg.precoTeorico)}</b></p>
+        <p className="flex justify-between"><span>🎯 Pré-teste (só com simulado)</span><b>+ {fmt(cfg.precoPreTeste)}</b></p>
+        <p className="flex justify-between"><span>👥 Grupo de estudos</span><b>+ {fmt(precoGrupo || 9.9)}</b></p>
+        <p className="font-extrabold text-amber-300">🚀 Separado tudo sai {fmt(totalSeparado(cfg) ?? 89.6)}; no Kit das 3h era {fmt(cfg.precoKit)} — o kit é o mais vantajoso.</p>
+      </div>
       <div className="flex gap-3 items-center border-b border-white/15 pb-3">
         <input type="checkbox" checked disabled aria-label="Simulado DETRAN (item obrigatório)"
           className="w-6 h-6 accent-pink-600 shrink-0 cursor-not-allowed" />
@@ -185,6 +220,8 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
       <h3 className="font-bold">Espere! Quer chegar mais preparada para a prova?</h3>
       {materialDisp && bump(material, setMaterial, IMAGENS_COMBO.simuladoCelulares, "Kit de materiais de apoio",
         "Resumos, macetes, dicas e jogos de aprendizagem.", Math.max(29.9, precoMaterial), precoMaterial, "Não, quero somente o simulado.")}
+      {bump(preteste, setPreteste, IMAGENS_COMBO.simuladoCelulares, "Pré-teste — só com o simulado",
+        "Pré-teste com questões de prova. Não vende sozinho: entra junto do simulado deste pedido.", 29.9, cfg.precoPreTeste, "Não, quero sem pré-teste.")}
       {grupoDisp && bump(grupo, setGrupo, IMAGENS_COMBO.grupoEstudos, "Grupo de estudos — não estude sozinha!",
         "Dicas, orientações e apoio para a preparação, com troca de conhecimento e aprendizado.", Math.max(19.9, precoGrupo), precoGrupo, "Não, obrigada.")}
       <div className="flex gap-2">
