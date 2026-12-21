@@ -221,19 +221,22 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "afiliadas", label: "Indique e ganhe", icon: Sparkles },
     { id: "parcerias", label: "Parcerias", icon: Sparkles },
     { id: "espelho", label: "Simulado para live", icon: Video },
+    { id: "ferramentas", label: "Ferramentas", icon: Sparkles },
   ];
 
   // Central: uma entrada só, com as funções antigas agrupadas dentro.
   // Os ids antigos continuam valendo nos links (?tab=sales, ?tab=users...).
+  // Poucas abas principais; o resto mora dentro do lugar certo
+  // (subaba visível ao abrir a principal), nunca aba nova escondida.
   const centralGroups = [
-    { id: "central", label: "Central", icon: BarChart3, tabs: ["central"] },
-    { id: "sales", label: "Vendas", icon: ShoppingBag, tabs: ["sales"] },
+    { id: "central", label: "Central", icon: BarChart3, tabs: ["central", "ratings"] },
+    { id: "sales", label: "Vendas", icon: ShoppingBag, tabs: ["sales", "oferta", "afiliadas"] },
     { id: "users", label: "Pessoas", icon: Users, tabs: ["users"] },
-    { id: "questoes", label: "Questões", icon: ListChecks, tabs: ["questoes", "preteste", "maiserradas"] },
-    { id: "ratings", label: "Avaliações", icon: Star, tabs: ["ratings"] },
-    { id: "ferramentas", label: "Ferramentas", icon: Sparkles, tabs: ["ferramentas", "detran", "mig", "espelho", "oferta", "whatsappfila", "fluxos", "afiliadas", "parcerias"] },
-    { id: "settings", label: "Configurações", icon: Settings, tabs: ["settings"] },
-  ].filter((g) => isSuper || g.id !== "ferramentas");
+    { id: "questoes", label: "Questões", icon: ListChecks, tabs: ["questoes", "preteste", "maiserradas", "detran", "mig", "espelho"] },
+    { id: "fluxos", label: "Fluxos", icon: Sparkles, tabs: ["fluxos", "whatsappfila"] },
+    { id: "parcerias", label: "Parcerias", icon: Sparkles, tabs: ["parcerias"] },
+    { id: "settings", label: "Configurações", icon: Settings, tabs: ["settings", "ferramentas"] },
+  ].filter((g) => isSuper || !["fluxos", "parcerias"].includes(g.id));
   const subItems = [...menuItems, ...(isSuper ? superItems : [])].filter((m) =>
     centralGroups.find((g) => g.tabs.includes(tab))?.tabs.includes(m.id),
   );

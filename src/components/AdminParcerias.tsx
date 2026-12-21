@@ -205,8 +205,8 @@ export function AdminParcerias() {
         </p>
       </header>
 
-      <div className="rounded-2xl border p-4 space-y-2">
-        <strong>Pix automático: {automaticoPronto ? "LIGADO" : "DESLIGADO"}</strong>
+      <div className="rounded-2xl border-2 border-pink-400 bg-pink-50/70 p-3 space-y-2 shadow-sm dark:bg-pink-950/30">
+        <strong className="text-base">Pix automático: {automaticoPronto ? "LIGADO" : "DESLIGADO"}</strong>
         <p className="text-sm text-muted-foreground">
           Vendeu e a Efí confirmou, o repasse fica <strong>a pagar</strong> aqui.
           Para o sistema enviar sozinho precisa das duas travas: sua aprovação aqui
@@ -214,7 +214,7 @@ export function AdminParcerias() {
           ({variavelLigada ? "ligada ✅" : "desligada"}). Sem as duas, nada sai sozinho —
           você paga manual no Pix do parceiro e marca paga.
         </p>
-        <button className="rounded-full border px-3 h-8 text-sm font-semibold" onClick={async () => {
+        <button className="rounded-full bg-pink-600 px-4 h-9 text-sm font-black text-white shadow-sm" onClick={async () => {
           try {
             const r = await adminAprovarPixAutomaticoParcerias({ data: { aprovado: !aprovado } });
             setAprovado(r.pixAutomaticoAprovado);
@@ -323,6 +323,7 @@ export function AdminParcerias() {
         <div className="flex gap-2">
           <button className="rounded-full bg-primary px-4 h-9 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             disabled={salvando} onClick={salvar}>{salvando ? "Salvando…" : "Salvar parceria"}</button>
+        {erro && <div role="alert" className="rounded-2xl border border-red-400 bg-red-50 p-3 text-sm font-bold text-red-800 dark:bg-red-950/40 dark:text-red-200">⚠️ {erro}</div>}
           {form.id && <button className="rounded-full border px-4 h-9 text-sm" onClick={() => setForm({ ...formVazio })}>Cancelar edição</button>}
         </div>
       </div>
