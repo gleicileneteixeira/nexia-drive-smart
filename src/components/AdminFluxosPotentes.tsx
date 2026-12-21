@@ -8,6 +8,7 @@ import {
   carregarGestao, salvarConfigGestao, aprovarFluxo, testarComigo, moverManual,
 } from "@/lib/fluxos-potentes.server";
 import { consultarNumerosApi, registrarNumeroQr } from "@/lib/numeros-disparo.server";
+import { supabase } from "@/integrations/supabase/client";
 import {
   DELAY_PADRAO_SEGUNDOS,
   type ConfigGestao, type Fluxo, type BlocoFluxo, type ColunaId, type RemetenteWhatsApp,
@@ -52,6 +53,85 @@ function IconeComNome({ icone, nome }: { icone: string; nome: string }) {
         </span>
       )}
     </span>
+  );
+}
+
+
+/** Boas-vindas que JÁ existem (compra + dados de acesso): mesma fonte
+ *  das Configurações (system_settings viperconnect_welcome_*), só
+ *  trazida para dentro da aba Fluxos. Editar aqui muda lá e vice-versa;
+ *  nada é duplicado nem perdido, ligado/desligado continua como está. */
+function BoasVindasExistentes() {
+  const [carregado, setCarregado] = useState(false);
+  const [erroBV, setErroBV] = useState("");
+  const [msgBV, setMsgBV] = useState("");
+  const [ligado, setLigado] = useState(true);
+  const [texto, setTexto] = useState("");
+  const [midia, setMidia] = useState("");
+  const [acessoLigado, setAcessoLigado] = useState(true);
+  const [acessoTexto, setAcessoTexto] = useState("");
+  useEffect(() => {
+    void (async () => {
+      const { data, error } = await supabase.from("system_settings").select("key, value")
+        .in("key", ["viperconnect_welcome_enabled", "viperconnect_welcome_message",
+          "viperconnect_welcome_media_url", "viperconnect_welcome_access_enabled",
+          "viperconnect_welcome_access_message"]);
+      if (error) { setErroBV(`Não carregou as boas-vindas existentes: ${error.message}`); return; }
+      const m = Object.fromEntries((data ?? []).map((r: any) => [r.key, r.value ?? ""]));
+      setLigado(m.viperconnect_welcome_enabled !== "false");
+      setTexto(m.viperconnect_welcome_message ?? "");
+      setMidia(m.viperconnect_welcome_media_url ?? "");
+      setAcessoLigado(m.viperconnect_welcome_access_enabled !== "false");
+      setAcessoTexto(m.viperconnect_welcome_access_message ?? "");
+      setCarregado(true);
+    })();
+  }, []);
+  const salvarBV = async () => {
+    setErroBV(""); setMsgBV("");
+    const linhas = [
+      { key: "viperconnect_welcome_enabled", value: String(ligado) },
+      { key: "viperconnect_welcome_message", value: texto },
+      { key: "viperconnect_welcome_media_url", value: midia },
+      { key: "viperconnect_welcome_access_enabled", value: String(acessoLigado) },
+      { key: "viperconnect_welcome_access_message", value: acessoTexto },
+    ];
+    for (const l of linhas) {
+      const { error } = await supabase.from("system_settings").upsert(l, { onConflict: "key" });
+      if (error) { setErroBV(`Não salvou (${l.key}): ${error.message}`); return; }
+    }
+    setMsgBV("Boas-vindas salvas — é a mesma das Configurações, sem duplicar.");
+  };
+  return (
+    <section className="rounded-2xl border border-green-300 bg-green-50/60 p-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-bold">Boas-vindas já existentes</h3>
+        <span className="text-xs opacity-80">Compra confirmada, a qualquer hora. Mesma fonte das Configurações.</span>
+      </div>
+      {erroBV && <p className="mt-2 text-sm font-semibold text-red-500">{erroBV}</p>}
+      {msgBV && <p className="mt-2 text-sm font-semibold text-green-600">{msgBV}</p>}
+      {!carregado && !erroBV ? <p className="mt-2 text-sm">Carregando…</p> : carregado && (
+        <div className="mt-2 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <strong className="text-sm">Mensagem de boas-vindas</strong>
+            <Interruptor rotulo="Boas-vindas de compra" ligado={ligado} onChange={setLigado} />
+          </div>
+          <textarea className="w-full rounded-xl border p-2 text-sm" rows={3} value={texto}
+            onChange={(e) => setTexto(e.target.value)} aria-label="Texto das boas-vindas" />
+          <label className="block text-xs font-semibold">Mídia (URL, opcional)
+            <input className="mt-1 w-full rounded border px-2 py-1 text-sm" value={midia}
+              onChange={(e) => setMidia(e.target.value)} />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <strong className="text-sm">Mensagem final com dados de acesso</strong>
+            <Interruptor rotulo="Dados de acesso nas boas-vindas" ligado={acessoLigado} onChange={setAcessoLigado} />
+          </div>
+          <textarea className="w-full rounded-xl border p-2 text-sm" rows={3} value={acessoTexto}
+            onChange={(e) => setAcessoTexto(e.target.value)} aria-label="Texto dos dados de acesso" />
+          <button type="button" onClick={() => void salvarBV()}
+            className="rounded-full bg-green-700 px-4 py-1.5 text-sm font-black text-white">Salvar boas-vindas</button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -358,6 +438,7 @@ export function AdminFluxosPotentes() {
             <strong> pagamento Pix/cartão pendente 15 min</strong> são conversão, só das 8h às 20h.
             Todos nascem desligados e só disparam com sua aprovação.
           </p>
+          <BoasVindasExistentes />
           {cfg.fluxos.map((fluxo) => (
             <section key={fluxo.id} className="rounded-2xl border p-4">
               <div className="flex flex-wrap items-center gap-3">

@@ -114,7 +114,9 @@ export const adminSalvarParceria = createServerFn({ method: "POST" })
       ({ data: salvo, error } = await executar(semCelular));
       if (!error) aviso = "Parceria salva, mas o celular ainda não gravou: falta rodar o SQL novo das parcerias no Supabase.";
     }
-    if (error) throw new Error(`Não foi possível salvar a parceria: ${error.message}`);
+    if (error) throw new Error(/permission denied|grant|row-level|rls/i.test(error.message)
+      ? `Não salvou: o banco negou permissão na tabela parcerias (${error.message}). Rode o SQL COLAR-NO-SUPABASE-PARCERIAS-RELATORIO-EFI-MENSAGEM-2026-12-21.sql no Supabase e tente de novo — o formulário ficou preenchido.`
+      : `Não foi possível salvar a parceria: ${error.message}`);
     if (!salvo?.length) throw new Error("Não foi possível salvar a parceria: o banco não confirmou a gravação (confira permissão/GRANT da tabela parcerias).");
     return { ok: true, aviso };
   });
@@ -154,7 +156,9 @@ export const adminAprovarPixAutomaticoParcerias = createServerFn({ method: "POST
     const { error } = await supabase.from("app_settings").upsert(
       [{ key: CHAVE_CONFIG, value: JSON.stringify({ pixAutomaticoAprovado: data.aprovado }) }],
       { onConflict: "key" });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(/permission denied|grant|row-level|rls/i.test(error.message)
+      ? `Pix automático não alterou: o banco negou permissão em app_settings (${error.message}). Rode o SQL das parcerias no Supabase e tente de novo.`
+      : error.message);
     return { ok: true, pixAutomaticoAprovado: data.aprovado };
   });
 
