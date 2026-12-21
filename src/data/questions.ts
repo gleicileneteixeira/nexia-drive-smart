@@ -31108,7 +31108,72 @@ const QUESTIONS_PLACAS_CURADORIA: Question[] = [
     {"id": "q4p_251", "category": "placas", "statement": "Identificação da praça de pedágio adiante, antes das cabines de cobrança; qual placa?", "options": ["identificação pedágio", "pedágio SAU-18 serviço", "alfândega R-21", "fiscalização eletrônica"], "correctIndex": 0, "explanation": "É a identificação de pedágio. Não confunda com o serviço de pedágio nem com alfândega.", "detailedExplanation": "É a identificação de pedágio. Não confunda com o serviço de pedágio nem com alfândega. situação concreta; confusão entre placas parecidas — identificação x serviço de pedágio.", "legalBase": "CTB, Anexo II — identificação pedágio", "commonMistake": "situação concreta; confusão entre placas parecidas — identificação x serviço de pedágio.", "incidence": "alta", "trap": true, "difficulty": 2, "group": "q4p-identificacao-pedagio", "option_images": ["https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/placa-identificacao-de-regioes-de-interesse-de-identificacao-de-pedagio.png", "https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/placa-pedagio-SAU-18.png", "https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/placa-alfandega-R-21.png", "https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/placa-fiscalizacao-eletronica-SAU-28.png"], "option_tarjas": [null, null, null, null], "formato": "quatro-placas", "placa_codigo": "IDENTIFICACAO-PEDAGIO", "placa_tipo": "indicacao", "tags": ["quiz-4-placas", "pendencias-imagens-2026-12-20"], "modos": ["geral", "placas"]}
 ];
 
-export const QUESTIONS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B, ...QUESTIONS_PLACAS_CURADORIA];
+// TikTok @gleicy.cnh 2026-12-21 — só fatos novos (códigos das marcas horizontais).
+// Inserir no array de questions.ts no próximo pacote único. Sem push picado.
+const TIKTOK_MARCAS_2026_12_21: Question[] = [
+  {
+    id: "tiktok_marcas_lfo2_01", category: "placas", group: "marcas-lfo",
+    statement: "Em pista simples, a linha amarela simples e seccionada que separa os fluxos opostos é a LFO-2. O que ela regulamenta nesse trecho?",
+    options: [
+      "Proíbe ultrapassar e trocar de faixa nos dois sentidos da via.",
+      "Permite ultrapassar e trocar de faixa nos dois sentidos da via.",
+      "Permite ultrapassar apenas no sentido de quem desce a via toda.",
+      "Proíbe ultrapassar apenas no sentido de quem sobe a via toda.",
+    ],
+    correctIndex: 1, incidence: "alta", difficulty: 2, trap: true,
+    explanation: "Correta letra B: amarela separa sentidos opostos e, sendo seccionada (tracejada), a LFO-2 indica trecho em que ultrapassar e trocar de faixa são permitidos, com segurança.",
+    detailedExplanation: "💡 Seccionada é a linha cortada, tracejada. 🚗 Imagina a estrada de mão dupla: linha amarela cortadinha no meio libera a ultrapassagem dos dois lados, se houver visibilidade. 🧠 Macete: cortou, liberou; contínua, segurou.",
+    legalBase: "Manual Brasileiro de Sinalização de Trânsito, sinalização horizontal",
+    commonMistake: "Confundir a LFO-2 seccionada com a LFO-3 dupla contínua, que proíbe nos dois sentidos.",
+  },
+  {
+    id: "tiktok_marcas_lfo3_lfo4_01", category: "placas", group: "marcas-lfo",
+    statement: "O condutor encontra linha amarela dupla contínua separando os fluxos opostos, a LFO-3. Nesse trecho, a ultrapassagem é:",
+    options: [
+      "Permitida para os dois sentidos, desde que haja boa visibilidade.",
+      "Permitida só para um sentido, o do lado da linha seccionada.",
+      "Proibida para os dois sentidos, exceto acesso a imóvel lindeiro.",
+      "Proibida só para um sentido, o do lado da linha mais espessa.",
+    ],
+    correctIndex: 2, incidence: "alta", difficulty: 2, trap: true,
+    explanation: "Correta letra C: a LFO-3, dupla contínua amarela, proíbe ultrapassar e trocar de faixa nos dois sentidos, salvo para entrar em imóvel à margem da via.",
+    detailedExplanation: "💡 Lindeiro é o imóvel que fica na beira da via. 🚗 Duas linhas amarelas inteiras no meio da estrada: ninguém cruza para ultrapassar, nem de um lado nem do outro. 🧠 Macete: dupla contínua, proibição dos dois lados; proibição de um lado só é outra marca, com um lado contínuo e outro seccionado.",
+    legalBase: "Manual Brasileiro de Sinalização de Trânsito, sinalização horizontal",
+    commonMistake: "Achar que a LFO-3 proíbe só de um lado; quem proíbe de um lado só é a marca com um lado contínuo e outro seccionado.",
+  },
+  {
+    id: "tiktok_marcas_lms1_01", category: "placas", group: "marcas-lms",
+    statement: "Em via de sentido único, a linha branca simples contínua entre faixas do mesmo sentido é a LMS-1. Ela indica que o condutor:",
+    options: [
+      "Pode trocar de faixa livremente, sinalizando com a seta antes.",
+      "Pode ultrapassar pela faixa vizinha, mantendo a mesma velocidade.",
+      "Não deve trocar de faixa nem ultrapassar naquele trecho da via.",
+      "Não deve parar nem estacionar junto ao bordo daquele trecho.",
+    ],
+    correctIndex: 2, incidence: "alta", difficulty: 2, trap: true,
+    explanation: "Correta letra C: branca separa faixas do mesmo sentido e, sendo contínua, a LMS-1 proíbe a troca de faixa e a ultrapassagem naquele trecho.",
+    detailedExplanation: "💡 Mesmo sentido é todo mundo andando para o mesmo lado. 🚗 Linha branca inteira entre as faixas: fica na sua faixa, não troca. Se fosse branca tracejada, a troca seria permitida. 🧠 Macete: branca contínua, faixa trancada; branca cortada, troca liberada.",
+    legalBase: "Manual Brasileiro de Sinalização de Trânsito, sinalização horizontal",
+    commonMistake: "Confundir a LMS-1 branca contínua com a LMS-2 branca seccionada, que permite trocar de faixa.",
+  },
+  {
+    id: "tiktok_marcas_lre_ftp_01", category: "placas", group: "marcas-transversais",
+    statement: "Antes da faixa de travessia de pedestres, há uma linha branca transversal no pavimento. Essa linha, chamada LRE, serve para:",
+    options: [
+      "Delimitar a área onde o pedestre atravessa a pista da via toda.",
+      "Indicar o local limite em que o condutor deve parar o veículo.",
+      "Separar os fluxos opostos que circulam pelos dois lados da via.",
+      "Reservar a faixa da direita para o embarque de passageiros ali.",
+    ],
+    correctIndex: 1, incidence: "alta", difficulty: 2, trap: true,
+    explanation: "Correta letra B: a LRE é a linha de retenção, o local limite de parada do veículo antes da travessia. Quem delimita a área do pedestre é a faixa de travessia, zebrada ou paralela.",
+    detailedExplanation: "💡 Retenção é segurar, parar. 🚗 Chegou no semáforo: para antes da linha branca atravessada, sem invadir a faixa onde o pedestre passa. 🧠 Macete: LRE segura o carro; a faixa zebrada ou de linhas paralelas é o caminho do pedestre.",
+    legalBase: "Manual Brasileiro de Sinalização de Trânsito, sinalização horizontal",
+    commonMistake: "Confundir a linha de retenção LRE com a faixa de travessia de pedestres zebrada ou paralela.",
+  },
+];
+
+export const QUESTIONS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B, ...QUESTIONS_PLACAS_CURADORIA, ...TIKTOK_MARCAS_2026_12_21];
 
 // Questões que realmente caíram na prova do DETRAN.
 // São forçadas em todo simulado completo e usadas no espelho de divulgação do super admin.

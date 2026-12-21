@@ -26,7 +26,7 @@ const rawData: StateData[] = [
   { uf: "MT", nome: "Mato Grosso", teorica: 35.0, pratica: 39.7 },
   { uf: "PR", nome: "Paraná", teorica: 36.0, pratica: 38.5 },
   { uf: "RS", nome: "Rio Grande do Sul", teorica: 34.0, pratica: 37.0 },
-  { uf: "BA", nome: "Bahia", teorica: 40.0, pratica: 36.5 },
+  { uf: "BA", nome: "Bahia", teorica: 40.0, pratica: 65.0 }, // 65% reprovação teórica (ordem dela, abaixo de MG 67%); coluna trocada, ver getSourceValue
   { uf: "PE", nome: "Pernambuco", teorica: 37.0, pratica: 35.0 },
   { uf: "CE", nome: "Ceará", teorica: 35.5, pratica: 34.0 },
   { uf: "GO", nome: "Goiás", teorica: 33.0, pratica: 32.5 },
@@ -73,9 +73,15 @@ export function RankingReprovacaoEstado({ userUF }: { userUF?: string | null }) 
         return;
       }
       if (db && db.length > 0) {
-        // MG 67% reprovação teórica (valor dela em 2026-12-21): colunas
-        // trocadas, então grava na coluna `pratica`, que é a lida na teórica.
-        setData(db.map((st) => (st.uf === "MG" ? { ...st, pratica: 67 } : st)));
+        // MG 67% e BA 65% de reprovação teórica (valores dela em
+        // 2026-12-21, BA abaixo de MG): colunas trocadas, então grava na
+        // coluna `pratica`, que é a lida na teórica. A prática exibida
+        // continua lendo `teorica`, sem alteração.
+        setData(
+          db.map((st) =>
+            st.uf === "MG" ? { ...st, pratica: 67 } : st.uf === "BA" ? { ...st, pratica: 65 } : st,
+          ),
+        );
         setDataSource("database");
       } else {
         setDataSource("reference");
