@@ -1061,12 +1061,15 @@ function SimuladoPage() {
     : 0;
   const ehMaisErradas = Boolean(mode?.startsWith("erradas-"));
   // Mais erradas é simulado de live: mesma tela, fonte um degrau maior.
+  // TAMANHO FIXO ÚNICO do simulado (regra dela): com imagem/placa ou só
+  // escrita, o palco é sempre o mesmo; quem se ajusta dentro é a questão
+  // (fonte/espaço), nunca o simulado mudando de tamanho.
   const stmtClass = ehMaisErradas
-    ? totalChars < 420 ? "text-3xl md:text-4xl" : totalChars < 620 ? "text-2xl md:text-3xl" : "text-xl md:text-2xl"
-    : totalChars < 260 ? "text-2xl md:text-3xl" : totalChars < 420 ? "text-xl md:text-2xl" : totalChars < 620 ? "text-lg md:text-xl" : "text-base md:text-lg";
+    ? totalChars < 420 ? "text-3xl md:text-4xl" : totalChars < 620 ? "text-2xl md:text-3xl" : totalChars < 900 ? "text-xl md:text-2xl" : "text-lg md:text-xl"
+    : totalChars < 260 ? "text-2xl md:text-3xl" : totalChars < 420 ? "text-xl md:text-2xl" : totalChars < 620 ? "text-lg md:text-xl" : totalChars < 900 ? "text-base md:text-lg" : "text-[15px] md:text-base";
   const optClass = ehMaisErradas
-    ? totalChars < 420 ? "text-xl md:text-2xl" : totalChars < 620 ? "text-lg md:text-xl" : "text-base md:text-lg"
-    : totalChars < 260 ? "text-lg md:text-xl" : totalChars < 420 ? "text-base md:text-lg" : totalChars < 620 ? "text-[15px] md:text-base" : "text-sm md:text-[15px]";
+    ? totalChars < 420 ? "text-xl md:text-2xl" : totalChars < 620 ? "text-lg md:text-xl" : totalChars < 900 ? "text-base md:text-lg" : "text-[15px] md:text-base"
+    : totalChars < 260 ? "text-lg md:text-xl" : totalChars < 420 ? "text-base md:text-lg" : totalChars < 620 ? "text-[15px] md:text-base" : totalChars < 900 ? "text-sm md:text-[15px]" : "text-[13px] md:text-sm";
 
   const videoAtual = q ? normalizarVideoQuestao(videosQuestoes.get(q.id) ?? q.video_url) : null;
   async function gravarVideoQuestao(url: string | null, fonte?: "upload" | "link") {
@@ -1136,7 +1139,7 @@ function SimuladoPage() {
   const visualQuestao = questaoQuatroPlacas && q ? (
     // 4 placas A-D na lateral (computador) / 2x2 compacto (celular):
     // clicar na placa seleciona a alternativa; nome só depois de responder.
-    <div className="grid w-full max-w-[300px] grid-cols-2 gap-2 lg:max-w-[440px] lg:gap-3">
+    <div className="grid h-full max-h-full w-full max-w-[300px] grid-cols-2 gap-2 lg:max-w-[440px] lg:gap-3">
       {q.options.map((rotulo, i) => {
         const img = q.option_images?.[i];
         const tarja = q.option_tarjas?.[i];
@@ -1155,7 +1158,7 @@ function SimuladoPage() {
             disabled={selected !== null}
             onClick={() => pick(i)}
             aria-label={`Placa da alternativa ${LETTERS[i]}`}
-            className={`relative rounded-2xl border-2 bg-white p-1.5 text-center transition ${selected === null ? "cursor-pointer" : "cursor-default"} ${estado}`}
+            className={`relative min-h-0 overflow-hidden rounded-2xl border-2 bg-white p-1.5 text-center transition ${selected === null ? "cursor-pointer" : "cursor-default"} ${estado}`}
           >
             <span className="absolute -left-1 -top-1 z-10 flex h-6 w-6 items-center justify-center rounded-md bg-pink-600 text-xs font-black text-white ring-2 ring-white">
               {LETTERS[i]}
@@ -1176,16 +1179,16 @@ function SimuladoPage() {
       <img
         src={q.image_url}
         alt="cena da questão"
-        className="aspect-[4/3] w-full max-w-[420px] rounded-2xl border border-border object-contain lg:max-w-none"
+        className="aspect-[4/3] max-h-full w-full max-w-[420px] rounded-2xl border border-border object-contain lg:max-w-none"
       />
     ) : ehPlacaSemNome(q.image_url) ? (
       // 1 placa turística/serviço: grande, tarja cobrindo o nome.
-      <span className="block aspect-square w-40 max-w-[55vw] rounded-2xl bg-white p-2 lg:w-72">
+      <span className="block aspect-square max-h-full w-40 max-w-[55vw] rounded-2xl bg-white p-2 lg:w-72">
         <ImagemPlacaSemNome src={q.image_url} alt="placa de atrativo turístico" preencher />
       </span>
     ) : (
       // 1 placa: grande na lateral, escala dinâmica sem cortar.
-      <span className="block w-40 max-w-[55vw] rounded-2xl bg-white p-2 lg:w-72">
+      <span className="block max-h-full w-40 max-w-[55vw] rounded-2xl bg-white p-2 lg:w-72">
         <PlacaAlternativaImagem src={q.image_url} alt="placa da questão" />
       </span>
     )
@@ -1198,7 +1201,7 @@ function SimuladoPage() {
       className={`mx-auto w-full max-w-[1180px] overflow-x-clip bg-background text-foreground px-2 md:px-3 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
-          : "min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)]"
+          : "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-3.5rem)] lg:max-h-[860px]"
       }`}
     >
       {/* Topo igual à referência: marca, selo do simulado, tempo,
@@ -1283,23 +1286,27 @@ function SimuladoPage() {
 
       {!showResult ? (
         <>
-        <div className={`grid flex-1 min-h-0 gap-2.5 lg:items-stretch ${hasVisual ? (mostrarPainelNumeros ? "lg:grid-cols-[minmax(0,30fr)_minmax(0,46fr)_320px]" : "lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)]") : mostrarPainelNumeros ? "lg:grid-cols-[minmax(0,1fr)_320px]" : "lg:grid-cols-[minmax(0,1fr)]"}`}>
-          {hasVisual && (
-            <aside className="hidden min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-3 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
-              <div className="flex flex-1 items-center justify-center">{visualQuestao}</div>
-              <p className="mt-3 text-center text-xs font-semibold text-muted-foreground">
-                Imagem da questão {Math.min(index + 1, questions.length)}
-                {q.image_url && (
-                  <>
-                    {" · "}
-                    <a href={q.image_url} target="_blank" rel="noreferrer" className="font-bold text-pink-600 underline underline-offset-2 dark:text-pink-300">
-                      ampliar
-                    </a>
-                  </>
-                )}
-              </p>
-            </aside>
-          )}
+        <div className={`grid flex-1 min-h-0 gap-2.5 lg:items-stretch ${mostrarPainelNumeros ? "lg:grid-cols-[minmax(0,30fr)_minmax(0,46fr)_320px]" : "lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)]"}`}>
+          {/* Coluna da imagem SEMPRE reservada: questão só escrita ocupa o
+              mesmo tamanho da questão com placa/imagem. */}
+          <aside className="hidden min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-3 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
+            <div className="flex flex-1 min-h-0 items-center justify-center overflow-hidden">
+              {hasVisual ? visualQuestao : (
+                <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="w-40 max-w-[60%] object-contain opacity-25" />
+              )}
+            </div>
+            <p className="mt-3 text-center text-xs font-semibold text-muted-foreground">
+              {hasVisual ? `Imagem da questão ${Math.min(index + 1, questions.length)}` : "Questão de leitura"}
+              {hasVisual && q.image_url && (
+                <>
+                  {" · "}
+                  <a href={q.image_url} target="_blank" rel="noreferrer" className="font-bold text-pink-600 underline underline-offset-2 dark:text-pink-300">
+                    ampliar
+                  </a>
+                </>
+              )}
+            </p>
+          </aside>
           <main className="flex min-w-0 min-h-0 flex-col">
             <AnimatePresence mode="wait">
               <motion.div
@@ -1308,10 +1315,10 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className="relative rounded-[24px] border border-border bg-card text-card-foreground p-4 sm:p-5 mt-0 flex flex-col shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]"
+                className="relative h-full min-h-0 rounded-[24px] border border-border bg-card text-card-foreground p-4 sm:p-5 mt-0 flex flex-col overflow-hidden shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]"
               >
                 {/* ÁREA DE CONTEÚDO (enunciado + imagem + alternativas): tamanho fixo, rola por dentro se exceder */}
-                <div className="flex-1 pr-0.5 pb-4 md:pb-5">
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden pr-0.5 pb-4 md:pb-5">
                   {/* Topo do cartão: selo da categoria à esquerda, contador à direita */}
                   <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 md:mb-4">
                     <span className="group relative rounded-full bg-[#E61C6E] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white">
@@ -1386,18 +1393,20 @@ function SimuladoPage() {
                     </div>
                   )}
 
-                  <h2 className={`shrink-0 break-words font-extrabold leading-[1.45] text-foreground ${stmtClass} ${hasVisual || ehMaisErradas ? "" : "lg:text-[1.65rem] lg:leading-[1.4]"}`}>
+                  <h2 className={`shrink-0 break-words font-extrabold leading-[1.45] text-foreground ${stmtClass} `}>
                     {q.statement}
                   </h2>
 
                   {/* Imagem da questão: no celular dentro do cartão (referência);
                       no computador na coluna da esquerda, sem duplicar na tela */}
-                  {hasVisual && (
-                    <div className="mt-3 flex justify-center shrink-0 lg:hidden">{visualQuestao}</div>
-                  )}
+                  <div className="mt-3 flex h-[168px] shrink-0 items-center justify-center overflow-hidden lg:hidden">
+                    {hasVisual ? visualQuestao : (
+                      <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-24 object-contain opacity-25" />
+                    )}
+                  </div>
 
                   {/* Options — botões de vidro bem espaçados */}
-                  <div className="mt-4 md:mt-6 space-y-3 md:space-y-3.5">
+                  <div className="mt-4 flex min-h-0 flex-1 flex-col justify-between gap-2.5 md:mt-6 md:gap-3">
                     {q.options.map((opt, i) => {
                       const isSel = selected === i;
                       const isCorrect = i === q.correctIndex;
@@ -1416,7 +1425,7 @@ function SimuladoPage() {
                           onClick={() => pick(i)}
                           disabled={selected !== null}
                           aria-pressed={isSel}
-                          className={`w-full text-left px-4 py-3.5 md:px-[18px] md:py-4 min-h-[56px] rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center gap-3 md:gap-3.5 shadow-none ${
+                          className={`flex min-h-[52px] flex-1 w-full text-left px-4 py-3 md:px-[18px] md:py-3.5 rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center gap-3 md:gap-3.5 shadow-none ${
                             state === "correct"
                               ? "border-[#22c55e] bg-[#dcfce7] text-[#052e16]"
                               : state === "wrong"
