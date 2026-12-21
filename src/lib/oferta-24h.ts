@@ -88,6 +88,11 @@ export function parseConfig(raw: unknown): ConfigOferta {
       return { ...m, ativo: salvo.ativo ?? m.ativo, texto };
     }) };
   c.janelaHoras = 3; // janela fechada por ela em 2026-12-16 (era 24h)
+  // Conversão (cadastrou e não comprou / pendente): SÓ 08h–20h Brasília,
+  // fixo — config salva antiga não abre a janela. Compra e reset de
+  // senha são transacionais e NÃO passam por esta janela (qualquer hora).
+  c.followup.horaInicio = 8;
+  c.followup.horaFim = 20;
   return c;
 }
 export function dentroDaJanela(cadastroEm: string | Date, cfg: ConfigOferta, agora = new Date()): boolean {

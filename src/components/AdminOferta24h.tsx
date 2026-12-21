@@ -95,10 +95,10 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
         </div>
         </label>
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <label>Enviar das (h)<input type="number" className="border rounded px-2 py-1 w-full" value={cfg.followup.horaInicio} onChange={(e) => setCfg({ ...cfg, followup: { ...cfg.followup, horaInicio: Number(e.target.value) || 8 } })} /></label>
-          <label>Até (h)<input type="number" className="border rounded px-2 py-1 w-full" value={cfg.followup.horaFim} onChange={(e) => setCfg({ ...cfg, followup: { ...cfg.followup, horaFim: Number(e.target.value) || 20 } })} /></label>
+          <label>Enviar das (h)<input type="number" disabled className="border rounded px-2 py-1 w-full opacity-70" value={8} /></label>
+          <label>Até (h)<input type="number" disabled className="border rounded px-2 py-1 w-full opacity-70" value={20} /></label>
         </div>
-        <p className="text-xs opacity-70">Duas chamadas: 15 min após o cadastro e faltando 1h15 para acabar. Variáveis no texto: {"{nome}"} {"{tempo}"} {"{link}"}. Para ao comprar; nunca duplica marco.</p>
+        <p className="text-xs opacity-70">Conversão só das 08h às 20h (Brasília), fixo. Compra e reset de senha vão a qualquer hora. Duas chamadas: 15 min após o cadastro e faltando 1h15 para acabar. Variáveis no texto: {"{nome}"} {"{tempo}"} {"{link}"}. Para ao comprar; nunca duplica marco.</p>
         {cfg.followup.marcos.map((m, i) => (
           <div key={m.marco} className="rounded-lg border p-3 space-y-2 text-sm">
             <div className="flex items-center gap-3">

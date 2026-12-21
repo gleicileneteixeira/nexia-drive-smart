@@ -49,7 +49,8 @@ export interface Fluxo {
   id: string;
   nome: string;
   ativo: boolean; // nasce false
-  gatilho: "cadastro" | "compra" | "sorteio" | "coluna" | "manual";
+  gatilho: "cadastro" | "pagamento" | "reset" | "compra" | "sorteio" | "coluna" | "manual";
+  followupRecuperacaoAtivo: boolean; // emergência: nasce false; desligado para SÓ follow-up/recuperação
   pararAoComprar: boolean;
   destino: DestinoFluxo;
   blocos: BlocoFluxo[];
@@ -69,10 +70,12 @@ export interface RemetenteWhatsApp {
   principal: boolean; // protegido: fora do rodízio de recuperação
   ativo: boolean; // nasce false; só ativo entra no rodízio
   limitePorDia: number; // teto deste número (anti-ban)
+  statusApi?: "conectado" | "desconectado" | "desconhecido"; // última consulta à API
+  consultadoEm?: string | null; // ISO da última consulta
+  padrao?: boolean; // final 47: número padrão conectado
 }
 export interface ConfigGestao {
   disparoGeral: boolean; // nasce false
-  followupRecuperacaoAtivo: boolean; // emergência: nasce false; desligado para SÓ follow-up/recuperação
   numeroTeste: string; // "testar comigo": só este número
   remetentes: RemetenteWhatsApp[]; // vários números que mandam
   protegerPrincipal: boolean; // true: principal nunca entra no rodízio
@@ -112,18 +115,18 @@ export const CONFIG_PADRAO: ConfigGestao = {
   filaAlternada: true, intervaloFilaMinutos: 30,
   ultimoTipoFila: null, ultimoEnvioFilaEm: null,
   colunas: [
-    { id: "leads", nome: "Leads", ativo: false, fluxoId: "followup-oferta", tempoParadoMinutos: 120 },
-    { id: "pendentes", nome: "Pendentes", ativo: false, fluxoId: "recuperacao-pendente", tempoParadoMinutos: 60 },
+    { id: "leads", nome: "Leads", ativo: false, fluxoId: "followup-oferta", tempoParadoMinutos: 15 },
+    { id: "pendentes", nome: "Pendentes", ativo: false, fluxoId: "recuperacao-pendente", tempoParadoMinutos: 15 },
     { id: "pagos", nome: "Pagos", ativo: false, fluxoId: "compra-boas-vindas", tempoParadoMinutos: null },
     { id: "sorteio", nome: "Sorteio", ativo: false, fluxoId: "sorteio-30", tempoParadoMinutos: null },
   ],
   fluxos: [
     {
-      id: "followup-oferta", nome: "Follow-up da oferta (cadastro)", ativo: false,
+      id: "followup-oferta", nome: "Login/cadastro — 15 min e não pagou", ativo: false,
       gatilho: "cadastro", pararAoComprar: true,
       destino: { tipo: "pessoa" }, aprovacao: null,
       blocos: [
-        bloco("f1", "espera", "Esperar 15 min após o cadastro", "#fde68a", { esperaMinutos: 15 }),
+        bloco("f1", "espera", "Esperar 15 min após login/cadastro; se pagou, para", "#fde68a", { esperaMinutos: 15 }),
         bloco("f2", "mensagem", "1ª chamada", "#fbcfe8", { texto: "Oi {nome}! Sua oferta do Kit CNH Fora da Caixinha acaba em {tempo}. Garante o seu: {link}" }),
         bloco("f3", "espera", "Esperar até faltar 1h15 para acabar", "#fde68a", { esperaMinutos: 90 }),
         bloco("f4", "condicao", "Parar se já comprou", "#bbf7d0", { condicao: "parar-ao-comprar" }),
@@ -131,11 +134,12 @@ export const CONFIG_PADRAO: ConfigGestao = {
       ],
     },
     {
-      id: "recuperacao-pendente", nome: "Recuperação de pendente (Pix gerado, não pagou)", ativo: false,
-      gatilho: "coluna", pararAoComprar: true,
+      id: "recuperacao-pendente", nome: "Pagamento pendente Pix/cartão — 15 min", ativo: false,
+      gatilho: "pagamento", pararAoComprar: true,
       destino: { tipo: "pessoa" }, aprovacao: null,
       blocos: [
-        bloco("r0", "mensagem", "Dia 0 — Pix pendente", "#bfdbfe", { texto: "Oi {nome}! Vi que seu Pix ficou pendente. Dica rápida que cai na prova: braço para fora, chinelo e dirigir com uma mão só são infração média; celular na mão é gravíssima. No Kit tem macete para nunca confundir. Quer concluir? {link} Não perca tempo, venha estudar de um jeito simples, divertido e fora da caixinha." }),
+        bloco("r-15", "espera", "Esperar 15 min do Pix/cartão pendente; se pagou, para", "#fde68a", { esperaMinutos: 15 }),
+        bloco("r0", "mensagem", "15 min — Pix/cartão pendente", "#bfdbfe", { texto: "Oi {nome}! Vi que seu pagamento ficou pendente. Dica rápida que cai na prova: braço para fora, chinelo e dirigir com uma mão só são infração média; celular na mão é gravíssima. No Kit tem macete para nunca confundir. Quer concluir? {link} Não perca tempo, venha estudar de um jeito simples, divertido e fora da caixinha." }),
         bloco("r1", "espera", "Esperar até o dia 1", "#fde68a", { esperaMinutos: 24 * 60 }),
         bloco("r2", "mensagem", "Dia 1 — ainda dá tempo", "#bfdbfe", { texto: "Oi {nome}! Seu acesso ainda não foi liberado porque o Pix não concluiu. Conclui aqui: {link} Não perca tempo, venha estudar de um jeito simples, divertido e fora da caixinha." }),
         bloco("r3", "espera", "Esperar até o dia 3", "#fde68a", { esperaMinutos: 2 * 24 * 60 }),
@@ -143,6 +147,14 @@ export const CONFIG_PADRAO: ConfigGestao = {
         bloco("r5", "espera", "Esperar até o dia 7", "#fde68a", { esperaMinutos: 4 * 24 * 60 }),
         bloco("r6", "mensagem", "Dia 7 — última chamada, depois para", "#bfdbfe", { texto: "Oi {nome}! Última chamada por aqui: seu Pix segue pendente. Se ainda quiser, conclui aqui: {link} Não perca tempo, venha estudar de um jeito simples, divertido e fora da caixinha." }),
         bloco("r7", "condicao", "Parar: comprou, respondeu ou saiu de Pendentes", "#bbf7d0", { condicao: "parar-ao-mover" }),
+      ],
+    },
+    {
+      id: "reset-senha", nome: "Reset de senha (a qualquer hora)", ativo: false,
+      gatilho: "reset", pararAoComprar: false,
+      destino: { tipo: "pessoa" }, aprovacao: null,
+      blocos: [
+        bloco("reset1", "mensagem", "Código/link de reset — sem janela de horário", "#ddd6fe", { texto: "Oi {nome}! Para trocar sua senha do CNH Fora da Caixinha, usa este link: {link} Se não foi você que pediu, ignora esta mensagem." }),
       ],
     },
     {
@@ -185,6 +197,9 @@ export function parseRemetentes(raw: unknown): RemetenteWhatsApp[] {
       nome: String(r.nome || (principal ? "Principal" : "Número")).slice(0, 60),
       numero, principal,
       ativo: r.ativo === true,
+      statusApi: r.statusApi === "conectado" || r.statusApi === "desconectado" ? r.statusApi : "desconhecido",
+      consultadoEm: r.consultadoEm ?? null,
+      padrao: r.padrao === true || numero.endsWith("47"),
       limitePorDia: Math.min(30, Math.max(1, Number.isFinite(r.limitePorDia) ? Number(r.limitePorDia) : 10)),
     });
   }
@@ -196,13 +211,15 @@ export function parseConfigGestao(raw: unknown): ConfigGestao {
   const r = (raw ?? {}) as Partial<ConfigGestao>;
   const cfg: ConfigGestao = {
     disparoGeral: r.disparoGeral === true,
-    followupRecuperacaoAtivo: r.followupRecuperacaoAtivo === true,
     numeroTeste: String(r.numeroTeste ?? ""),
     backfillDias: Math.min(15, Math.max(1, Number.isFinite(r.backfillDias) ? Number(r.backfillDias) : 15)),
     primeiraRodadaFeita: r.primeiraRodadaFeita === true,
     ativadoEm: r.ativadoEm ?? null,
-    horaInicio: Number.isFinite(r.horaInicio) ? Number(r.horaInicio) : 8,
-    horaFim: Number.isFinite(r.horaFim) ? Number(r.horaFim) : 20,
+    // Conversão (Leads/Pendentes): janela FIXA 08h–20h Brasília.
+    // Config salva não muda; compra/reset não usam esta janela.
+    followupRecuperacaoAtivo: r.followupRecuperacaoAtivo === true,
+    horaInicio: 8,
+    horaFim: 20,
     limitePorRodada: Math.min(2, Math.max(1, Number.isFinite(r.limitePorRodada) ? Number(r.limitePorRodada) : 2)),
     limitePorDia: Math.min(30, Math.max(1, Number.isFinite(r.limitePorDia) ? Number(r.limitePorDia) : 30)),
     intervaloSegundos: Math.min(1800, Math.max(60, Number.isFinite(r.intervaloSegundos) ? Number(r.intervaloSegundos) : 60)),
@@ -219,10 +236,17 @@ export function parseConfigGestao(raw: unknown): ConfigGestao {
         tempoParadoMinutos: s.tempoParadoMinutos === null ? null
           : Number.isFinite(s.tempoParadoMinutos) ? Number(s.tempoParadoMinutos) : c.tempoParadoMinutos } : { ...c };
     }),
-    fluxos: (Array.isArray(r.fluxos) && r.fluxos.length ? r.fluxos : CONFIG_PADRAO.fluxos).map((f) => ({
-      ...f, ativo: f.ativo === true, aprovacao: f.aprovacao ?? null,
-      blocos: (f.blocos ?? []).map((b) => ({ ...b, delaySegundos: normalizarDelay(b.delaySegundos) })),
-    })),
+    fluxos: (() => {
+      const salvos = Array.isArray(r.fluxos) && r.fluxos.length ? r.fluxos : [];
+      const ids = new Set(salvos.map((f) => f.id));
+      // Fluxo novo (ex.: reset) entra DESLIGADO e sem aprovação em config antiga.
+      const faltantes = CONFIG_PADRAO.fluxos.filter((f) => !ids.has(f.id))
+        .map((f) => ({ ...structuredClone(f), ativo: false, aprovacao: null }));
+      return [...salvos, ...faltantes].map((f) => ({
+        ...f, ativo: f.ativo === true, aprovacao: f.aprovacao ?? null,
+        blocos: (f.blocos ?? []).map((b) => ({ ...b, delaySegundos: normalizarDelay(b.delaySegundos) })),
+      }));
+    })(),
   };
   return cfg;
 }
@@ -260,20 +284,46 @@ export function aprovacaoValida(fluxo: Fluxo, textoQueVaiEnviar: string): Veredi
 }
 
 /**
- * Pode disparar? Geral E fluxo E coluna (quando houver) ligados,
- * aprovação válida e dentro da janela. Qualquer desligado = não.
+ * Conversão (cadastrou e não comprou: Leads/Pendentes) só 08h–20h.
+ * Compra/boas-vindas e sorteio liberado por ela vão a qualquer hora,
+ * igual reset de senha (que nem passa por aqui).
+ */
+export function fluxoConversao(fluxo: Fluxo, coluna?: ColunaKanban | null): boolean {
+  if (fluxo.gatilho === "compra" || fluxo.gatilho === "sorteio" || fluxo.gatilho === "reset") return false;
+  if (coluna) return coluna.id === "leads" || coluna.id === "pendentes";
+  return fluxo.gatilho === "cadastro" || fluxo.gatilho === "pagamento" || fluxo.gatilho === "coluna";
+}
+
+/**
+ * Pode disparar? Geral E fluxo E coluna (quando houver) ligados e
+ * aprovação válida. Janela 08h–20h só para conversão.
+ * Qualquer interruptor desligado = não dispara.
  */
 export function podeDisparar(cfg: ConfigGestao, fluxo: Fluxo, texto: string,
   coluna?: ColunaKanban | null, agora = new Date()): Veredito {
   if (!cfg.disparoGeral) return nao("Interruptor geral DESLIGADO.");
-  if ((fluxo.id === "followup-oferta" || fluxo.id === "recuperacao-pendente") && !cfg.followupRecuperacaoAtivo)
-    return nao("Follow-up/recuperação DESLIGADO no botão de emergência (outros disparos seguem).");
   if (!fluxo.ativo) return nao(`Fluxo "${fluxo.nome}" desligado.`);
   if (coluna && !coluna.ativo) return nao(`Coluna "${coluna.nome}" desligada.`);
   const ap = aprovacaoValida(fluxo, texto);
   if (!ap.pode) return ap;
-  if (!dentroJanelaEnvio(cfg, agora)) return nao(`Fora da janela ${cfg.horaInicio}h–${cfg.horaFim}h (Brasília).`);
+  if ((fluxo.id === "followup-oferta" || fluxo.id === "recuperacao-pendente") && !cfg.followupRecuperacaoAtivo)
+    return nao("Follow-up/recuperação DESLIGADO no botão de emergência (outros disparos seguem).");
+  if (fluxoConversao(fluxo, coluna) && !dentroJanelaEnvio(cfg, agora))
+    return nao(`Conversão só das ${cfg.horaInicio}h às ${cfg.horaFim}h (Brasília). Compra e reset vão a qualquer hora.`);
   return { pode: true, motivo: "ok" };
+}
+
+/** Marco de 15 min: login/cadastro sem pagar e Pix/cartão pendente.
+ *  Conversão só 08h–20h; comprou antes, para. Reset não usa marco. */
+export function marco15Devido(cfg: ConfigGestao, fluxo: Fluxo, desdeISO: string | null,
+  comprou: boolean, coluna?: ColunaKanban | null, agora = new Date()): Veredito {
+  if (fluxo.gatilho !== "cadastro" && fluxo.gatilho !== "pagamento")
+    return nao("Marco de 15 min só para login/cadastro e pagamento pendente.");
+  if (comprou) return nao("Já pagou: para.");
+  const desde = desdeISO ? Date.parse(desdeISO) : NaN;
+  if (!Number.isFinite(desde)) return nao("Sem data de login/cadastro ou pagamento pendente.");
+  if (agora.getTime() - desde < 15 * 60_000) return nao("Ainda não deu 15 min.");
+  return podeDisparar(cfg, fluxo, primeiroTexto(fluxo), coluna, agora);
 }
 
 // ── Kanban: classificação automática ───────────────────────────────
@@ -475,11 +525,11 @@ export function ritmoAntiBan(cfg: ConfigGestao, enviadosRodada: number, enviados
 export function escolherRemetente(cfg: ConfigGestao,
   enviadosHojePorRemetente: Record<string, number> = {}): RemetenteWhatsApp | Veredito {
   const elegiveis = cfg.remetentes.filter((r) =>
-    r.ativo && digitosNumero(r.numero).length >= 10 &&
+    r.ativo && r.statusApi !== "desconectado" && digitosNumero(r.numero).length >= 10 &&
     !(cfg.protegerPrincipal && r.principal) &&
     (enviadosHojePorRemetente[r.id] ?? 0) < r.limitePorDia);
   if (!elegiveis.length) {
-    const algumAtivo = cfg.remetentes.some((r) => r.ativo && !(cfg.protegerPrincipal && r.principal));
+    const algumAtivo = cfg.remetentes.some((r) => r.ativo && r.statusApi !== "desconectado" && !(cfg.protegerPrincipal && r.principal));
     return nao(algumAtivo
       ? "Todos os números ativos bateram o teto de hoje. Fila espera amanhã."
       : "Nenhum número ativo no rodízio (principal protegido). Ative um número em “Números que mandam”.");
@@ -552,4 +602,44 @@ export function podeEnviarFilaAgora(cfg: ConfigGestao,
     }
   }
   return { pode: true, motivo: "ok" };
+}
+
+// ── Números de disparo: consulta à API + QR ─────────────────────────
+// Final 47 é o padrão conectado (principal protegido). Consultar a
+// API nunca liga disparo nem número novo: novo entra DESLIGADO,
+// desconectado sai do rodízio até reconectar e ela religar.
+export interface SessaoApiWhatsApp { numero: string; status: string; nome?: string }
+export function statusSessaoApi(status: string): "conectado" | "desconectado" | "desconhecido" {
+  const st = (status ?? "").toLowerCase();
+  if (/(disconnected|desconectado|offline|close|closed|logged|qr|pairing|connecting)/.test(st)) return "desconectado";
+  if (/(connected|conectado|online|open|ready|authenticated)/.test(st)) return "conectado";
+  return "desconhecido";
+}
+export function mesclarSessoesApi(remetentes: RemetenteWhatsApp[],
+  sessoes: SessaoApiWhatsApp[], agoraISO = new Date().toISOString()): RemetenteWhatsApp[] {
+  const porNumero = new Map(sessoes.map((x) => [digitosNumero(x.numero), x]));
+  const vistos = new Set<string>();
+  const out = remetentes.map((r) => {
+    const numero = digitosNumero(r.numero); vistos.add(numero);
+    const sessao = porNumero.get(numero);
+    const padrao = numero.endsWith("47");
+    return { ...r, numero, padrao,
+      principal: padrao ? true : r.principal,
+      statusApi: sessao ? statusSessaoApi(sessao.status) : "desconhecido" as const,
+      consultadoEm: agoraISO };
+  });
+  for (const sessao of sessoes) {
+    const numero = digitosNumero(sessao.numero);
+    if (numero.length < 10 || vistos.has(numero)) continue;
+    const padrao = numero.endsWith("47");
+    out.push({ id: `remetente-${numero}`,
+      nome: sessao.nome?.trim() || (padrao ? "Principal (final 47)" : "Número da API"),
+      numero, principal: padrao, padrao,
+      ativo: false, // nasce desligado: ela liga quem manda
+      limitePorDia: 10,
+      statusApi: statusSessaoApi(sessao.status), consultadoEm: agoraISO });
+  }
+  // Um principal só: o final 47 manda; sem ele, mantém o que estava.
+  if (out.some((r) => r.padrao)) for (const r of out) r.principal = !!r.padrao;
+  return out.sort((a, b) => Number(b.padrao ?? false) - Number(a.padrao ?? false));
 }

@@ -217,7 +217,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
     { id: "maiserradas", label: "Mais erradas", icon: TrendingDown },
     { id: "oferta", label: "Oferta de 3 horas", icon: Sparkles },
     { id: "whatsappfila", label: "Mensagens do WhatsApp", icon: Sparkles },
-    { id: "fluxos", label: "Fluxos e Kanban", icon: Sparkles },
+    { id: "fluxos", label: "Fluxos", icon: Sparkles },
     { id: "afiliadas", label: "Indique e ganhe", icon: Sparkles },
     { id: "parcerias", label: "Parcerias", icon: Sparkles },
     { id: "espelho", label: "Simulado para live", icon: Video },
@@ -241,11 +241,11 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
   return (
     <div className="min-h-screen bg-background">
       {/* Back button */}
-      <div className="p-4 pb-0">
-        <Link to="/app" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+      <div className="flex items-center gap-2 px-3 pt-3 sm:px-4">
+        <Link to="/app" title="Voltar" aria-label="Voltar" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/12 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
           <ArrowLeft className="h-4 w-4" />
-          Voltar
         </Link>
+        <h1 className="text-sm font-bold tracking-tight">Super admin</h1>
       </div>
 
       {/* Seções do painel — no mobile NÃO existe a sidebar lateral (ela é
@@ -253,7 +253,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
           a sidebar continua mandando; por isso `lg:hidden`. */}
       <nav
         aria-label="Seções do painel"
-        className="lg:hidden sticky top-14 z-20 px-4 py-2 bg-background/80 backdrop-blur-xl border-b border-white/10"
+        className="lg:hidden sticky top-14 z-20 px-3 py-2 bg-background/85 backdrop-blur-xl border-b border-white/10"
       >
         <div className="flex gap-2 overflow-x-auto no-scrollbar">
           {centralGroups.map((m) => {
@@ -263,10 +263,10 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
               <button
                 key={m.id}
                 type="button"
-                onClick={() => goTab(m.id)}
+                onClick={() => goTab(m.id)} title={m.label}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "shrink-0 flex items-center gap-1.5 h-9 px-3 rounded-full",
+                  "shrink-0 flex items-center gap-1.5 h-8 px-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                   "text-xs font-semibold border transition-all",
                   active
                     ? "bg-primary/15 border-primary/40 text-primary"
@@ -285,7 +285,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
               <button
                 key={m.id}
                 type="button"
-                onClick={() => goTab(m.id)}
+                onClick={() => goTab(m.id)} title={m.label}
                 aria-current={tab === m.id ? "page" : undefined}
                 className={cn(
                   "shrink-0 h-7 px-2.5 rounded-full text-[11px] font-semibold border",
@@ -301,13 +301,13 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
 
       {/* Main Content */}
       <main className="overflow-y-auto">
-        <div className="p-3 sm:p-6 max-w-[1400px] mx-auto w-full">
-          <div className="hidden lg:flex flex-wrap gap-2 mb-4" aria-label="Central do super admin">
+        <div className="p-2 sm:p-4 max-w-[1600px] mx-auto w-full">
+          <div className="hidden lg:flex flex-wrap items-center gap-1.5 mb-3" aria-label="Central do super admin">
             {centralGroups.map((g) => {
               const Icon = g.icon;
               const active = g.tabs.includes(tab);
               return (
-                <button key={g.id} type="button" onClick={() => goTab(g.id)} aria-current={active ? "page" : undefined}
+                <button key={g.id} type="button" onClick={() => goTab(g.id)} title={g.label} aria-current={active ? "page" : undefined}
                   className={cn("flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-semibold border",
                     active ? "bg-primary text-primary-foreground border-primary" : "bg-white/6 border-white/12 text-muted-foreground hover:text-foreground")}>
                   <Icon className="h-3.5 w-3.5" />{g.label}
@@ -315,7 +315,7 @@ function AdminDashboard({ email, onSignOut }: { email: string | null; onSignOut:
               );
             })}
             {subItems.length > 1 && subItems.map((m) => (
-              <button key={m.id} type="button" onClick={() => goTab(m.id)} aria-current={tab === m.id ? "page" : undefined}
+              <button key={m.id} type="button" onClick={() => goTab(m.id)} title={m.label} aria-current={tab === m.id ? "page" : undefined}
                 className={cn("h-9 px-3 rounded-full text-xs font-semibold border",
                   tab === m.id ? "bg-primary/15 border-primary/40 text-primary" : "bg-transparent border-white/12 text-muted-foreground")}>
                 {m.label}
