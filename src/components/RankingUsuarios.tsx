@@ -3,7 +3,7 @@ import { Loader2, Trophy } from "lucide-react";
 import { fetchUserPointsRanking } from "@/lib/ranking.functions";
 
 export function RankingUsuarios() {
-  const { data: ranking = [], isLoading, isError } = useQuery({
+  const { data: ranking = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["ranking-usuarios-pontos"],
     queryFn: () => fetchUserPointsRanking(),
   });
@@ -16,7 +16,7 @@ export function RankingUsuarios() {
           Ranking de usuários
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Classificação pelo total de pontos acumulados.
+          Classificação pelos pontos desta semana (segunda a domingo).
         </p>
       </div>
 
@@ -27,10 +27,14 @@ export function RankingUsuarios() {
       ) : isError ? (
         <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-xs text-muted-foreground">
           Não foi possível carregar o ranking agora.
+          {error instanceof Error && error.message ? ` (${error.message})` : ""}
+          <button type="button" onClick={() => void refetch()} className="ml-2 font-bold text-primary underline">
+            Tentar de novo
+          </button>
         </p>
       ) : ranking.length === 0 ? (
         <p className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-muted-foreground">
-          Ainda não há pontos acumulados.
+          Ainda não há pontos nesta semana. Faça um simulado para entrar no ranking.
         </p>
       ) : (
         <ol className="space-y-2">

@@ -749,6 +749,7 @@ function BibliotecaPage() {
                 item={item}
                 visto={vistos.has(item.id)}
                 onAbrir={() => marcarVisto(item.id)}
+                isSuper={isSuper}
                 onVerNoFeed={() => {
                   trocarVisao("feed");
                   window.setTimeout(() => {
@@ -917,11 +918,13 @@ function GradeCard({
   visto,
   onAbrir,
   onVerNoFeed,
+  isSuper = false,
 }: {
   item: LibraryItem;
   visto: boolean;
   onAbrir: () => void;
   onVerNoFeed: () => void;
+  isSuper?: boolean;
 }) {
   const abreLivrinho =
     item.item_type === "pdf" || item.item_type === "carousel" ||
@@ -954,12 +957,20 @@ function GradeCard({
     </>
   );
   const classe = "relative block w-full aspect-[3/4] rounded-2xl overflow-hidden bg-black shadow cursor-pointer text-left";
-  if (item.is_paid) {
+  if (item.is_paid && !isSuper) {
     return (
       <button type="button" className={classe} aria-label={`${item.title} (conteúdo premium)`}
         onClick={() => alert("Conteúdo premium — em breve disponível para compra.")}>
         {conteudo}
       </button>
+    );
+  }
+  if (item.item_type === "heyzine" && item.url) {
+    return (
+      <a href={item.url} target="_blank" rel="noreferrer" className={classe}
+        aria-label={`Abrir flipbook: ${item.title}`} onClick={onAbrir}>
+        {conteudo}
+      </a>
     );
   }
   if (abreLivrinho) {
@@ -1340,13 +1351,14 @@ function FeedPost({
 
   // Vídeo inline: YouTube embutido, arquivo direto em <video>, resto abre fora.
   // Pago NÃO toca inline: mostra só a capa com o cadeado (mesma regra do card antigo).
-  const locked = item.is_paid;
+  // Super admin abre tudo (inclusive premium): o cadeado é para aluna.
+  const locked = item.is_paid && !isSuper;
   const youtubeId = isVideo ? youtubeIdDe(item.url || "") : null;
   const isDirectVideo = isVideo && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(item.url || "");
   const videoInline = !locked && (youtubeId || isDirectVideo);
 
   // Download direto só de PDF gratuito (premium continua bloqueado).
-  const podeBaixar = isPdf && !item.is_paid && !!item.url;
+  const podeBaixar = isPdf && !locked && !!item.url;
 
   // Toque duplo na mídia = curtir (estilo Instagram), com coraçãozão.
   function handleMediaTap() {
@@ -1362,7 +1374,7 @@ function FeedPost({
   }
 
   const handleOpen = (e: React.MouseEvent) => {
-    if (item.is_paid) {
+    if (locked) {
       e.preventDefault();
       alert("Conteúdo premium — em breve disponível para compra.");
       return;
@@ -1387,7 +1399,8 @@ function FeedPost({
     isCarousel || (isImage && item.narrated) || (isPdf && !locked)
       ? `/biblioteca/${item.id}`
       : undefined;
-  const externalHref = isVideo && !videoInline ? item.url : undefined;
+  const externalHref =
+    (isVideo && !videoInline) || isHeyzine ? item.url : undefined;
 
   return (
     <article id={`post-${item.id}`} className="relative rounded-[24px] md:rounded-[28px] overflow-hidden bg-black text-white shadow-2xl scroll-mt-3">
@@ -1676,7 +1689,7 @@ function FeedPost({
 
       {/* Ações do post */}
       <div className="flex items-center gap-2 bg-rose-50 dark:bg-rose-950 px-4 md:px-6 pt-2.5 pb-4">
-        {isPdf && !item.is_paid && (
+        {isPdf && !locked && (
           <Link
             to="/biblioteca/$id"
             params={{ id: item.id }}
@@ -1686,7 +1699,7 @@ function FeedPost({
             <BookOpen className="h-4 w-4" /> Ler livrinho
           </Link>
         )}
-        {isPdf && item.is_paid && (
+        {isPdf && locked && (
           <button
             type="button"
             onClick={handleOpen}

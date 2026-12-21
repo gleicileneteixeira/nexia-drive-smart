@@ -106,6 +106,12 @@ function PsicoPage() {
       ? test
       : "hub";
   const [stage, setStage] = useState<Stage>(initialStage);
+  // Link direto (?test=logico etc.) com a página já montada também abre:
+  // sem isto, clicar no card do MIG já estando no Psicotécnico não mudava nada.
+  useEffect(() => {
+    if (initialStage !== "hub") setStage(initialStage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [test]);
   const [scores, setScores] = useState<ScoreMap>({});
   const speech = useSpeech();
 

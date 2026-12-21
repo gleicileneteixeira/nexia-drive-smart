@@ -4,10 +4,21 @@ import { Brain, ArrowLeft, GraduationCap, Sparkles } from "lucide-react";
 import { Logico, useSpeech } from "@/routes/psicotecnico";
 import { RaciocinioMIGQuiz } from "@/components/RaciocinioMIGQuiz";
 import { MIG_QUESTIONS, MIG_OFFICIAL } from "@/data/raciocinioLogicoMIG";
+import { useAuth } from "@/hooks/use-auth";
+import { SUPER_ADMIN_EMAIL } from "@/lib/library";
+import { useVerComoUsuaria } from "@/lib/ver-como";
 
 export function RaciocinioLogicoView({ onBack }: { onBack: () => void }) {
   const [selectedLevel, setSelectedLevel] = useState<number | null>(null);
   const speech = useSpeech();
+  // Paridade super admin: pela aba Psicotécnico ela tem o mesmo MIG do
+  // admin (gabarito verde/vermelho + explicação na hora, sem cronômetro
+  // de prova e sem gravar sessão de aluna). Em "Ver como Usuária" volta
+  // a ser aluna. A aluna comum também vê verde/vermelho + explicação
+  // ao responder (showFeedback no quiz), só mantém o cronômetro.
+  const { user } = useAuth();
+  const isSuperReal = user?.email === SUPER_ADMIN_EMAIL;
+  const isSuper = isSuperReal && !useVerComoUsuaria(isSuperReal);
 
   const MIG_VIEW_KEY = "mig_view_level";
 
@@ -156,8 +167,9 @@ export function RaciocinioLogicoView({ onBack }: { onBack: () => void }) {
             exit={{ opacity: 0, y: -8 }}
           >
             <RaciocinioMIGQuiz
+              isAdminPreview={isSuper}
               mode="prova"
-              questions={MIG_QUESTIONS}
+              questions={MIG_OFFICIAL}
               timeLimit={300}
               onFinish={() => {}}
               onHub={() => setSelectedLevel(null)}

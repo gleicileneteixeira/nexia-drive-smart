@@ -215,7 +215,7 @@ export const INFRACOES: Infracao[] = [
     multiplicador: 10,
     pontuacao: "suspensiva · sem pontos",
     penalidade:
-      "Multa (10x), suspensão do direito de dirigir e apreensão do veículo; multa em dobro na reincidência em até 12 meses.",
+      "Multa (10x) e suspensão do direito de dirigir; multa em dobro na reincidência em até 12 meses.",
     medidaAdministrativa: "Recolhimento da habilitação e remoção do veículo.",
     pegadinha:
       "Racha é infração administrativa gravíssima multiplicada por 10 e também pode configurar crime.",
@@ -230,7 +230,7 @@ export const INFRACOES: Infracao[] = [
     multiplicador: 10,
     pontuacao: "suspensiva · sem pontos",
     penalidade:
-      "Multa (10x), suspensão do direito de dirigir e apreensão do veículo; multa em dobro na reincidência em até 12 meses.",
+      "Multa (10x) e suspensão do direito de dirigir; multa em dobro na reincidência em até 12 meses.",
     medidaAdministrativa: "Recolhimento da habilitação e remoção do veículo.",
     pegadinha: "O artigo alcança tanto quem promove quanto quem participa como condutor.",
     termosBusca: "competição evento exibição perícia manobra sem autorização",
@@ -244,7 +244,7 @@ export const INFRACOES: Infracao[] = [
     multiplicador: 10,
     pontuacao: "suspensiva · sem pontos",
     penalidade:
-      "Multa (10x), suspensão do direito de dirigir e apreensão do veículo; multa em dobro na reincidência em até 12 meses.",
+      "Multa (10x) e suspensão do direito de dirigir; multa em dobro na reincidência em até 12 meses.",
     medidaAdministrativa: "Recolhimento da habilitação e remoção do veículo.",
     pegadinha: "Manobra perigosa para exibição é art. 175; disputa/racha é art. 173.",
     termosBusca: "cavalo de pau arrancada brusca derrapagem pneu freada manobra",
@@ -302,7 +302,7 @@ export const INFRACOES: Infracao[] = [
       "Transitar em faixa ou via de circulação exclusiva para transporte público coletivo, salvo força maior ou autorização.",
     gravidade: "gravissima",
     pontuacao: "7 pts",
-    penalidade: "Multa e apreensão do veículo.",
+    penalidade: "Multa.",
     medidaAdministrativa: "Remoção do veículo.",
     pegadinha:
       "A faixa exclusiva de transporte coletivo está no inciso III; os incisos I e II tratam de faixas exclusivas para outros tipos de veículo.",
@@ -434,7 +434,7 @@ export const INFRACOES: Infracao[] = [
     artigo: "Art. 210",
     descricao: "Transpor, sem autorização, bloqueio viário policial.",
     gravidade: "gravissima",
-    penalidade: "Multa, apreensão do veículo e suspensão do direito de dirigir.",
+    penalidade: "Multa e suspensão do direito de dirigir.",
     pontuacao: "suspensiva · sem pontos",
     medidaAdministrativa: "Remoção do veículo e recolhimento da habilitação.",
     pegadinha:

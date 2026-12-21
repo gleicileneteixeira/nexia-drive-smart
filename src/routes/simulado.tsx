@@ -34,6 +34,7 @@ import {
 import { registerAnswer, scheduleReviewSync, reviewStats } from "@/lib/review";
 import { useServerFn } from "@tanstack/react-start";
 import { getIndiceVideos, registrarRespostasDiarias, getVideosQuestoes, setVideoQuestao } from "@/lib/indice-videos.functions";
+import { registrarPontosRanking } from "@/lib/ranking.functions";
 import { uploadVideoQuestao } from "@/lib/upload-video-questao";
 import { embedVideoQuestao, normalizarVideoQuestao, type JanelaErradas } from "@/lib/indice-videos";
 import {
@@ -451,6 +452,7 @@ function SimuladoPage() {
   const buscarErradasFn = useServerFn(getIndiceVideos);
   const buscarVideosFn = useServerFn(getVideosQuestoes);
   const registrarDiariasFn = useServerFn(registrarRespostasDiarias);
+  const registrarPontosFn = useServerFn(registrarPontosRanking);
   const isSuperReal = user?.email === SUPER_ADMIN_EMAIL;
   const verComoUsuaria = useVerComoUsuaria(isSuperReal);
   const isSuperAdmin = isSuperReal && !verComoUsuaria;
@@ -562,11 +564,11 @@ function SimuladoPage() {
     registrarNotaSimulado(user?.id, (acertos / qs.length) * 100, mode ?? "completo");
     // Ranking semanal: 10 pontos por acerto, gravados no dia (Brasília).
     if (user?.id) {
-      void (supabase as any).rpc("registrar_pontos_ranking", {
-        p_pontos: acertos * 10,
-        p_aprovado: acertos >= Math.ceil(qs.length * 0.7),
-        p_gabaritado: acertos === qs.length,
-      }).then(() => {}, () => {});
+      void registrarPontosFn({ data: {
+        pontos: acertos * 10,
+        aprovado: acertos >= Math.ceil(qs.length * 0.7),
+        gabaritado: acertos === qs.length,
+      } }).catch(() => {});
     }
   }
 
@@ -1206,7 +1208,7 @@ function SimuladoPage() {
 
       {!showResult ? (
         <>
-        <div className={`grid flex-1 min-h-0 gap-4 lg:items-stretch ${hasVisual ? "lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)]" : "mx-auto w-full max-w-3xl lg:grid-cols-1"}`}>
+        <div className={`grid flex-1 min-h-0 gap-4 lg:items-stretch ${hasVisual ? "lg:grid-cols-[minmax(0,36fr)_minmax(0,44fr)_270px]" : "lg:grid-cols-[minmax(0,1fr)_270px]"}`}>
           {hasVisual && (
             <aside className="hidden min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-4 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
               <div className="flex flex-1 items-center justify-center">{visualQuestao}</div>
@@ -1427,6 +1429,21 @@ function SimuladoPage() {
               </motion.div>
             </AnimatePresence>
           </main>
+          {/* Gabarito lateral restaurado (computador/live): mapa clicável +
+              balão da resposta comentada, sem tirar o visual novo nem a
+              cartinha. Aluna só abre balão de questão já respondida;
+              super admin abre qualquer uma para comentar na live. */}
+          <aside className="hidden min-w-0 lg:block">
+            <QuestionNavigation
+              questions={questions}
+              answers={answers}
+              currentIndex={index}
+              currentSelected={selected}
+              marked={marked}
+              onNavigate={goToQuestion}
+              showGabaritoHover={isSuperAdmin}
+            />
+          </aside>
         </div>
         <div className="mt-3 lg:hidden">
           <button
@@ -1447,7 +1464,8 @@ function SimuladoPage() {
                 answers={answers}
                 currentIndex={index}
                 marked={marked}
-                onNavigate={(t) => { goToQuestion(t); setShowGrade(false); }}
+                currentSelected={selected}
+                onNavigate={goToQuestion}
                 showGabaritoHover={isSuperAdmin}
               />
             </div>
@@ -1560,6 +1578,7 @@ function QuestionNavigation({
   questions,
   answers,
   currentIndex,
+  currentSelected = null,
   marked = [],
   onNavigate,
   showGabaritoHover = false,
@@ -1567,12 +1586,17 @@ function QuestionNavigation({
   questions: Question[];
   answers: (number | null)[];
   currentIndex: number;
+  currentSelected?: number | null;
   marked?: number[];
   onNavigate: (target: number) => void;
   /** Só super admin (live): passar o mouse mostra gabarito + explicação simples. */
   showGabaritoHover?: boolean;
 }) {
   const respondidas = questions.filter((_, i) => answers[i] !== null && answers[i] !== undefined).length;
+  const [balao, setBalao] = useState<number | null>(null);
+  const respostaDe = (i: number) => (i === currentIndex && currentSelected !== null ? currentSelected : answers[i]);
+  const podeVerBalao = (i: number) => showGabaritoHover || (respostaDe(i) !== null && respostaDe(i) !== undefined);
+  const questaoBalao = balao !== null && podeVerBalao(balao) ? questions[balao] : null;
   return (
     <section className="relative rounded-[24px] border border-border bg-card p-4 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] shrink-0">
       <div>
@@ -1605,7 +1629,7 @@ function QuestionNavigation({
               <button
                 key={question.id}
                 type="button"
-                onClick={() => onNavigate(questionIndex)}
+                onClick={() => { onNavigate(questionIndex); setBalao(podeVerBalao(questionIndex) ? questionIndex : null); }}
                 aria-label={`Questão ${questionIndex + 1}: ${status}${isMarked ? ", marcada para revisão" : ""}`}
                 aria-current={isCurrent ? "step" : undefined}
                 className={`relative aspect-square min-h-9 w-full rounded-[10px] border text-[13px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
@@ -1614,32 +1638,26 @@ function QuestionNavigation({
                 {isMarked && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-400" aria-hidden="true" />}
               </button>
             );
-            if (!showGabaritoHover) return btn;
-            return (
-              <div key={question.id} className="group">
-                {btn}
-                <div className="pointer-events-none fixed right-3 top-3 z-[999] hidden w-72 rounded-2xl border border-amber-400/50 bg-background p-4 text-left shadow-2xl group-hover:block">
-                  <p className="text-xs font-bold uppercase tracking-wide text-amber-500">
-                    Gabarito — questão {questionIndex + 1}
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-success">
-                    {String.fromCharCode(65 + question.correctIndex)}){" "}
-                    {question.options[question.correctIndex]}
-                  </p>
-                  <p className="mt-2 text-sm leading-relaxed text-foreground/90">
-                    {explicacaoPopular(question.tip ?? question.explanation)}
-                  </p>
-                  {question.memoryHook && (
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      🧠 {explicacaoPopular(question.memoryHook)}
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
+            return btn;
           })}
         </div>
       </div>
+
+      {questaoBalao && balao !== null ? (
+        <div className="relative mt-4 rounded-2xl border-2 border-pink-400/60 bg-pink-500/10 p-3.5 text-left shadow-sm" role="dialog" aria-label={`Resposta comentada da questão ${balao + 1}`}>
+          <span className="absolute -top-2 left-8 h-4 w-4 rotate-45 border-l-2 border-t-2 border-pink-400/60 bg-card" aria-hidden="true" />
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-black uppercase tracking-wide text-pink-600 dark:text-pink-300">💬 Gabarito comentado · Questão {balao + 1}</p>
+            <button type="button" onClick={() => setBalao(null)} aria-label="Fechar gabarito comentado" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-background"><X className="h-4 w-4" /></button>
+          </div>
+          <p className="mt-1.5 text-sm font-black text-success">✅ {LETTERS[questaoBalao.correctIndex]}) {questaoBalao.options[questaoBalao.correctIndex]}</p>
+          <TextoPopular texto={questaoBalao.detailedExplanation ?? questaoBalao.explanation} className="mt-2 text-sm font-medium leading-relaxed text-foreground" />
+          {questaoBalao.memoryHook && <p className="mt-2 text-xs font-semibold text-muted-foreground">🧠 {explicacaoPopular(questaoBalao.memoryHook)}</p>}
+          {questaoBalao.legalBase && <p className="mt-2 text-xs text-muted-foreground"><span className="font-bold text-foreground">Onde está na lei: </span>{explicacaoPopular(questaoBalao.legalBase)}</p>}
+        </div>
+      ) : (
+        <p className="mt-3 rounded-xl bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground">Clique num número já respondido para abrir o balão com a resposta comentada.</p>
+      )}
 
       <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1.5 border-t border-border pt-3 text-xs font-semibold text-muted-foreground">
         <span>✓ {respondidas} Respondidas</span>

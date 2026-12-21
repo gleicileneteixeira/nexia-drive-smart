@@ -259,6 +259,9 @@ export function AppShell() {
     superPadraoAplicado.current = true;
     localStorage.removeItem("nexia:active_module");
     setActiveModule("hub");
+    // Avisa o dashboard: sem o evento ele ficava na categoria antiga
+    // (ou no hub vazio) e a aba Psicotécnico parecia não abrir nada.
+    window.dispatchEvent(new Event("nexia:active_module:change"));
   }, [isSuper]);
 
   useEffect(() => {
@@ -346,9 +349,10 @@ export function AppShell() {
   const trocarCategoria = async (mod: "teorico" | "psicotecnico" | "direcao") => {
     handleToggleModule(mod);
     if (isSuper) {
-      // Pré-visualização só nesta sessão: não fica salva no aparelho,
-      // então recarregar volta para "Ver tudo".
-      localStorage.removeItem("nexia:active_module");
+      // Pré-visualização nesta sessão: a categoria FICA no aparelho
+      // enquanto ela navega (senão o dashboard remontava no hub vazio
+      // e nada abria na aba). Recarregar volta para "Ver tudo" pelo
+      // efeito superPadraoAplicado acima, que limpa e avisa. 
       // Pré-visualização: vê filtrado igual à aluna, mas NÃO salva
       // etapa_atual no perfil da dona nem vira o padrão dela.
       const rotuloSuper =
