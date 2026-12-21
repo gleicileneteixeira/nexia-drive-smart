@@ -1,7 +1,7 @@
 // Oferta 2 (Kit 3h) e Oferta 3 (pedido depois das 3h, grupo
 // DENTRO do pedido — sem oferta 4). Preços da config do admin;
 // total final sempre confirmado no servidor ao gerar o Pix.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2, Clock, CreditCard } from "lucide-react";
 import { IMAGENS_COMBO } from "@/lib/combo-imagens";
@@ -18,8 +18,11 @@ function PixIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, onPagar }: {
+export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, onPagar, relogioReinicia = false, onJanelaExpirar }: {
   cfg: ConfigOferta; cadastroEm: string; loading: boolean;
+  // Oferta 3 desligada: expirou, volta para ela aceitar de novo e
+  // o relógio de 3h reinicia (nunca cai no pedido separado).
+  relogioReinicia?: boolean; onJanelaExpirar?: () => void;
   // Cartão 1x: botão direto só quando ligado (flag + payee no
   // checkout). Desligado, as duas telas ficam idênticas às atuais.
   cardEnabled?: boolean;
@@ -40,11 +43,19 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
   // pedido separado, sem precisar recarregar.
   const dentro = dentroBruto && restam > 0;
 
+  const expirouRef = useRef(false);
   useEffect(() => {
+    expirouRef.current = false;
     const fim = new Date(cadastroEm).getTime() + cfg.janelaHoras * 3600_000;
-    const tick = () => setRestam(Number.isFinite(fim) ? Math.min(cfg.janelaHoras * 3600, Math.max(0, Math.floor((fim - Date.now()) / 1000))) : 0);
+    const tick = () => {
+      const r = Number.isFinite(fim) ? Math.min(cfg.janelaHoras * 3600, Math.max(0, Math.floor((fim - Date.now()) / 1000))) : 0;
+      setRestam(r);
+      if (r <= 0 && relogioReinicia && !expirouRef.current) {
+        expirouRef.current = true; onJanelaExpirar?.();
+      }
+    };
     tick(); const id = setInterval(tick, 1000); return () => clearInterval(id);
-  }, [cadastroEm, cfg.janelaHoras]);
+  }, [cadastroEm, cfg.janelaHoras, relogioReinicia]);
   const relogio = [restam / 3600, (restam / 60) % 60, restam % 60]
     .map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
 
@@ -112,7 +123,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
           <small className="block text-[11px] tracking-widest text-white/70">SUA OFERTA EXPIRA EM:</small>
           <span className="text-4xl font-black tracking-widest inline-flex items-center gap-2">
             <Clock className="h-7 w-7" />{relogio}</span>
-          <small className="block text-[11px] tracking-widest text-white/70">RESTA APENAS ESTA CHANCE!</small>
+          <small className="block text-[11px] tracking-widest text-white/70">{relogioReinicia ? "O DESCONTO PODE ACABAR A QUALQUER MOMENTO" : "RESTA APENAS ESTA CHANCE!"}</small>
         </div>) : (
         <p className="rounded-2xl border border-white/15 bg-black/60 text-center py-3 text-sm font-bold">✅ Código da live aplicado: Kit completo por {fmt(cfg.precoKit)} enquanto a live estiver aberta.</p>)}
         <Button disabled={loading} onClick={() => onPagar(["kit"], kitLive ? cupom : "", cfg.precoKit, "pix")}

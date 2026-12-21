@@ -14,7 +14,7 @@ import { CompletarPerfil } from "@/components/CompletarPerfil";
 import { InstalarAppPrimeiroAcesso } from "@/components/InstalarAppPopup";
 import { trackSite } from "@/lib/track-site";
 import { refAfiliadaAtual } from "@/lib/afiliadas-client";
-import { parseConfig, CONFIG_PADRAO, dentroDaJanela, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
+import { parseConfig, CONFIG_PADRAO, dentroDaJanela, inicioJanelaOferta, relogioReiniciaAoAceitar, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
 
 // Símbolo do Pix (losango verde-água oficial), par do ícone de cartão.
 function PixIcon({ className = "h-4 w-4" }: { className?: string }) {
@@ -160,6 +160,17 @@ function CheckoutPage() {
   const [discountTimeLeft, setDiscountTimeLeft] = useState(120 * 60);
   const [payMethod, setPayMethod] = useState<"pix" | "cartao">("pix");
   const [ofertaCfg, setOfertaCfg] = useState<ConfigOferta>(CONFIG_PADRAO);
+  // Aceite que reinicia o relógio de 3h (oferta 3 desligada).
+  const [ofertaAceitaEm, setOfertaAceitaEm] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    try { setOfertaAceitaEm(localStorage.getItem(`nexia:oferta_aceita_em:${user.id}`)); } catch { /* sem storage */ }
+  }, [user]);
+  const aceitarOferta = () => {
+    const agora = new Date().toISOString();
+    setOfertaAceitaEm(agora);
+    if (user) { try { localStorage.setItem(`nexia:oferta_aceita_em:${user.id}`, agora); } catch { /* segue na tela */ } }
+  };
   const [itensComprados, setItensComprados] = useState<ItemOferta[]>(["kit"]);
   const [cardLoading, setCardLoading] = useState(false);
   const [card, setCard] = useState({ holder: "", number: "", expiry: "", cvv: "", cpf: "", phone: "", street: "", numberAddr: "", neighborhood: "", zipcode: "", city: "", state: "" });
@@ -587,8 +598,12 @@ function CheckoutPage() {
   }
 
   const giftOfferActive = isGiftOpened && discountTimeLeft > 0;
-  const dentroJanela = profile ? dentroDaJanela(profile.created_at, ofertaCfg) : true;
-  const ofertaAtiva = ofertaCfg.ativa && (
+  const inicioJanela = profile ? inicioJanelaOferta(profile.created_at, ofertaAceitaEm, ofertaCfg) : null;
+  const dentroJanela = inicioJanela ? dentroDaJanela(inicioJanela, ofertaCfg) : false;
+  // Oferta 3 desligada + janela expirada = aguardando ela aceitar
+  // de novo; aceitou, o relógio de 3h começa outra vez.
+  const aguardandoAceite = Boolean(profile) && relogioReiniciaAoAceitar(ofertaCfg) && !inicioJanela;
+  const ofertaAtiva = ofertaCfg.ativa && !aguardandoAceite && (
     (dentroJanela && ofertaCfg.ofertas.oferta2) ||
     (!dentroJanela && ofertaCfg.ofertas.oferta3) ||
     (!ofertaCfg.ofertas.oferta2 && ofertaCfg.ofertas.oferta3));
@@ -707,7 +722,7 @@ function CheckoutPage() {
       <div className="max-w-4xl mx-auto">
 
       {/* GIFT BOX DIALOG — centered modal with glassmorphism */}
-      <Dialog open={showGiftDialog && !isGiftOpened && !ofertaAtiva && !jaPagou} onOpenChange={(open) => {
+      <Dialog open={showGiftDialog && !isGiftOpened && !ofertaAtiva && !aguardandoAceite && !jaPagou} onOpenChange={(open) => {
         if (!open && !isGiftOpened) {
           return;
         }
@@ -830,12 +845,28 @@ function CheckoutPage() {
             ✅ Pagamento confirmado! Entrando na plataforma…
           </div>
         )}
+        {aguardandoAceite && !paymentConfirmed && !jaPagou && (
+          <div className="max-w-md mx-auto rounded-3xl border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)] p-6 space-y-4 text-center">
+            <p className="text-4xl" aria-hidden="true">⏰</p>
+            <h2 className="text-2xl font-display font-black">Seu desconto ainda pode valer</h2>
+            <p className="text-sm text-white/80 leading-relaxed">
+              Aceite a oferta e o relógio começa de novo: você tem <b className="text-pink-400">3 horas</b> para
+              garantir o Kit completo com desconto. Depois disso, <b>o desconto pode acabar</b>.
+            </p>
+            <Button onClick={aceitarOferta}
+              className="w-full h-14 rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
+              Aceitar desconto e começar as 3 horas
+            </Button>
+          </div>
+        )}
         {ofertaAtiva && profile && !paymentConfirmed && !jaPagou && (
-          <OfertaCheckout cfg={ofertaCfg} cadastroEm={profile.created_at}
+          <OfertaCheckout cfg={ofertaCfg} cadastroEm={(inicioJanela ?? new Date(profile.created_at)).toISOString()}
+            relogioReinicia={relogioReiniciaAoAceitar(ofertaCfg)}
+            onJanelaExpirar={() => setOfertaAceitaEm(null)}
             loading={pixLoading} cardEnabled={CARD_ENABLED} onPagar={handlePagarOferta} />
         )}
         {/* Plans grid (venda simples, oferta desligada) */}
-        {!ofertaAtiva && !jaPagou && (
+        {!ofertaAtiva && !aguardandoAceite && !jaPagou && (
         <div className="grid grid-cols-1 gap-6 max-w-md mx-auto">
           {plans.map((plan) => (
             <Card

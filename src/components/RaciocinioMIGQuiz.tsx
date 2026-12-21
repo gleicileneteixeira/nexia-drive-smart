@@ -69,9 +69,10 @@ export function RaciocinioMIGQuiz({
   const [pageInput, setPageInput] = useState("");
   const [zoomed, setZoomed] = useState(false);
   const [showDica, setShowDica] = useState(false);
-  // Treino e preview do admin mostram verde/vermelho + explicação na hora;
-  // a prova oficial continua sem revelar nada até o resultado.
-  const showFeedback = isAdminPreview || mode === "treino";
+  // Aluna, treino e super admin: respondeu, vê na hora.
+  // Acertou = verde sólido + explicação. Errou = vermelho sólido na
+  // escolhida, verde sólido na correta + explicação do porquê.
+  const showFeedback = true;
 
   // Persiste o progresso para retomada após troca de aba/navegação
   useEffect(() => {
@@ -261,9 +262,13 @@ export function RaciocinioMIGQuiz({
             if (showFeedback) {
               const isCorrect = q.correctAnswer === opt;
               if (isCorrect)
-                cls = "border-success bg-success/20 shadow-success-glow";
+                // Correta em verde SÓLIDO e bem destacado: na live o
+                // verde clarinho (bg-success/20) sumia no recorte.
+                cls =
+                  "border-4 border-[#15803d] bg-[#16a34a] text-white scale-[1.03] z-10 shadow-[0_0_0_4px_rgba(34,197,94,0.45),0_0_32px_rgba(34,197,94,0.85)]";
               else if (isSelected)
-                cls = "border-destructive bg-destructive/20 shadow-destructive-glow";
+                cls =
+                  "border-4 border-[#b91c1c] bg-[#dc2626] text-white scale-[1.03] z-10 shadow-[0_0_0_4px_rgba(220,38,38,0.4),0_0_32px_rgba(220,38,38,0.75)]";
               else cls = "border-border/20 bg-white/5 opacity-60";
             } else {
               if (isSelected) cls = "border-primary bg-white/10";
@@ -280,9 +285,13 @@ export function RaciocinioMIGQuiz({
               } ${cls}`}
             >
               <span
-                className={`shrink-0 rounded-lg flex items-center justify-center font-display font-bold bg-black/30 ${
-                  fullscreen ? "w-14 h-14 text-3xl" : "w-8 h-8"
-                }`}
+                className={`shrink-0 rounded-lg flex items-center justify-center font-display font-bold ${
+                  answered && showFeedback && q.correctAnswer === opt
+                    ? "bg-white text-[#15803d]"
+                    : answered && showFeedback && isSelected
+                      ? "bg-white text-[#b91c1c]"
+                      : "bg-black/30"
+                } ${fullscreen ? "w-14 h-14 text-3xl" : "w-8 h-8"}`}
               >
                 {opt}
               </span>
@@ -290,10 +299,16 @@ export function RaciocinioMIGQuiz({
                 Alternativa {opt}
               </span>
               {answered && showFeedback && q.correctAnswer === opt && (
-                <Check className="h-4 w-4 text-success-glow ml-auto" />
+                <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-[#15803d]">
+                  <Check className="h-4 w-4" strokeWidth={3.5} aria-hidden="true" />
+                  Correta
+                </span>
               )}
               {answered && showFeedback && isSelected && q.correctAnswer !== opt && (
-                <X className="h-4 w-4 text-destructive-glow ml-auto" />
+                <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-[#b91c1c]">
+                  <X className="h-4 w-4" strokeWidth={3.5} aria-hidden="true" />
+                  Errada
+                </span>
               )}
             </button>
           );
@@ -325,14 +340,22 @@ export function RaciocinioMIGQuiz({
               : ""
           } ${
             selected === q.correctAnswer
-              ? "border-success/40 bg-success/10 text-success-glow"
-              : "border-destructive/40 bg-destructive/10 text-destructive-glow"
+              ? "border-2 border-[#16a34a] bg-[#16a34a]/15 text-[#15803d]"
+              : "border-2 border-[#dc2626] bg-[#dc2626]/12 text-[#b91c1c]"
           }`}
         >
-          {selected === q.correctAnswer
-            ? "✓ Resposta correta!"
-            : `✗ Gabarito: Alternativa ${q.correctAnswer}`}
-          <p className="mt-1 font-normal text-muted-foreground">
+          {selected === q.correctAnswer ? (
+            "✓ Resposta correta!"
+          ) : (
+            <>
+              ✗ Gabarito:{" "}
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#16a34a] px-2 py-0.5 font-black text-white">
+                <Check className="h-3.5 w-3.5" strokeWidth={3.5} aria-hidden="true" />
+                Alternativa {q.correctAnswer}
+              </span>
+            </>
+          )}
+          <p className="mt-1 text-sm font-medium leading-relaxed text-foreground">
             {q.justification ??
               "No Teste de Atenção Concentrada, observe a relação lógica entre as figuras para identificar o padrão correto."}
           </p>
@@ -412,7 +435,7 @@ export function RaciocinioMIGQuiz({
             ? "Clique na resposta para ver o gabarito. Ele fica na tela até você clicar em Próxima. A lampadazinha mostra a dica de como achar."
             : mode === "treino"
               ? "Não achou? Toca na lampadazinha que a dica te ensina como achar. Ao responder, você vê na hora se acertou e o porquê."
-              : "Selecione uma alternativa e avance com o botão Próxima. O gabarito completo só é revelado ao final do teste."}
+              : "Respondeu, você vê na hora: verde se acertou, vermelho se errou, com a explicação do porquê."}
         </p>
       )}
     </div>
@@ -532,7 +555,7 @@ function ResultView({
                   !wasAnswered
                     ? "border-border/30 bg-white/5"
                     : isCorrect
-                      ? "border-success/40 bg-success/5"
+                      ? "border-2 border-[#16a34a] bg-[#16a34a]/15"
                       : "border-destructive/40 bg-destructive/5"
                 }`}
               >

@@ -209,3 +209,26 @@ export function textoFollowup(nome: string, restamHoras: number, cfg: ConfigOfer
     .replaceAll("{horas}", String(Math.max(1, Math.round(restamHoras))))
     .replaceAll("{link}", "https://nexia-drive-simulado.vercel.app");
 }
+
+// ── Relógio que reinicia ao aceitar (pedido dela 2026-12-20) ─────
+// Com a oferta 3 (carrinho que muda os valores) DESLIGADA, passar
+// das 3h não mata o desconto para sempre: na próxima vez que a
+// pessoa ACEITAR a oferta, o relógio começa de novo por 3h. Na
+// tela sempre aparece que o desconto pode acabar. Com a oferta 3
+// LIGADA nada muda: expirou, entra o pedido separado.
+export function relogioReiniciaAoAceitar(cfg: ConfigOferta): boolean {
+  return cfg.ativa && cfg.ofertas.oferta2 && !cfg.ofertas.oferta3;
+}
+/** Início válido da janela atual, ou null se expirou aguardando aceite. */
+export function inicioJanelaOferta(
+  cadastroEm: string | Date, aceitaEm: string | Date | null | undefined,
+  cfg: ConfigOferta, agora = new Date(),
+): Date | null {
+  const janelaMs = cfg.janelaHoras * 3600_000;
+  const cadastro = new Date(cadastroEm).getTime();
+  if (Number.isFinite(cadastro) && agora.getTime() - cadastro <= janelaMs) return new Date(cadastro);
+  if (!relogioReiniciaAoAceitar(cfg)) return Number.isFinite(cadastro) ? new Date(cadastro) : null;
+  const aceite = aceitaEm ? new Date(aceitaEm).getTime() : NaN;
+  if (Number.isFinite(aceite) && agora.getTime() - aceite <= janelaMs) return new Date(aceite);
+  return null; // expirou: só volta quando ela aceitar de novo
+}

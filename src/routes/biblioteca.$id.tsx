@@ -92,7 +92,7 @@ function ItemViewer() {
     );
   }
 
-  if (item.is_paid) {
+  if (item.is_paid && !isSuper) {
     return (
       <div className="mx-auto max-w-md px-4 py-16">
         <div className="glass rounded-3xl p-8 text-center">

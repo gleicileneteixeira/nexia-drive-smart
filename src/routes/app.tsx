@@ -99,7 +99,7 @@ function DashboardGate() {
 
   return (
     <>
-      <DashboardController temMaterial={!acesso.carregando && acesso.material} />
+      <DashboardController temMaterial={acesso.material} />
       {user && profile && profile.status === "ativo" && profile.access_reason === "pago" && !appDecidido && (
         <InstalarAppPrimeiroAcesso userId={user.id} onDecidido={() => setAppDecidido(true)} />
       )}
@@ -383,7 +383,7 @@ function PsicotecnicoDashboard() {
             type="memoria_palavras"
           />
           <PsicoTestCard
-            title="Raciocínio Lógico"
+            title="Raciocínio Lógico · MIG"
             desc="Treino geométrico (Nível 1) e Prova Oficial MIG (Nível 2) com gabarito."
             emoji="🧩"
             type="logico"

@@ -4,8 +4,11 @@ import type { NavItem } from "./nav";
 
 /**
  * Barra de baixo — surpresa aprovada por ela (2026-12-20).
- * Cápsula de vidro espelhado rosa (fundo borrado através, reflexo
- * diagonal, borda clara). A bolha espelhada viaja por dentro até o item
+ * Cápsula rosa ESCURO bem saturado e opaco (2026-12-20: ela achou a
+ * barra apagada — translúcida lavava no tema claro e os nomes sumiam).
+ * Fundo opaco derivado de --primary (rosa escuro; azul escuro no tema
+ * azul), nomes brancos em negrito com contorno escuro, ícone sobre
+ * disquinho branco sólido — legível no claro e no escuro. A bolha espelhada viaja por dentro até o item
  * clicado, esticando de leve no caminho, e levanta o ícone evidenciando,
  * com pílula branca do nome e faísca dourada. Ícones ricos coloridos,
  * nunca fininhos/cinza. Só a barra de baixo muda; topo intacto.
@@ -46,22 +49,21 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
         {/* Cápsula de vidro espelhado */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full border border-white/50"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
           style={{
             background:
-              "linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(244,114,182,0.30) 38%, rgba(190,24,93,0.42) 100%)",
-            backdropFilter: "blur(18px) saturate(175%)",
-            WebkitBackdropFilter: "blur(18px) saturate(175%)",
+              "linear-gradient(135deg, color-mix(in oklab, var(--primary) 78%, #000) 0%, color-mix(in oklab, var(--primary) 92%, #000) 45%, color-mix(in oklab, var(--primary) 62%, #000) 100%)",
+            border: "2px solid rgba(255,255,255,0.9)",
             boxShadow:
-              "inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -10px 22px rgba(131,24,67,0.28), 0 14px 36px rgba(131,24,67,0.38)",
+              "inset 0 2px 0 rgba(255,255,255,0.45), inset 0 -12px 22px rgba(0,0,0,0.35), 0 16px 38px rgba(0,0,0,0.45)",
           }}
         >
           <div
-            className="absolute -inset-y-8 left-[12%] w-1/3 rotate-[18deg] bg-gradient-to-r from-transparent via-white/45 to-transparent"
+            className="absolute -inset-y-8 left-[12%] w-1/3 rotate-[18deg] bg-gradient-to-r from-transparent via-white/25 to-transparent"
             aria-hidden
           />
           <div
-            className="absolute -inset-y-8 right-[6%] w-1/6 rotate-[18deg] bg-gradient-to-r from-transparent via-white/25 to-transparent"
+            className="absolute -inset-y-8 right-[6%] w-1/6 rotate-[18deg] bg-gradient-to-r from-transparent via-white/15 to-transparent"
             aria-hidden
           />
         </div>
@@ -84,27 +86,36 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 leading-none",
-                  item.soon && "cursor-not-allowed opacity-50",
+                  item.soon && "cursor-not-allowed opacity-70",
                 )}
               >
                 <span
                   aria-hidden
                   className={cn(
-                    "flex h-7 w-7 items-center justify-center transition-all duration-300",
+                    "flex h-8 w-8 items-center justify-center rounded-full transition-all duration-300",
                     active
                       ? "-translate-y-2 scale-50 opacity-0"
                       : "translate-y-0 scale-100 opacity-100",
                   )}
+                  style={{
+                    background: "#ffffff",
+                    border: "2px solid rgba(255,255,255,0.95)",
+                    boxShadow: "0 4px 12px rgba(0,0,0,0.45), inset 0 -3px 6px rgba(0,0,0,0.12)",
+                  }}
                 >
-                  <Icon className="h-7 w-7 drop-shadow-[0_2px_5px_rgba(131,24,67,0.45)]" />
+                  <Icon className="h-[26px] w-[26px] saturate-[1.25] drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]" />
                 </span>
                 <span
                   className={cn(
-                    "max-w-full truncate px-0.5 text-center text-[8px] font-bold leading-none transition-all duration-300 sm:text-[10px]",
-                    active
-                      ? "scale-110 text-white drop-shadow-[0_1px_4px_rgba(131,24,67,0.8)]"
-                      : "text-pink-100/95 drop-shadow-[0_1px_3px_rgba(131,24,67,0.65)]",
+                    "max-w-full truncate px-0.5 text-center text-[10px] font-extrabold leading-none tracking-wide transition-all duration-300 sm:text-[11px]",
+                    active && "scale-110",
                   )}
+                  style={{
+                    color: "#ffffff",
+                    WebkitTextStroke: "0.4px rgba(0,0,0,0.55)",
+                    textShadow:
+                      "0 1px 0 rgba(0,0,0,0.85), 0 -1px 0 rgba(0,0,0,0.55), 1px 0 0 rgba(0,0,0,0.55), -1px 0 0 rgba(0,0,0,0.55), 0 3px 6px rgba(0,0,0,0.6)",
+                  }}
                 >
                   {item.label}
                 </span>
@@ -122,20 +133,21 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
           >
             <span
               className={cn(
-                "relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/85 transition-transform duration-300",
+                "relative flex h-12 w-12 items-center justify-center rounded-full transition-transform duration-300",
                 viajando ? "scale-x-125 scale-y-90" : "scale-100",
               )}
               style={{
                 background:
-                  "radial-gradient(ellipse at 30% 18%, rgba(255,255,255,0.95) 0%, rgba(253,242,248,0.88) 34%, rgba(244,114,182,0.72) 72%, rgba(190,24,93,0.88) 100%)",
+                  "radial-gradient(ellipse at 30% 18%, #ffffff 0%, #ffffff 42%, color-mix(in oklab, var(--primary) 45%, #fff) 78%, color-mix(in oklab, var(--primary) 80%, #000) 100%)",
+                border: "3px solid #ffffff",
                 backdropFilter: "blur(10px) saturate(180%)",
                 WebkitBackdropFilter: "blur(10px) saturate(180%)",
                 boxShadow:
-                  "0 10px 24px rgba(131,24,67,0.5), inset 0 2px 6px rgba(255,255,255,0.9), inset 0 -8px 14px rgba(131,24,67,0.35)",
+                  "0 12px 28px rgba(0,0,0,0.55), inset 0 2px 6px rgba(255,255,255,0.95), inset 0 -8px 14px rgba(0,0,0,0.25)",
               }}
             >
               <span className="absolute left-[8px] top-[5px] h-3 w-5 rounded-full bg-white/80 blur-[3px]" />
-              <ActiveIcon className="relative z-10 h-8 w-8 drop-shadow-[0_2px_5px_rgba(131,24,67,0.4)]" />
+              <ActiveIcon className="relative z-10 h-8 w-8 saturate-[1.25] drop-shadow-[0_2px_3px_rgba(0,0,0,0.4)]" />
               {!viajando && (
                 <span className="absolute -right-1.5 -top-1.5 text-[13px] leading-none text-amber-300 motion-safe:animate-ping">
                   ✦
@@ -145,7 +157,15 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
                 ✦
               </span>
             </span>
-            <span className="-mt-1 rounded-full bg-white px-2 py-0.5 text-[9px] font-extrabold leading-none text-pink-700 shadow-[0_4px_12px_rgba(131,24,67,0.45)]">
+            <span
+              className="-mt-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold leading-none tracking-wide"
+              style={{
+                background: "#ffffff",
+                color: "color-mix(in oklab, var(--primary) 72%, #000)",
+                border: "2px solid color-mix(in oklab, var(--primary) 72%, #000)",
+                boxShadow: "0 5px 14px rgba(0,0,0,0.5)",
+              }}
+            >
               {activeItem.label}
             </span>
           </span>

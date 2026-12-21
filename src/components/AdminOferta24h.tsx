@@ -60,7 +60,7 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
             {label} {cfg.ofertas[key] ? "🟢" : "🔴"}
           </label>
         ))}
-        <p className="text-xs opacity-70">Sem oferta 4: o grupo vai dentro do pedido da oferta 3. Desligar tudo volta à venda simples.</p>
+        <p className="text-xs opacity-70">Sem oferta 4: o grupo vai dentro do pedido da oferta 3. Desligando a oferta 3 (o carrinho que muda os valores), a única mudança é o relógio: passou das 3 horas, ele começa a contar de novo na próxima vez que a pessoa aceitar a oferta — na tela sempre aparece que o desconto pode acabar.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <label>Material+pré-teste (bump) R$<input className="border rounded px-2 py-1 w-full" defaultValue={cfg.adicionais.material.preco ?? ""} onChange={(e) => setCfg({ ...cfg, adicionais: { ...cfg.adicionais, material: { ativo: true, preco: num(e.target.value) } } })} /></label>
