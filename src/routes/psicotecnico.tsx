@@ -68,7 +68,23 @@ interface ScoreMap {
 
 // ===================== Speech (audio explicativo) =====================
 export function useSpeech() {
-  const [enabled, setEnabled] = useState(true);
+  // Regra dela: som/narração sempre começa fechado; a pessoa abre se quiser.
+  // Sem persistência: trocar de tela/questão nunca reabre o áudio sozinho.
+  const [enabled, setEnabledState] = useState(false);
+  const setEnabled = useCallback(
+    (next: boolean | ((v: boolean) => boolean)) => {
+      setEnabledState((prev) => {
+        const value = typeof next === "function" ? next(prev) : next;
+        if (!value) {
+          try {
+            window.speechSynthesis.cancel();
+          } catch {}
+        }
+        return value;
+      });
+    },
+    [],
+  );
   const speak = useCallback(
     (text: string) => {
       if (typeof window === "undefined") return;

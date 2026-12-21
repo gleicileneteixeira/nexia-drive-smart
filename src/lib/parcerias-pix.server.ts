@@ -99,3 +99,45 @@ export async function enviarPixEfi(args: {
     return { ok: false, status: corpo?.status ?? "EM_PROCESSAMENTO", erro: `Efí aceitou mas ainda não realizou (${corpo?.status ?? resp.status}).` };
   return { ok: false, erro: `Efí recusou o envio: status ${resp.status} ${corpo?.mensagem ?? corpo?.nome ?? ""}`.trim() };
 }
+
+/**
+ * Consulta um Pix já enviado pelo idEnvio (GET /v2/gn/pix/enviados/id-envio/:idEnvio).
+ * Só REALIZADO prova pagamento; qualquer outro status continua a pagar.
+ */
+export async function consultarPixEfi(idEnvio: string): Promise<{
+  ok: boolean; realizado: boolean; status?: string; erro?: string;
+}> {
+  const sandbox = process.env.EFI_SANDBOX === "true";
+  const hostname = sandbox ? "pix-h.api.efipay.com.br" : "pix.api.efipay.com.br";
+  const clientId = process.env.EFI_CLIENT_ID || "";
+  const clientSecret = process.env.EFI_CLIENT_SECRET || "";
+  const cert = certificado();
+  if (!cert || !clientId || !clientSecret)
+    return { ok: false, realizado: false, erro: "Credenciais Efí ausentes no servidor (certificado/chaves)." };
+  try {
+    const auth = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+    const tokenResp = await requisicao({
+      method: "POST", hostname, path: "/oauth/token", cert,
+      headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ grant_type: "client_credentials" }),
+    });
+    if (tokenResp.status !== 200)
+      return { ok: false, realizado: false, erro: `Autenticação Efí falhou: status ${tokenResp.status}` };
+    const token = JSON.parse(tokenResp.body).access_token as string;
+    const resp = await requisicao({
+      method: "GET", hostname, cert,
+      path: `/v2/gn/pix/enviados/id-envio/${encodeURIComponent(idEnvio)}`,
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    let corpo: any = {};
+    try { corpo = JSON.parse(resp.body); } catch { /* erro abaixo */ }
+    const status = corpo?.status ?? corpo?.pix?.status;
+    if (resp.status >= 200 && resp.status < 300 && status)
+      return { ok: true, realizado: status === "REALIZADO", status };
+    if (resp.status === 404)
+      return { ok: false, realizado: false, status: "NAO_ENCONTRADO", erro: "Efí não encontrou envio com este id (pode nunca ter sido enviado)." };
+    return { ok: false, realizado: false, erro: `Consulta Efí falhou: status ${resp.status} ${corpo?.mensagem ?? corpo?.nome ?? ""}`.trim() };
+  } catch (e) {
+    return { ok: false, realizado: false, erro: e instanceof Error ? e.message : "Falha ao consultar a Efí." };
+  }
+}
