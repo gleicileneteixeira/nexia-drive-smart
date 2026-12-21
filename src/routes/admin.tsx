@@ -1503,17 +1503,18 @@ function fimSorteioLabel(): string {
   return fim.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-// Boas-vindas da sorteada: prévia editável na confirmação; só envia
-// se ela marcar a aprovação do envio. Nada dispara sozinho.
+// Boas-vindas de ganhador(a) de sorteio/live: prévia editável na
+// confirmação; só envia se ela marcar a aprovação do envio. Nada
+// dispara sozinho. Grupo do ganhador é R$ 14,90 (não confundir com
+// o adicional de R$ 9,90 da oferta normal).
 function mensagemSorteio(nome: string, motivo: string): string {
   const primeiro = nome.trim().split(/\s+/)[0] || "aluna";
   return (
-    `Parabéns, ${primeiro}! 🎉🏆\n\n` +
-    `Você foi a ${motivo.toLowerCase()} e ganhou o *kit completo da CNH Fora da Caixinha* por 30 dias!\n\n` +
-    `✅ Seu acesso já está liberado: simulados, material/Feed e pré-teste.\n` +
-    `📅 Vale até ${fimSorteioLabel()} — depois disso o acesso fecha, então aproveita o máximo, estuda todos os dias!\n\n` +
-    `💬 O grupo de estudos não está incluso no sorteio. Se quiser fazer parte do grupo, ele é um adicional de R$ 9,90 — é só me chamar aqui no WhatsApp que eu te explico e libero para você.\n\n` +
-    `É só entrar na plataforma com seu e-mail/CPF e sua senha. Qualquer dúvida, me chama aqui. Boa sorte na prova! 🚗💨`
+    `Oi, ${primeiro}! 🎉 Parabéns! Você ganhou o *kit completo da CNH Fora da Caixinha* por 30 dias, até ${fimSorteioLabel()} (${motivo.toLowerCase()}).\n\n` +
+    `✅ Seu acesso já está liberado: simulados, material/Feed e pré-teste. Aproveita ao máximo para estudar todos os dias!\n` +
+    `Qualquer dúvida, a gente está à disposição aqui. 💖\n\n` +
+    `💬 O grupo de estudos não está incluso no prêmio. Se você quiser participar do grupo, que ajuda muito em todo o processo da primeira habilitação, o valor é *R$ 14,90* e pode fazer toda a diferença no seu estudo. Você quer que eu te mande o link para participar do grupo?\n\n` +
+    `É só entrar na plataforma com seu e-mail/CPF e sua senha. Boa sorte na prova! 🚗💨`
   );
 }
 
@@ -2956,7 +2957,24 @@ function QuestionForm({ initial, onCancel, onSaved }: { initial: Question | null
 
 export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFilter?: "todos" | "pendentes" } = {}) {
   const qc = useQueryClient();
-  const [search, setSearch] = useState("");
+  // Busca de Pessoas sobrevive ao F5 por um tempinho (30 min, só nesta aba);
+  // o X limpa quando ela quiser. sessionStorage: fechar a aba limpa sozinho.
+  const [search, setSearchState] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("admin-pessoas-busca");
+      if (!raw) return "";
+      const saved = JSON.parse(raw) as { q?: string; at?: number };
+      if (!saved.q || !saved.at || Date.now() - saved.at > 30 * 60 * 1000) return "";
+      return saved.q;
+    } catch { return ""; }
+  });
+  const setSearch = (q: string) => {
+    setSearchState(q);
+    try {
+      if (q.trim()) sessionStorage.setItem("admin-pessoas-busca", JSON.stringify({ q, at: Date.now() }));
+      else sessionStorage.removeItem("admin-pessoas-busca");
+    } catch { /* sem storage, busca segue na tela */ }
+  };
   const [filter, setFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [passwordFilter, setPasswordFilter] = useState<string>("all");
@@ -3185,16 +3203,22 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       if (expiresTo && t > new Date(expiresTo + "T23:59:59").getTime()) return false;
     }
     if (!search.trim()) return true;
-    const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const q = norm(search.trim());
+    const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const q = norm(search);
+    const email = norm(u.email ?? "");
+    // E-mail pesquisado mostra só aquela pessoa: com @, compara só o e-mail
+    // (exato ou trecho dele) — nunca nome/telefone/CPF, que traziam um monte
+    // de gente pelos números dentro do e-mail (ex.: ...1234@gmail.com).
+    if (q.includes("@")) return email === q || email.includes(q);
+    // Telefone/CPF só quando a busca é de número (sem letras).
     const qDigits = search.replace(/\D/g, "");
-    return (
-      norm(u.display_name ?? "").includes(q) ||
-      norm(u.email ?? "").includes(q) ||
-      (qDigits.length >= 3 &&
-        ((u.cpf ?? "").replace(/\D/g, "").includes(qDigits) ||
-          (u.phone ?? "").replace(/\D/g, "").includes(qDigits)))
-    );
+    if (!/[a-z]/i.test(search) && qDigits.length >= 3) {
+      return (u.cpf ?? "").replace(/\D/g, "").includes(qDigits) ||
+        (u.phone ?? "").replace(/\D/g, "").includes(qDigits);
+    }
+    // Nome/e-mail por palavras: todas precisam estar na mesma pessoa.
+    const hay = `${norm(u.display_name ?? "")} ${email}`;
+    return q.split(/\s+/).every((parte) => hay.includes(parte));
   }).sort((a, b) => {
     function valueOf(u: typeof a): string {
       switch (sortField) {
@@ -3359,7 +3383,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   }
 
   return (
-    <div className="glass rounded-2xl p-4 space-y-4">
+    <div className="glass rounded-2xl p-3 sm:p-4 space-y-4 min-w-0 overflow-hidden">
       <div>
         <h2 className="font-display font-bold">Pessoas</h2>
         <p className="text-xs text-muted-foreground">Leads e compradores numa tela só. Alguém chamou? Busque pelo nome, e-mail, telefone ou CPF e resolva senha, acesso ou WhatsApp na mesma linha — sem procurar em outra tela.</p>
@@ -3367,8 +3391,22 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       <div className="relative">
         <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <Input id="search" aria-label="Buscar pessoa por nome, e-mail, telefone ou CPF" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          placeholder="Buscar pessoa: nome, e-mail, telefone ou CPF" className="pl-9 h-11 text-base" />
+          placeholder="Buscar pessoa: nome, e-mail, telefone ou CPF" className="pl-9 pr-11 h-11 text-base" />
+        {search && (
+          <button type="button" aria-label="Limpar busca" title="Limpar busca"
+            onClick={() => { setSearch(""); setPage(1); }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full text-lg font-bold text-muted-foreground hover:bg-muted hover:text-foreground">×</button>
+        )}
       </div>
+      {search.trim() && !isLoading && (
+        <p className="text-sm font-semibold" role="status">
+          {filtered.length === 0
+            ? <>Ninguém encontrado para “{search.trim()}”. Confira o e-mail/nome ou toque no × para limpar.</>
+            : filtered.length === 1
+              ? <>1 pessoa encontrada para “{search.trim()}”.</>
+              : <>{filtered.length} pessoas encontradas para “{search.trim()}”.</>}
+        </p>
+      )}
       {/* Atalhos com a cor de cada categoria, no mesmo visual atual
           (pílula rounded-full); selecionado preenche com a cor dela. */}
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar pessoas">
@@ -3649,8 +3687,8 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </div>
 
       {/* Computador: tabela única inteira na tela, datas no começo */}
-      <div className="hidden md:block rounded-lg border border-border/40 overflow-hidden">
-        <table className="w-full table-fixed text-[11px] leading-tight">
+      <div className="hidden md:block rounded-lg border border-border/40 overflow-x-auto">
+        <table className="w-full min-w-[1080px] table-fixed text-xs leading-snug">
           <colgroup>
             <col className="w-[2.5%]" /><col className="w-[6.5%]" /><col className="w-[6.5%]" />
             <col className="w-[8%]" /><col className="w-[11%]" /><col className="w-[9%]" />
@@ -3969,7 +4007,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
             <div className="space-y-4">
               <div className="rounded-xl border-2 border-primary/50 bg-primary/5 p-3 text-sm space-y-1">
                 <p><strong>Pessoa:</strong> {sorteioTarget.display_name ?? sorteioTarget.email}</p>
-                <p><strong>Ganha:</strong> kit completo (simulado, material/Feed e pré-teste). <strong>Grupo de estudos não incluso</strong> — opcional por +R$ 9,90, chamando no WhatsApp (sem link de pagamento automático).</p>
+                <p><strong>Ganha:</strong> kit completo (simulado, material/Feed e pré-teste). <strong>Grupo de estudos não incluso</strong> — para ganhador(a), opcional por R$ 14,90; a mensagem pergunta se quer o link (sem convite automático).</p>
                 <p><strong>Começa:</strong> hoje · <strong>Termina:</strong> {fimSorteioLabel()} (30 dias)</p>
                 <p><strong>Não é vitalício</strong> e <strong>não registra venda</strong>. Ao vencer, o acesso fecha sozinho.</p>
                 {isPaid(sorteioTarget) && (
@@ -3980,7 +4018,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
               <div>
                 <Label htmlFor="sorteio-motivo">Motivo (pode editar)</Label>
                 <div className="flex flex-wrap gap-2 my-2">
-                  {["Vencedora do sorteio", "Mais toques na live"].map((m) => (
+                  {["Ganhador(a) da live", "Vencedora do sorteio", "Mais toques na live"].map((m) => (
                     <Button key={m} type="button" size="sm" variant={sorteioMotivo === m ? "default" : "outline"}
                       onClick={() => {
                         setSorteioMotivo(m);
@@ -4012,7 +4050,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
 
               <DialogFooter className="gap-2 sm:gap-2">
                 <Button variant="outline" disabled={sorteioLoading} onClick={() => setSorteioTarget(null)}>Cancelar, não mexer</Button>
-                <Button disabled={sorteioLoading || !sorteioMotivo.trim()} onClick={async () => {
+                <Button disabled={sorteioLoading || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim())} onClick={async () => {
                   setSorteioLoading(true);
                   try {
                     const { concederSorteioKit30 } = await import("@/lib/admin-sorteio.server");
@@ -4025,13 +4063,22 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                       },
                     });
                     const fim = new Date(res.expiresAt).toLocaleDateString("pt-BR");
-                    toast.success(`🎁 Kit completo liberado por 30 dias, até ${fim}. Nenhuma venda registrada.`, {
-                      description:
-                        res.whatsapp === "enviado" ? "Mensagem de boas-vindas enviada no WhatsApp."
-                        : res.whatsapp === "sem-telefone" ? "Acesso liberado, mas ela não tem telefone no cadastro — mensagem não enviada."
-                        : res.whatsapp === "falhou" ? `Acesso liberado, mas a mensagem falhou: ${res.whatsappErro ?? "erro desconhecido"}`
-                        : "Nenhuma mensagem foi disparada (envio não aprovado).",
-                    });
+                    if (res.whatsapp === "falhou" || res.whatsapp === "sem-telefone") {
+                      // Falha de envio aparece como erro bem visível e
+                      // demorado, nunca escondida num sucesso verde.
+                      toast.error(`🎁 Acesso liberado até ${fim}, mas a mensagem NÃO foi enviada.`, {
+                        description: res.whatsapp === "sem-telefone"
+                          ? "Sem telefone no cadastro. Confira o número e envie as boas-vindas manualmente."
+                          : `Causa: ${res.whatsappErro ?? "erro desconhecido"}. Confira a conexão do WhatsApp e envie manualmente.`,
+                        duration: 20000,
+                      });
+                    } else {
+                      toast.success(`🎁 Kit completo liberado por 30 dias, até ${fim}. Nenhuma venda registrada.`, {
+                        description:
+                          res.whatsapp === "enviado" ? "Mensagem de boas-vindas enviada no WhatsApp."
+                          : "Nenhuma mensagem foi disparada (envio não aprovado).",
+                      });
+                    }
                     setSorteioTarget(null);
                     qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
                     qc.invalidateQueries({ queryKey: ["admin", "pacotes"] });

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Brain, ArrowLeft, GraduationCap, Sparkles } from "lucide-react";
+import { Brain, ArrowLeft, GraduationCap, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { Logico, useSpeech } from "@/routes/psicotecnico";
 import { RaciocinioMIGQuiz } from "@/components/RaciocinioMIGQuiz";
 import { MIG_QUESTIONS, MIG_OFFICIAL } from "@/data/raciocinioLogicoMIG";
@@ -11,6 +11,8 @@ import { useVerComoUsuaria } from "@/lib/ver-como";
 export function RaciocinioLogicoView({ onBack }: { onBack: () => void }) {
   const [selectedLevel, setSelectedLevel] = useState<number | null>(null);
   const speech = useSpeech();
+  // Áudio começa fechado (useSpeech) e para ao sair da tela.
+  useEffect(() => () => speech.stop(), [speech]);
   // Paridade super admin: pela aba Psicotécnico ela tem o mesmo MIG do
   // admin (gabarito verde/vermelho + explicação na hora, sem cronômetro
   // de prova e sem gravar sessão de aluna). Em "Ver como Usuária" volta
@@ -79,6 +81,7 @@ export function RaciocinioLogicoView({ onBack }: { onBack: () => void }) {
           </div>
           <button
             onClick={() => {
+              speech.stop();
               clearMigSessions();
               onBack();
             }}
@@ -90,6 +93,7 @@ export function RaciocinioLogicoView({ onBack }: { onBack: () => void }) {
       ) : (
         <button
           onClick={() => {
+            speech.stop();
             clearMigSessions();
             setSelectedLevel(null);
           }}
@@ -98,6 +102,21 @@ export function RaciocinioLogicoView({ onBack }: { onBack: () => void }) {
           <ArrowLeft className="h-4 w-4" /> Níveis
         </button>
       )}
+
+      <div className="flex justify-end mb-3">
+        <button
+          onClick={() => speech.setEnabled((v) => !v)}
+          aria-pressed={speech.enabled}
+          className="px-3 py-2 rounded-xl glass text-xs flex items-center gap-2"
+        >
+          {speech.enabled ? (
+            <Volume2 className="h-4 w-4 text-primary" />
+          ) : (
+            <VolumeX className="h-4 w-4 text-muted-foreground" />
+          )}
+          {speech.enabled ? "Áudio ligado" : "Áudio fechado — tocar para abrir"}
+        </button>
+      </div>
 
       <AnimatePresence mode="wait">
         {selectedLevel === null && (
