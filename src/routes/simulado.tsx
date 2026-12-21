@@ -1361,8 +1361,11 @@ function SimuladoPage() {
                 transition={{ duration: 0.25 }}
                 className={`relative h-full min-h-0 rounded-[24px] border border-border bg-card text-card-foreground ${cardPadClass} mt-0 flex flex-col overflow-hidden shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]`}
               >
-                {/* ÁREA DE CONTEÚDO (enunciado + imagem + alternativas): tamanho fixo, rola por dentro se exceder */}
-                <div className={`flex min-h-0 flex-1 flex-col overflow-hidden pr-0.5 ${conteudoPbClass}`}>
+                {/* ÁREA DE CONTEÚDO (enunciado + imagem + alternativas):
+                    CELULAR rola por dentro (arrastar com o dedo alcança as
+                    alternativas); COMPUTADOR/LIVE sem rolagem, tamanho fixo
+                    e questão cabendo como aprovado. */}
+                <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain touch-pan-y pr-0.5 lg:overflow-hidden ${conteudoPbClass}`}>
                   {/* Topo do cartão: selo da categoria à esquerda, contador à direita */}
                   <div className={`${topoMbClass} flex shrink-0 flex-wrap items-center gap-2`}>
                     <span className="group relative rounded-full bg-[#E61C6E] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white">
@@ -1443,7 +1446,7 @@ function SimuladoPage() {
                     </div>
                   )}
 
-                  <h2 className={`min-h-0 shrink break-words font-extrabold text-foreground ${stmtLeading} ${stmtClass} `}>
+                  <h2 className={`min-h-0 shrink-0 break-words font-extrabold text-foreground lg:shrink ${stmtLeading} ${stmtClass} `}>
                     {q.statement}
                   </h2>
 
@@ -1456,7 +1459,7 @@ function SimuladoPage() {
                   </div>
 
                   {/* Options — botões de vidro bem espaçados */}
-                  <div className={`${optGapClass} flex min-h-0 flex-1 flex-col justify-between`}>
+                  <div className={`${optGapClass} flex min-h-0 shrink-0 flex-col lg:flex-1 lg:justify-between`}>
                     {q.options.map((opt, i) => {
                       const isSel = selected === i;
                       const isCorrect = i === q.correctIndex;
@@ -1475,7 +1478,7 @@ function SimuladoPage() {
                           onClick={() => pick(i)}
                           disabled={selected !== null}
                           aria-pressed={isSel}
-                          className={`flex ${optMinHClass} min-h-0 flex-1 w-full text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
+                          className={`flex min-h-[52px] shrink-0 ${densidade >= 3 ? "lg:min-h-0" : "lg:min-h-[52px]"} lg:flex-1 w-full text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
                             state === "correct"
                               ? "border-[#22c55e] bg-[#dcfce7] text-[#052e16]"
                               : state === "wrong"

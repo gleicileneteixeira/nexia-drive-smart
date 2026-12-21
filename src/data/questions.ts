@@ -3876,11 +3876,27 @@ const QUESTIONS_A: Question[] = [
     {
         id: "prova_geral_10",
         category: "legislacao",
+        group: "sinalizacao-horizontal-verde-vlt",
         statement: "Na sinalização horizontal, as marcas longitudinais, transversais e de canalização pintadas no pavimento utilizam, conforme a função de cada marca, as cores:",
         options: ["Amarela, vermelha, branca, azul, verde e preta, conforme a marca.", "Somente amarela e branca, qualquer que seja a função da marca viária.", "Somente amarela, vermelha e branca, em todas as marcas do pavimento.", "Amarela, vermelha, branca, verde e preta, sem o uso da cor azul."],
         correctIndex: 0,
         explanation: "Correta letra A: a sinalização horizontal utiliza as cores amarela, vermelha, branca, azul, verde e preta. A cor verde delimita áreas de circulação do VLT.",
         legalBase: "Manual Brasileiro de Sinalização de Trânsito, Volume IV (Sinalização Horizontal)",
+        incidence: "media",
+        trap: true,
+        difficulty: 2,
+        origin: "real"
+    },
+    {
+        id: "sinalizacao_horizontal_verde_vlt_01",
+        category: "legislacao",
+        group: "sinalizacao-horizontal-verde-vlt",
+        statement: "Na sinalização horizontal, a cor verde é utilizada para delimitar a área de circulação de qual veículo?",
+        options: ["ônibus articulado em corredor exclusivo da cidade.", "veículo leve sobre trilhos em circulação urbana.", "bicicleta em ciclofaixa junto ao bordo da pista urbana.", "ambulância em faixa de emergência devidamente sinalizada."],
+        correctIndex: 1,
+        explanation: "Correta letra B: na sinalização horizontal, o verde delimita a área de circulação do VLT, o veículo leve sobre trilhos. Não confunda com placa verde em pé, que indica destinos e distâncias.",
+        legalBase: "Manual Brasileiro de Sinalização de Trânsito, Volume IV (Sinalização Horizontal)",
+        commonMistake: "Confundir o verde pintado no pavimento para o VLT com a placa verde de indicação de destinos e distâncias.",
         incidence: "media",
         trap: true,
         difficulty: 2,
@@ -31522,6 +31538,8 @@ export const PRE_TESTE_IDS = [
     "prova_geral_06",
     "go_prova_09",
     "yt_legtransito_aula86_veiculos_so_placa_traseira_01",
+    "l01_28",
+    "sinalizacao_horizontal_verde_vlt_01",
 ];
 
 export function shuffleQuestionList(list: Question[]): Question[] {
