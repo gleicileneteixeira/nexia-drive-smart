@@ -4,7 +4,11 @@
 // material de apoio+pré-teste R$14,90 no carrinho;
 // grupo R$9,90 dentro do pedido (sem oferta de grupo sozinho). Total R$54,70.
 // Preços configuráveis no admin; oferta desligada = nada muda.
-export type ItemOferta = "kit" | "simulado" | "material" | "grupo";
+export type ItemOferta = "kit" | "simulado" | "material" | "grupo" | "psicotecnico" | "teorico" | "preteste";
+// Combos da tela inicial (2026-12-21): só psicotécnico R$29,90, só
+// teórico R$29,90, ou Kit completo (precoKit) — o mais vantajoso,
+// foguetinho: as duas partes + material/pré-teste/grupo por menos
+// que as duas partes separadas (R$59,80). Preço sempre no servidor.
 export interface ConfigOferta {
   ativa: boolean; // chave geral; desligada = venda simples atual
   // Liga/desliga cada oferta separadamente (admin super):
@@ -15,6 +19,9 @@ export interface ConfigOferta {
   janelaHoras: number;
   precoKit: number;
   precoSimulado: number;
+  precoPsicotecnico: number;
+  precoTeorico: number;
+  precoPreTeste: number; // adicional R$19,90, só com simulado/teórico
   precoAncora: number; // valor cheio exibido na caixinha
   adicionais: Record<"material" | "grupo", { ativo: boolean; preco: number | null }>;
   followupAtivo: boolean; // follow-up da oferta, desligado por padrão
@@ -29,6 +36,22 @@ export interface ConfigFollowup {
   horaInicio: number; horaFim: number; // janela de envio Brasília (8–20)
   marcos: MarcoFollowup[];
 }
+
+/** Horário fixo do follow-up/conversão: editável pela admin, padrão
+ *  08h–20h Brasília. Compra e reset NÃO usam esta janela. */
+export function validarJanelaFollowup(inicio: unknown, fim: unknown): string | null {
+  const i = Number(inicio), f = Number(fim);
+  if (!Number.isInteger(i) || i < 0 || i > 23) return "Horário inválido: o início precisa ser uma hora cheia de 0 a 23.";
+  if (!Number.isInteger(f) || f < 1 || f > 24) return "Horário inválido: o fim precisa ser uma hora cheia de 1 a 24.";
+  if (i >= f) return "Horário inválido: o início precisa ser antes do fim (ex.: das 8h às 20h).";
+  return null;
+}
+export function normalizarJanelaFollowup(inicio: unknown, fim: unknown): { horaInicio: number; horaFim: number } {
+  return validarJanelaFollowup(inicio, fim)
+    ? { horaInicio: 8, horaFim: 20 }
+    : { horaInicio: Number(inicio), horaFim: Number(fim) };
+}
+
 const TXT = "Oi {nome}! Sua oferta do Kit CNH Fora da Caixinha por R$ 29,90 (tudo vitalício) acaba em {tempo}. Depois disso o simulado continua R$ 29,90, mas material, pré-teste e grupo são vendidos separados. Garante o seu: {link}";
 export const FOLLOWUP_PADRAO: ConfigFollowup = {
   retroativoDias: 2, horaInicio: 8, horaFim: 20,
@@ -42,7 +65,7 @@ export const FOLLOWUP_PADRAO: ConfigFollowup = {
 };
 export const CONFIG_PADRAO: ConfigOferta = {
   ativa: true, ofertas: { oferta1: true, oferta2: true, oferta3: true },
-  followupAtivo: false, followup: FOLLOWUP_PADRAO, janelaHoras: 3, precoKit: 29.9, precoSimulado: 29.9, precoAncora: 89.9,
+  followupAtivo: false, followup: FOLLOWUP_PADRAO, janelaHoras: 3, precoKit: 29.9, precoSimulado: 29.9, precoPsicotecnico: 29.9, precoTeorico: 29.9, precoPreTeste: 19.9, precoAncora: 89.6,
   adicionais: {
     material: { ativo: true, preco: 14.9 },
     grupo: { ativo: true, preco: 9.9 },
@@ -64,7 +87,20 @@ export const CATALOGO: Record<ItemOferta, { nome: string; inclui: string[] }> = 
     ],
   },
   grupo: { nome: "Grupo de apoio", inclui: ["Grupo de estudo no WhatsApp"] },
+  psicotecnico: { nome: "Só Psicotécnico", inclui: ["Treino psicotécnico completo", "Raciocínio lógico, atenção e memória"] },
+  teorico: { nome: "Só Teórico", inclui: ["Simulado com mais de 2.000 questões", "Quiz de placas de trânsito"] },
+  preteste: { nome: "Pré-teste", inclui: ["Pré-teste com questões de prova", "Só junto do simulado"] },
 };
+// Combos exibidos na inicial/checkout; kit = mais vantajoso (🚀).
+export function combosOferta(cfg: ConfigOferta) {
+  const separado = Math.round((cfg.precoPsicotecnico + cfg.precoTeorico + cfg.precoPreTeste + (cfg.adicionais.grupo.preco ?? 9.9)) * 100) / 100;
+  return [
+    { item: "psicotecnico" as const, titulo: "Só Psicotécnico", preco: cfg.precoPsicotecnico, destaque: false },
+    { item: "teorico" as const, titulo: "Só Teórico", preco: cfg.precoTeorico, destaque: false },
+    { item: "kit" as const, titulo: "Kit Completo", preco: cfg.precoKit, destaque: true,
+      economia: Math.max(0, Math.round((separado - cfg.precoKit) * 100) / 100), separado },
+  ];
+}
 // Order bumps no pedido da oferta 3: material e grupo, flagados.
 export const ORDEM_BUMPS: ("material" | "grupo")[] = ["material", "grupo"];
 export function proximoBump(decididos: ItemOferta[], cfg: ConfigOferta): "material" | "grupo" | null {
@@ -87,12 +123,16 @@ export function parseConfig(raw: unknown): ConfigOferta {
       const texto = String(salvo.texto ?? m.texto).replaceAll("{horas}h", "{tempo}").replaceAll("{horas}", "{tempo}");
       return { ...m, ativo: salvo.ativo ?? m.ativo, texto };
     }) };
+  // Combos: config antiga sem os preços volta ao padrão R$29,90.
+  if (!(c.precoPsicotecnico > 0)) c.precoPsicotecnico = 29.9;
+  if (!(c.precoTeorico > 0)) c.precoTeorico = 29.9;
+  if (!(c.precoPreTeste > 0)) c.precoPreTeste = 19.9;
+  if (!(c.adicionais.grupo.preco! > 0)) c.adicionais.grupo.preco = 9.9;
   c.janelaHoras = 3; // janela fechada por ela em 2026-12-16 (era 24h)
-  // Conversão (cadastrou e não comprou / pendente): SÓ 08h–20h Brasília,
-  // fixo — config salva antiga não abre a janela. Compra e reset de
-  // senha são transacionais e NÃO passam por esta janela (qualquer hora).
-  c.followup.horaInicio = 8;
-  c.followup.horaFim = 20;
+  // Conversão (cadastrou e não comprou / pendente): horário fixo
+  // editável pela admin, padrão 08h–20h Brasília; inválido volta ao
+  // padrão. Compra e reset são transacionais: qualquer hora.
+  Object.assign(c.followup, normalizarJanelaFollowup(f.horaInicio, f.horaFim));
   return c;
 }
 export function dentroDaJanela(cadastroEm: string | Date, cfg: ConfigOferta, agora = new Date()): boolean {
@@ -101,9 +141,11 @@ export function dentroDaJanela(cadastroEm: string | Date, cfg: ConfigOferta, ago
 }
 export function itensPermitidos(dentro: boolean, cfg: ConfigOferta): ItemOferta[] {
   if (!cfg.ativa) return ["kit"]; // venda simples atual
-  if (dentro && cfg.ofertas.oferta2) return ["kit"];
-  if (cfg.ofertas.oferta3) return ["simulado", "material", "grupo"];
-  return ["kit"]; // oferta3 desligada: volta venda simples
+  // Combos valem junto do valor temporário e do carrinho, sem
+  // ligar/desligar nenhum dos dois.
+  if (dentro && cfg.ofertas.oferta2) return ["kit", "psicotecnico", "teorico"];
+  if (cfg.ofertas.oferta3) return ["simulado", "material", "grupo", "psicotecnico", "teorico", "preteste", "kit"];
+  return ["kit", "psicotecnico", "teorico"];
 }
 // Lista aprovada na prévia (tela oferta 2).
 export const LISTA_KIT = [
@@ -122,23 +164,42 @@ export const LISTA_KIT = [
 export function precoServidor(item: ItemOferta, cfg: ConfigOferta): number | null {
   if (item === "kit") return cfg.precoKit;
   if (item === "simulado") return cfg.precoSimulado;
+  if (item === "psicotecnico") return cfg.precoPsicotecnico > 0 ? cfg.precoPsicotecnico : null;
+  if (item === "teorico") return cfg.precoTeorico > 0 ? cfg.precoTeorico : null;
+  if (item === "preteste") return cfg.precoPreTeste > 0 ? cfg.precoPreTeste : null;
   const a = cfg.adicionais[item];
   return a.ativo && a.preco && a.preco > 0 ? a.preco : null; // sem preço = não vende
 }
 export function totalServidor(itens: ItemOferta[], cfg: ConfigOferta): number | null {
+  const unicos = new Set(itens);
+  // Pré-teste nunca sozinho: só adicional de simulado/teórico/kit.
+  if (unicos.has("preteste") && !unicos.has("simulado") && !unicos.has("teorico") && !unicos.has("kit")) return null;
   let total = 0;
   for (const i of new Set(itens)) { const p = precoServidor(i, cfg); if (p === null) return null; total += p; }
   return Math.round(total * 100) / 100;
 }
-// Total comprando tudo separado fora da janela (29,90+14,90+9,90=54,70).
+// Total separado depois das 3h: psicotécnico 29,90 + teórico/simulado
+// 29,90 + pré-teste 19,90 (só com simulado) + grupo 9,90 = 89,60.
 export function totalSeparado(cfg: ConfigOferta): number | null {
-  return totalServidor(["simulado", "material", "grupo"], cfg);
+  return totalServidor(["psicotecnico", "teorico", "preteste", "grupo"], cfg);
+}
+export function valoresItensKit(cfg: ConfigOferta) {
+  return [
+    { item: "psicotecnico" as const, titulo: "Psicotécnico", preco: cfg.precoPsicotecnico },
+    { item: "teorico" as const, titulo: "Teórico + simulado", preco: cfg.precoTeorico },
+    { item: "preteste" as const, titulo: "Pré-teste (só com simulado)", preco: cfg.precoPreTeste },
+    { item: "grupo" as const, titulo: "Grupo de estudos", preco: cfg.adicionais.grupo.preco ?? 9.9 },
+  ];
 }
 export const ENTITLEMENTS: Record<ItemOferta, string[]> = {
-  kit: ["simulado", "feed", "material", "pre-teste", "grupo"],
+  kit: ["simulado", "feed", "material", "pre-teste", "grupo", "psicotecnico", "teorico"],
+  // Acesso só do comprado: combo de uma parte não libera a outra.
+  psicotecnico: ["psicotecnico"],
+  teorico: ["teorico", "simulado"],
   simulado: ["simulado"],
   material: ["feed", "material", "pre-teste"],
   grupo: ["grupo"],
+  preteste: ["pre-teste"],
 };
 export function temAcesso(entitlements: string[], recurso: string, legadoPago: boolean): boolean {
   if (legadoPago) return true; // quem já pagou kit mantém tudo
@@ -152,6 +213,26 @@ export function temAcesso(entitlements: string[], recurso: string, legadoPago: b
 export interface Cupom {
   codigo: string; tipo: "percentual" | "fixo"; valor: number;
   ativo: boolean; maxUsos: number | null; usos: number;
+  // Duração editável pela admin (horas). Padrão atual conferido:
+  // sem prazo — vale até ela desligar (null). Com duração, expira
+  // sozinho em expiraEm e o código para de valer na hora.
+  duracaoHoras?: number | null;
+  criadoEm?: string | null; // ISO de quando ligou
+  expiraEm?: string | null; // ISO calculado (null = até desligar)
+}
+export function validarDuracaoCodigoLive(horas: unknown): string | null {
+  if (horas === null || horas === undefined || horas === "" || Number(horas) === 0) return null;
+  const h = Number(horas);
+  if (!Number.isFinite(h) || h < 0.5 || h > 720)
+    return "Duração inválida: use de 0,5 a 720 horas, ou 0 para valer até desligar.";
+  return null;
+}
+export function expiracaoCodigoLive(duracaoHoras: number | null | undefined, desde = new Date()): string | null {
+  if (!duracaoHoras || validarDuracaoCodigoLive(duracaoHoras)) return null;
+  return new Date(desde.getTime() + duracaoHoras * 3600_000).toISOString();
+}
+export function codigoLiveExpirado(cupom: Cupom | null, agora = new Date()): boolean {
+  return !!cupom?.expiraEm && agora.getTime() >= new Date(cupom.expiraEm).getTime();
 }
 export function normalizarCodigo(c: string): string {
   return c.trim().toUpperCase().replace(/\s+/g, "");
@@ -166,6 +247,7 @@ export function cupomValido(cupom: Cupom | null, codigoDigitado: string): boolea
   if (!cupom || !cupom.ativo || !cupom.codigo) return false;
   if (normalizarCodigo(codigoDigitado) !== normalizarCodigo(cupom.codigo)) return false;
   if (cupom.maxUsos !== null && cupom.usos >= cupom.maxUsos) return false;
+  if (codigoLiveExpirado(cupom)) return false; // duração acabou: não vale mais
   return true;
 }
 // Desconto sobre o total do servidor; nunca abaixo de R$0,01.

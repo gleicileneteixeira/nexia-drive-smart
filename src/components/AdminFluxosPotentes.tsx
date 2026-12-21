@@ -10,7 +10,7 @@ import {
 import { consultarNumerosApi, registrarNumeroQr } from "@/lib/numeros-disparo.server";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  DELAY_PADRAO_SEGUNDOS,
+  DELAY_PADRAO_SEGUNDOS, validarJanelaFollowup,
   type ConfigGestao, type Fluxo, type BlocoFluxo, type ColunaId, type RemetenteWhatsApp,
 } from "@/lib/fluxos-potentes";
 
@@ -157,11 +157,16 @@ export function AdminFluxosPotentes() {
   const [novoLimite, setNovoLimite] = useState(10);
   const [consultandoApi, setConsultandoApi] = useState(false);
   const [qrUrl, setQrUrl] = useState("");
+  const [horaInicioInput, setHoraInicioInput] = useState("8");
+  const [horaFimInput, setHoraFimInput] = useState("20");
+  const [erroHorario, setErroHorario] = useState("");
 
   const carregar = useCallback(async () => {
     try {
       const r = await carregarGestao();
-      setCfg(r.config as ConfigGestao); setPessoas(r.pessoas as Pessoa[]);
+      setCfg(r.config as ConfigGestao);
+      setHoraInicioInput(String((r.config as ConfigGestao).horaInicio ?? 8));
+      setHoraFimInput(String((r.config as ConfigGestao).horaFim ?? 20)); setPessoas(r.pessoas as Pessoa[]);
       setCampanha(r.campanha); setAvisos(r.avisos); setErro("");
       setEnviadosPorRemetente((r as any).enviadosHojePorRemetente ?? {});
       setFilaResumo((r as any).filaResumo ?? null);
@@ -175,6 +180,26 @@ export function AdminFluxosPotentes() {
     setCfg(novo);
     try { await salvarConfigGestao({ data: { config: novo } }); setMsg(aviso); setErro(""); }
     catch (e) { setErro(e instanceof Error ? e.message : "Erro ao salvar."); }
+  };
+  const salvarHorario = async () => {
+    const erroJanela = validarJanelaFollowup(horaInicioInput, horaFimInput);
+    if (erroJanela) { setErroHorario(erroJanela); return; }
+    setErroHorario("");
+    const horaInicio = Number(horaInicioInput), horaFim = Number(horaFimInput);
+    await salvar({ ...cfg, horaInicio, horaFim },
+      `Horário do follow-up salvo: conversão das ${horaInicio}h às ${horaFim}h (Brasília). Compra e reset seguem a qualquer hora.`);
+    try {
+      const { data } = await supabase.from("app_settings").select("value").eq("key", "oferta_24h").maybeSingle();
+      if (data?.value) {
+        const oferta = JSON.parse(data.value);
+        oferta.followup = { ...(oferta.followup ?? {}), horaInicio, horaFim };
+        const { error } = await supabase.from("app_settings")
+          .upsert([{ key: "oferta_24h", value: JSON.stringify(oferta) }], { onConflict: "key" });
+        if (error) throw error;
+      }
+    } catch (e) {
+      setErroHorario(`Horário salvo nos Fluxos, mas não sincronizou com o follow-up da oferta: ${e instanceof Error ? e.message : "erro desconhecido"}`);
+    }
   };
   const mutFluxo = (id: string, fn: (f: Fluxo) => Fluxo) =>
     salvar({ ...cfg, fluxos: cfg.fluxos.map((f) => (f.id === id ? fn(structuredClone(f)) : f)) });
@@ -235,6 +260,21 @@ export function AdminFluxosPotentes() {
               "Teto diário salvo.")} />
         </label>
         <span className="text-xs opacity-80">Estourou o limite, a fila espera a próxima rodada ou o dia seguinte. Nunca rajada.</span>
+        <div className="flex flex-wrap items-end gap-2 rounded-xl border border-pink-300 bg-pink-50/60 p-2">
+          <strong className="text-xs">🕗 Horário do follow-up (conversão)</strong>
+          <label className="text-xs font-semibold">Das
+            <input type="number" min={0} max={23} className="mx-1 w-16 rounded border px-2 py-1"
+              value={horaInicioInput} onChange={(e) => setHoraInicioInput(e.target.value)} />h
+          </label>
+          <label className="text-xs font-semibold">às
+            <input type="number" min={1} max={24} className="mx-1 w-16 rounded border px-2 py-1"
+              value={horaFimInput} onChange={(e) => setHoraFimInput(e.target.value)} />h
+          </label>
+          <button type="button" onClick={() => void salvarHorario()}
+            className="rounded-full bg-pink-600 px-4 py-1.5 text-xs font-black text-white">Salvar horário</button>
+          <span className="text-xs opacity-80">Padrão 8h–20h (Brasília). Vale para quem cadastrou e não comprou; compra e reset de senha vão a qualquer hora.</span>
+          {erroHorario && <p className="w-full text-sm font-semibold text-red-500">{erroHorario}</p>}
+        </div>
       </div>
 
 
@@ -270,7 +310,7 @@ export function AdminFluxosPotentes() {
           </div>
           <div className="rounded-xl bg-white p-3">
             <div className="text-lg font-black">{cfg.horaInicio}h–{cfg.horaFim}h</div>
-            <div className="text-xs font-bold">conversão 8h–20h (Brasília) · compra e reset a qualquer hora</div>
+            <div className="text-xs font-bold">conversão {cfg.horaInicio}h–{cfg.horaFim}h (Brasília) · compra e reset a qualquer hora</div>
           </div>
         </div>
         <p className="mt-2 text-xs opacity-80">

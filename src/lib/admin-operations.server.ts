@@ -2698,15 +2698,25 @@ export const triggerWaNotification = createServerFn({ method: "POST" })
     if (!profile?.phone) return { sent: false, reason: "no-phone" };
 
     // Conversão (cadastrou e não comprou = abandoned; pendente/cobrança
-    // = billing): SÓ das 08h às 20h de Brasília. Fora disso não envia e
-    // devolve o motivo visível. Reset de senha e compra/boas-vindas são
-    // transacionais: sem limite de horário, qualquer hora.
+    // = billing): só no horário fixo salvo pela admin (padrão 08h–20h
+    // Brasília, config gestao_potente_fluxos). Fora disso não envia e
+    // devolve o motivo visível. Reset e compra/boas-vindas: qualquer hora.
     if (key === "abandoned" || key === "billing") {
+      let horaInicio = 8, horaFim = 20;
+      try {
+        const { data: cfgRow } = await supabaseAdmin.from("app_settings")
+          .select("value").eq("key", "gestao_potente_fluxos").maybeSingle();
+        const salvo = cfgRow?.value ? JSON.parse(cfgRow.value) : null;
+        const i = Number(salvo?.horaInicio), f = Number(salvo?.horaFim);
+        if (Number.isInteger(i) && Number.isInteger(f) && i >= 0 && f <= 24 && i < f) {
+          horaInicio = i; horaFim = f;
+        }
+      } catch { /* sem config legível: vale o padrão 08h–20h */ }
       const horaBrasilia = Number(new Intl.DateTimeFormat("pt-BR", {
         hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo",
       }).format(new Date()));
-      if (horaBrasilia < 8 || horaBrasilia >= 20) {
-        return { sent: false, reason: "fora-janela-conversao-8-20" };
+      if (horaBrasilia < horaInicio || horaBrasilia >= horaFim) {
+        return { sent: false, reason: `fora-janela-conversao-${horaInicio}-${horaFim}` };
       }
     }
 
