@@ -141,13 +141,39 @@ export function navSections(modulo: ModuloAtivo): NavSection[] {
   });
 }
 
+/**
+ * Item "Início" da barra de baixo (pedido dela, 2026-12-21): PRIMEIRO
+ * item em TODAS as categorias/opções — Psicotécnico, Teórico, Prática,
+ * Toxicológico e Feed — e também na tela inicial, para voltar ao hub
+ * se entrou na categoria errada, sem caçar a casinha do topo (a do
+ * topo continua; a barra ganha o Início escrito).
+ * action "home" = goHome do AppShell: volta ao /app e LIMPA a
+ * categoria ativa (localStorage + evento), então a inicial abre no
+ * hub, não na categoria errada. id "inicio" não é item de material:
+ * itemVisivelNoMenu mantém visível para todo mundo dentro da
+ * plataforma, inclusive quem comprou só o simulador.
+ */
+const INICIO_ITEM: NavItem = {
+  id: "inicio",
+  label: "Início",
+  icon: Home,
+  action: { kind: "home" },
+  keywords: ["hub", "dashboard", "comeco", "voltar", "categorias"],
+};
+
 /** Navegação inferior contextualizada pelo módulo em estudo. */
 export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
   if (modulo === "hub") {
     // Página inicial (mapa dela, 2026-12-20): Psicotécnico · Teórico ·
     // Prática · Toxicológico · Feed. O Feed daqui é o ÚNICO com todas as
     // categorias (sem module_type); Placas NÃO fica na inicial.
+    // Início na frente (2026-12-21): 6 itens; o GlassTabBar entra no
+    // modo compacto (nome inteiro sem cortar, ver GlassTabBar.tsx).
+    // É esta barra que aparece também no Toxicológico e no Feed de
+    // todas as categorias (rotas /biblioteca com módulo hub), então
+    // essas duas opções também ganham o Início para voltar.
     return [
+      INICIO_ITEM,
       {
         id: "psicotecnico",
         label: "Psicotécnico",
@@ -189,6 +215,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
 
   if (modulo === "psicotecnico") {
     return [
+      INICIO_ITEM,
       {
         ...simuladosItem(modulo),
         id: "psicotecnico",
@@ -213,6 +240,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
     // barra (decisão dela, 2026-12-21): estudar, quiz de 4, quiz de 1,
     // misto e quiz antigo moram num lugar só, dentro do Simulador.
     return [
+      INICIO_ITEM,
       {
         id: "simulado",
         label: "Simulador",
@@ -240,6 +268,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
 
   if (modulo === "direcao") {
     return [
+      INICIO_ITEM,
       {
         id: "aulas",
         label: "Feed",
@@ -254,6 +283,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
   }
 
   return [
+    INICIO_ITEM,
     {
       id: "teorico",
       label: "Teórico",
@@ -374,6 +404,9 @@ const ITENS_MATERIAL = new Set([
 ]);
 
 export function itemVisivelNoMenu(id: string, acesso: AcessoNav): boolean {
+  // "inicio" nunca some: quem está dentro sempre pode voltar ao hub,
+  // mesmo comprando só o simulador ou enquanto o acesso carrega.
+  if (id === "inicio") return true;
   if (ITENS_MATERIAL.has(id)) return !acesso.carregando && acesso.material;
   // Simulador/eixos só para quem comprou o simulador (carregando
   // mantém visível: é o item base de todo pacote pago). Placas não tem

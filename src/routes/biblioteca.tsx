@@ -182,10 +182,11 @@ function BibliotecaPage() {
     : categoriaTravada === "toxicologico" ? "Toxicológico" : "Prática";
   const [typeTab, setTypeTab] = useState<"all" | "images" | "videos" | "carousel" | "links" | "pdfs">("all");
   const [topicTab, setTopicTab] = useState<string>("all");
-  // Campo Macetes: filtro próprio, dentro da categoria travada (na
-  // inicial, macetes de todas). Post é macete pela hashtag #macetes
-  // (campo "É macete" na postagem) ou tópico "Macetes".
-  const [soMacetes, setSoMacetes] = useState(false);
+  // Macetes: entrada ÚNICA na fileira de assuntos, ao lado do Todos
+  // (ideia de aluna aprovada por ela, 2026-12-21). Sem botão duplicado
+  // no topo: o assunto marcado (perfil "macetes") é a fonte única.
+  // Dentro da categoria, só macetes dela; na inicial, de todas. Post é
+  // macete pela hashtag #macetes (campo "É macete") ou tópico "Macetes".
   const [query, setQuery] = useState("");
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [rolagemAuto, setRolagemAuto] = useState(() => {
@@ -243,7 +244,7 @@ function BibliotecaPage() {
     // no Feed segue no Feed filtrado pelo assunto; a grade só aparece se
     // ela marcar "Grade". Limpa os outros filtros que esconderiam itens.
     setPerfil(id);
-    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setSoMacetes(false); setQuery("");
+    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setQuery("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -336,17 +337,28 @@ function BibliotecaPage() {
   const baseCategoria = categoriaTravada
     ? (data ?? []).filter((i) => i.module_type === categoriaTravada)
     : (data ?? []);
+  // Todos de cada categoria (confirmação dela, 2026-12-21): puxa os
+  // conteúdos completos classificados naquela categoria E os completos
+  // SEM categoria, para completo sem classificação não sumir. Nunca
+  // puxa completo classificado em OUTRA categoria. Na inicial
+  // (categoriaTravada null), todos os completos. Macetes não usa esta
+  // exceção: continua só da categoria travada.
+  const semCategoria = (i: LibraryItem) =>
+    ["", "all", "todas", "geral", "sem-categoria", "sem categoria"].includes((i.module_type ?? "").trim().toLowerCase());
+  const completoDoTodos = (i: LibraryItem) =>
+    ehCompleto(i) && (!categoriaTravada || i.module_type === categoriaTravada || semCategoria(i));
   const topics = [...new Set(baseCategoria.map((i) => i.topic?.trim()).filter(Boolean))] as string[];
   const hashtags = [...new Set(baseCategoria.flatMap((i) => hashtagsDe(i)))].sort();
-  const filtroAtivo = (moduleTab !== "all" && moduleTab !== categoriaTravada) || typeTab !== "all" || topicTab !== "all" || soMacetes || !!query.trim() || !!perfil;
+  const filtroAtivo = (moduleTab !== "all" && moduleTab !== categoriaTravada) || typeTab !== "all" || topicTab !== "all" || !!query.trim() || !!perfil;
   function limparFiltros() {
-    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setSoMacetes(false); setQuery(""); setPerfil(null);
+    setModuleTab(categoriaTravada ?? "all"); setTypeTab("all"); setTopicTab("all"); setQuery(""); setPerfil(null);
   }
 
   // Assunto marcado (bolinha de material/categoria/macetes): vale no
   // Feed E na grade, sempre dentro da categoria travada.
   const itemDoPerfil = (i: LibraryItem) => {
     if (!perfil) return true;
+    if (perfil === "todos") return completoDoTodos(i);
     if (perfil === "macetes") return ehMacete(i);
     if (perfil.startsWith("modulo:")) return i.module_type === perfil.slice(7);
     if (perfil.startsWith("topico:")) return (i.topic?.trim() ?? "") === perfil.slice(7);
@@ -357,10 +369,12 @@ function BibliotecaPage() {
   // sort_order + created_at, mas o feed manda a data: reordena aqui.
   const filtrarItens = (lista: LibraryItem[]) => lista
     .filter((i) => {
-      if (categoriaTravada && i.module_type !== categoriaTravada) return false;
-      if (moduleTab !== "all" && i.module_type !== moduleTab) return false;
+      // Exceção só do Todos aberto: completo sem categoria entra junto
+      // dos completos da categoria travada (nunca o de outra categoria).
+      const excecaoTodosSemCategoria = perfil === "todos" && completoDoTodos(i) && semCategoria(i);
+      if (categoriaTravada && i.module_type !== categoriaTravada && !excecaoTodosSemCategoria) return false;
+      if (moduleTab !== "all" && i.module_type !== moduleTab && !excecaoTodosSemCategoria) return false;
       if (topicTab !== "all" && (i.topic?.trim() ?? "") !== topicTab) return false;
-      if (soMacetes && !ehMacete(i)) return false;
       if (typeTab === "images") return i.item_type === "image";
       if (typeTab === "videos") return i.item_type === "video" && !ehVideoExterno(i.url);
       if (typeTab === "carousel") return i.item_type === "carousel";
@@ -389,6 +403,19 @@ function BibliotecaPage() {
   const visiveis = baseCategoria.filter((i) => i.published || (isSuper && i.is_private));
   const perfis = [
     {
+      // "Todos" NÃO é tudo do Feed (correção dela, 2026-12-21): é o
+      // conteúdo COMPLETO da categoria — resumão, livrinho/manual com
+      // todos os conteúdos juntos. Dentro da categoria, só os completos
+      // dela + os completos sem categoria (para não sumirem); na
+      // inicial, os completos de todas. Sempre visível.
+      id: "todos",
+      label: "Todos",
+      icon: "✨",
+      // Contagem da MESMA fonte que abre: classificados da categoria
+      // + completos sem categoria (visiveis é só a categoria travada).
+      count: (data ?? []).filter((i) => (i.published || (isSuper && i.is_private)) && completoDoTodos(i)).length,
+    },
+    {
       id: "macetes",
       label: "Macetes",
       icon: "🪄",
@@ -414,8 +441,8 @@ function BibliotecaPage() {
         icon: "🏷️",
         count: visiveis.filter((i) => (i.topic?.trim() ?? "") === t).length,
       })),
-  ].filter((pf) => !categoriaTravada || pf.id === "macetes" || pf.id === `modulo:${categoriaTravada}` || (categoriaTravada === "teorico" && MATERIAIS_ESTUDO.some((m) => m.id === pf.id)))
-    .filter((pf) => pf.count > 0 || MATERIAIS_ESTUDO.some((m) => m.id === pf.id));
+  ].filter((pf) => !categoriaTravada || pf.id === "todos" || pf.id === "macetes" || pf.id === `modulo:${categoriaTravada}` || (categoriaTravada === "teorico" && MATERIAIS_ESTUDO.some((m) => m.id === pf.id)))
+    .filter((pf) => pf.count > 0 || pf.id === "todos" || pf.id === "macetes" || MATERIAIS_ESTUDO.some((m) => m.id === pf.id));
   const perfilAtual = perfis.find((pf) => pf.id === perfil) ?? null;
   // Grade de postados da super admin inclui rascunho e privado (para
   // editar); aluna vê na grade só o publicado, igual ao Feed.
@@ -424,7 +451,7 @@ function BibliotecaPage() {
     : items;
   const gradeItems = [...new Map(gradeBase.map((i) => [i.id, i])).values()]
     // Grade só da categoria travada e do assunto marcado.
-    .filter((i) => !categoriaTravada || i.module_type === categoriaTravada)
+    .filter((i) => !categoriaTravada || i.module_type === categoriaTravada || (perfil === "todos" && completoDoTodos(i) && semCategoria(i)))
     .filter(itemDoPerfil);
 
   // "Subir novo" dentro de um material/categoria herda automaticamente:
@@ -441,7 +468,8 @@ function BibliotecaPage() {
     base.forEach((i) => hashtagsDe(i).forEach((t) => contagem.set(t, (contagem.get(t) ?? 0) + 1)));
     const tags = [...contagem.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t);
     if (query.trim().startsWith("#") && !tags.includes(query.trim())) tags.unshift(query.trim());
-    if ((perfil === "macetes" || soMacetes) && !tags.includes("#macetes")) tags.unshift("#macetes");
+    if (perfil === "macetes" && !tags.includes("#macetes")) tags.unshift("#macetes");
+    if (perfil === "todos" && !tags.includes("#conteudo-completo")) tags.unshift("#conteudo-completo");
     return { moduleType: material ? "teorico" : modulo, topic: material, hashtags: tags.join(" ") };
     function gradeItemsHeranca(mod?: string, mat?: string) {
       return (data ?? []).filter((i) =>
@@ -485,10 +513,6 @@ function BibliotecaPage() {
             <LayoutGrid className="h-4 w-4" /> Grade
           </button>
         </div>
-        <button type="button" onClick={() => setSoMacetes((v) => !v)} aria-pressed={soMacetes}
-          className={`h-11 px-4 rounded-full font-bold text-sm flex items-center gap-2 shrink-0 cursor-pointer border transition-colors ${soMacetes ? "bg-primary text-primary-foreground border-primary" : "bg-background/60 border-border/40 hover:border-primary/60"}`}>
-          🪄 Macetes
-        </button>
         <button type="button" onClick={() => setFiltrosAbertos((v) => !v)} aria-expanded={filtrosAbertos}
           className={`h-11 px-4 rounded-full font-bold text-sm flex items-center gap-2 shrink-0 cursor-pointer border transition-colors ${filtrosAbertos || filtroAtivo ? "bg-primary text-primary-foreground border-primary" : "bg-background/60 border-border/40 hover:border-primary/60"}`}>
           <SlidersHorizontal className="h-4 w-4" /> Filtro{filtroAtivo ? " •" : ""}
@@ -713,26 +737,32 @@ function BibliotecaPage() {
         </section>
       )}
 
-      {/* Assuntos: clicar filtra sem sair do Feed (grade só no botão Grade) */}
+      {/* Assuntos: Todos (conteúdos completos), Macetes logo ao lado e
+          materiais. Clicar filtra sem sair do Feed (grade só no botão
+          Grade). Tocar de novo no assunto marcado volta ao Feed inteiro
+          da categoria. */}
       <nav className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Perfis por material">
-        {!categoriaTravada && (
-        <button type="button" onClick={() => abrirPerfil(null)}
-          className={`shrink-0 flex flex-col items-center gap-1 w-[76px] cursor-pointer`}>
-          <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === null ? "border-primary bg-primary/15" : "border-border/40 bg-background/60"}`}>✨</span>
-          <span className="text-[11px] font-semibold text-center leading-tight">Todos</span>
-          <span className="text-[10px] text-muted-foreground">{visiveis.length}</span>
-        </button>
-        )}
         {perfis.map((pf) => (
-          <button key={pf.id} type="button" onClick={() => abrirPerfil(pf.id)}
+          <button key={pf.id} type="button" onClick={() => abrirPerfil(perfil === pf.id ? null : pf.id)}
             className="shrink-0 flex flex-col items-center gap-1 w-[76px] cursor-pointer"
-            aria-label={`Ver ${pf.label} (${pf.count})`}>
-            <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === pf.id ? "border-primary bg-primary/15" : "border-border/40 bg-background/60"}`}>{pf.icon}</span>
+            aria-pressed={perfil === pf.id}
+            aria-label={pf.id === "todos" ? `Ver conteúdos completos (${pf.count})` : `Ver ${pf.label} (${pf.count})`}>
+            <span className={`h-14 w-14 rounded-full flex items-center justify-center text-xl border-2 ${perfil === pf.id ? "border-primary bg-primary/15" : pf.id === "macetes" || pf.id === "todos" ? "border-primary/60 bg-primary/10" : "border-border/40 bg-background/60"}`}>{pf.icon}</span>
             <span className="text-[11px] font-semibold text-center leading-tight line-clamp-2">{pf.label}</span>
             <span className="text-[10px] text-muted-foreground">{pf.count}</span>
           </button>
         ))}
       </nav>
+
+      {perfil === "todos" && (
+        <div className="rounded-3xl border border-primary/30 bg-primary/10 p-4" role="note">
+          <p className="font-display font-bold leading-tight">✨ Todos = conteúdos completos{categoriaTravada ? ` do ${rotuloCategoriaTravada}` : " de todas as categorias"}</p>
+          <p className="text-sm text-muted-foreground leading-snug mt-1">
+            Aqui só entra material com todos os conteúdos juntos, tipo resumão e
+            livrinho/manual do primeiro condutor{categoriaTravada ? ` — os do ${rotuloCategoriaTravada} e os completos ainda sem categoria, para nenhum sumir` : ""}. Não é tudo que está no Feed.
+          </p>
+        </div>
+      )}
 
       {/* Guia de Infrações do CTB: lugar ÚNICO (decisão dela, 2026-12-21).
           Antes o atalho morava no Meu perfil, longe do assunto, e a aluna
@@ -774,16 +804,18 @@ function BibliotecaPage() {
           <p className="text-muted-foreground">
             {query.trim()
               ? `Nada encontrado para “${query.trim()}”. Tente outra palavra ou hashtag.`
-              : "Nenhum item disponível ainda."}
+              : perfil === "todos"
+                ? "Nenhum conteúdo completo aqui ainda. Para aparecer no Todos, poste ou edite marcando “Conteúdo completo” no formulário — resumão e manual/livrinho do primeiro condutor já entram pelo título."
+                : "Nenhum item disponível ainda."}
           </p>
         </div>
       )}
 
       {visao === "grade" ? (
-        <section aria-label={perfilAtual ? `Grade: ${perfilAtual.label}` : categoriaTravada ? `Grade: ${rotuloCategoriaTravada}` : "Grade: todos os materiais"}>
+        <section aria-label={perfilAtual ? `Grade: ${perfilAtual.id === "todos" ? "conteúdos completos" : perfilAtual.label}` : categoriaTravada ? `Grade: ${rotuloCategoriaTravada}` : "Grade: todas as categorias"}>
           <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
             <h2 className="font-display font-bold text-lg">
-              {isSuper ? "Grade de postados" : perfilAtual ? `${perfilAtual.icon} ${perfilAtual.label}` : categoriaTravada ? `✨ ${rotuloCategoriaTravada}` : "✨ Todos os materiais"}
+              {isSuper ? "Grade de postados" : perfilAtual ? `${perfilAtual.icon} ${perfilAtual.id === "todos" ? "Todos · conteúdos completos" : perfilAtual.label}` : categoriaTravada ? `✨ ${rotuloCategoriaTravada}` : "✨ Todas as categorias"}
               {isSuper && perfilAtual ? ` · ${perfilAtual.label}` : ""}
               <span className="text-sm font-normal text-muted-foreground"> · {gradeItems.length} {gradeItems.length === 1 ? "item" : "itens"}</span>
             </h2>
@@ -794,9 +826,13 @@ function BibliotecaPage() {
               </button>
             )}
           </div>
-          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3">
+          {/* Capas menores com respiro (decisão dela, 2026-12-21): grade
+              3 colunas no celular com espaço de verdade entre os cartões,
+              capa quadrada (antes 3/4, alta e colada) e título embaixo da
+              capa, legível sem embolar sobre a imagem. */}
+          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-x-3 gap-y-4 sm:gap-x-4 sm:gap-y-5">
             {gradeItems.map((item) => (
-              <div key={item.id} className="min-w-0 rounded-2xl border border-border/40 bg-card p-1.5 shadow-sm">
+              <div key={item.id} className="min-w-0 rounded-[20px] border border-border/40 bg-card p-2 shadow-sm">
               <GradeCard
                 item={item}
                 visto={vistos.has(item.id)}
@@ -972,32 +1008,35 @@ function GradeCard({
 }) {
   const conteudo = (
     <>
-      <CapaGrade item={item} />
-      {item.is_paid && (
-        <span className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-md bg-warning/90 text-warning-foreground text-[10px] font-bold flex items-center gap-0.5">
-          <Lock className="h-2.5 w-2.5" /> R$ {((item.price_cents ?? 0) / 100).toFixed(2)}
-        </span>
-      )}
-      {item.is_private && (
-        <span className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded-md bg-pink-600 text-white text-[10px] font-bold">
-          Privado
-        </span>
-      )}
-      {visto && (
-        <span className="absolute bottom-9 left-1.5 z-10 px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[10px] font-semibold flex items-center gap-0.5">
-          <Check className="h-3 w-3 text-emerald-300" /> Já visto
-        </span>
-      )}
-      <span className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 to-transparent px-2 pt-6 pb-1.5">
-        <span className="block text-[11px] sm:text-xs font-semibold text-white leading-tight line-clamp-2">{item.title}</span>
-        <span className="block text-[10px] text-white/70">
+      {/* Capa quadrada e menor; título embaixo, fora da imagem. */}
+      <span className="relative block w-full aspect-square sm:aspect-[4/5] rounded-xl overflow-hidden bg-black shadow">
+        <CapaGrade item={item} />
+        {item.is_paid && (
+          <span className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-md bg-warning/90 text-warning-foreground text-[10px] font-bold flex items-center gap-0.5">
+            <Lock className="h-2.5 w-2.5" /> R$ {((item.price_cents ?? 0) / 100).toFixed(2)}
+          </span>
+        )}
+        {item.is_private && (
+          <span className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded-md bg-pink-600 text-white text-[10px] font-bold">
+            Privado
+          </span>
+        )}
+        {visto && (
+          <span className="absolute bottom-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[10px] font-semibold flex items-center gap-0.5">
+            <Check className="h-3 w-3 text-emerald-300" /> Já visto
+          </span>
+        )}
+      </span>
+      <span className="block px-0.5 pt-2">
+        <span className="block text-xs font-semibold leading-snug line-clamp-2 min-h-[2.2em]">{item.title}</span>
+        <span className="block pt-0.5 text-[10px] text-muted-foreground">
           {item.item_type === "pdf" ? "Livrinho" : item.item_type === "video" ? "Vídeo" : item.item_type === "image" ? "Imagem" : item.item_type === "carousel" ? "Carrossel" : item.item_type === "audio" ? "Áudio" : "Link"}
           {item.topic?.trim() ? ` · ${item.topic.trim()}` : ""}
         </span>
       </span>
     </>
   );
-  const classe = "relative block w-full aspect-[3/4] rounded-2xl overflow-hidden bg-black shadow cursor-pointer text-left";
+  const classe = "block w-full cursor-pointer text-left";
   if (item.is_paid && !isSuper) {
     return (
       <button type="button" className={classe} aria-label={`${item.title} (conteúdo premium)`}
@@ -1034,6 +1073,34 @@ function normalizar(s: string): string {
 function ehMacete(item: LibraryItem): boolean {
   return (item.topic?.trim().toLowerCase() ?? "") === "macetes"
     || hashtagsDe(item).some((t) => t.toLowerCase() === "#macetes");
+}
+
+/**
+ * Conteúdo COMPLETO (bolinha "Todos", correção dela 2026-12-21): material
+ * com todos os conteúdos juntos — resumão, livrinho/manual do primeiro
+ * condutor. NÃO é tudo do Feed. Entra de dois jeitos, sem chute:
+ * 1) ela marcou no formulário (hashtag #conteudo-completo) — vale p/ tudo;
+ * 2) já postado claramente completo pelo título/tópico (resumão, manual/
+ *    livrinho do primeiro condutor, conteúdo completo), só em PDF/livrinho.
+ * Dica, vídeo curto e macete nunca entram pelo título.
+ */
+function ehCompleto(item: LibraryItem): boolean {
+  const tags = hashtagsDe(item).map((t) => normalizar(t).trim().replace(/\s+/g, "-"));
+  if (tags.some((t) => ["conteudo-completo", "conteudos-completos", "todos-os-conteudos"].includes(t))) return true;
+  if (ehMacete(item)) return false;
+  if (item.item_type !== "pdf" && item.item_type !== "heyzine") return false;
+  const titulo = ` ${normalizar(item.title)} `;
+  const topico = normalizar(item.topic ?? "").trim();
+  if (["resumao", "conteudo completo", "conteudos completos", "todos os conteudos"].includes(topico)) return true;
+  return [
+    " resumao ",
+    " manual do primeiro condutor ",
+    " manual primeiro condutor ",
+    " livrinho do primeiro condutor ",
+    " primeiro condutor completo ",
+    " conteudo completo ",
+    " todos os conteudos ",
+  ].some((frase) => titulo.includes(frase));
 }
 
 function hashtagsDe(item: LibraryItem): string[] {
@@ -1623,11 +1690,13 @@ function FeedPost({
           </a>
         )}
 
-      {/* Lateral do Feed: cápsula de vidro rosa, ícones em disquinhos
-          com gradiente e nome/contagem legível em qualquer fundo.
-          Super admin ganha os 3 pontinhos: fixar, ocultar/privado, excluir
-          (antes excluir/ocultar só existiam na Grade — ela não achava). */}
-      <div className="absolute right-3 bottom-4 z-20 flex flex-col items-center gap-1 px-1.5 py-2.5 rounded-[28px] bg-rose-950/60 backdrop-blur-xl border-2 border-white/60 shadow-[0_12px_36px_rgba(0,0,0,.55)]">
+      {/* Lateral do Feed FIXA, sempre visível (2026-12-21): sem setinha,
+          sem recolher, sem sumir no hover/vídeo. Fica acima da barra de
+          baixo fixa (bottom-28) para não ficar atrás dela — era por isso
+          que ela "sumia". Cápsula discreta, legível claro/escuro, sem
+          cobrir a legenda (que fica embaixo da mídia). Super admin ganha
+          os 3 pontinhos: fixar, ocultar/privado, excluir. */}
+      <div className="absolute right-2.5 bottom-28 z-30 opacity-100 pointer-events-auto flex flex-col items-center gap-1 px-1.5 py-2.5 rounded-[28px] bg-rose-950/70 backdrop-blur-xl border-2 border-white/70 shadow-[0_12px_36px_rgba(0,0,0,.55)]">
         {isSuper && (
           <div className="relative">
             <button
@@ -1704,6 +1773,21 @@ function FeedPost({
           </span>
           <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{commentCount}</span>
         </button>
+        {podeBaixar && (
+          <button
+            type="button"
+            onClick={handleDownload}
+            aria-label={`Baixar ${item.title} em PDF`}
+            title="Baixar PDF"
+            className="flex flex-col items-center gap-1 cursor-pointer group"
+            style={{ color: "#fff" }}
+          >
+            <span className="inline-flex p-2.5 rounded-full bg-white border border-white shadow-md group-hover:scale-105 transition-transform">
+              <Download className="h-6 w-6" style={{ color: "#be123c" }} />
+            </span>
+            <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>Baixar</span>
+          </button>
+        )}
       </div>
 
 
@@ -1808,7 +1892,6 @@ function FeedPost({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-            onClick={() => { window.dispatchEvent(new Event("nexia:barra-alternar")); }}
           >
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}

@@ -387,7 +387,7 @@ export async function uploadToBucket(
 }
 
 /** Hashtags do post moram na descrição (sem coluna nova no banco). */
-const HASHTAGS_SUGERIDAS = ["#macetes", "#prova-teorica", "#psicotecnico", "#pratico", "#placas", "#regulamentacao", "#parada-obrigatoria", "#legislacao", "#infracoes", "#direcao-defensiva", "#primeiros-socorros", "#mecanica"];
+const HASHTAGS_SUGERIDAS = ["#conteudo-completo", "#macetes", "#prova-teorica", "#psicotecnico", "#pratico", "#placas", "#regulamentacao", "#parada-obrigatoria", "#legislacao", "#infracoes", "#direcao-defensiva", "#primeiros-socorros", "#mecanica"];
 function extrairHashtags(texto: string): string[] {
   return [...new Set(texto.match(/#[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? [])];
 }
@@ -991,6 +991,31 @@ export function FeedItemForm({ editing, onDone, padrao }: { editing: LibraryItem
             </datalist>
           </>
         )}
+      </div>
+
+      {/* Campo Conteúdo completo: ligado = post entra na bolinha
+          "Todos" do Feed (conteúdos completos da categoria: resumão,
+          livrinho/manual com todos os conteúdos juntos — correção dela,
+          2026-12-21). Grava #conteudo-completo junto das hashtags, sem
+          apagar categoria nem material. Desligado tira só essa hashtag.
+          Resumão e manual/livrinho do primeiro condutor já entram no
+          Todos pelo título, mesmo sem ligar aqui. */}
+      <div>
+        <Label>Conteúdo completo</Label>
+        <button type="button" aria-pressed={normalizarHashtags(hashtags).includes("#conteudo-completo")}
+          onClick={() => {
+            const tags = normalizarHashtags(hashtags);
+            setHashtags(tags.includes("#conteudo-completo")
+              ? tags.filter((t) => t !== "#conteudo-completo").join(" ")
+              : ["#conteudo-completo", ...tags].join(" "));
+          }}
+          className={`mt-1 w-full h-11 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer border transition-colors ${normalizarHashtags(hashtags).includes("#conteudo-completo") ? "bg-primary text-primary-foreground border-primary" : "bg-background/60 border-border/40 hover:border-primary/60"}`}>
+          ✨ É conteúdo completo {normalizarHashtags(hashtags).includes("#conteudo-completo") ? "· ligado" : "· desligado"}
+        </button>
+        <p className="text-xs text-muted-foreground mt-1">
+          Ligado, o post aparece na bolinha <b>Todos</b> do Feed — só material com todos os
+          conteúdos juntos (resumão, livrinho/manual completo), na categoria dele.
+        </p>
       </div>
 
       {/* Campo Macetes: ligado = post entra no filtro 🪄 Macetes do

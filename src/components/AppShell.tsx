@@ -400,28 +400,10 @@ export function AppShell() {
   // NAVEGAÇÃO — fonte única de ação (bolinhas embaixo, Meu perfil e paleta passam
   // por aqui). Só navegação/estado de UI; nenhuma regra de negócio.
   // ---------------------------------------------------------------------------
-  // Barra de baixo FIXA (2026-12-21): não some sozinha, sem timer e sem
-  // pontinhos/risquinhos. Na TELA INICIAL (/app) ela é fixa de verdade:
-  // sempre visível, sem setinha para recolher. Fora da inicial, só recolhe
-  // quando a pessoa toca na setinha ⌄; recolhida, fica só a setinha ⌃.
-  // Sem opção "fixo/móvel" nas configurações (decisão dela): não criar
-  // toggle de modo da barra no Meu perfil — o comportamento é este, fixo.
-  const naTelaInicial = pathname === "/app";
-  const [barraRecolhida, setBarraRecolhida] = useState(false);
-  const barraVisivel = naTelaInicial || !barraRecolhida;
-  const mostrarBarra = useCallback(() => setBarraRecolhida(false), []);
-  useEffect(() => {
-    // Voltou para a tela inicial: a barra reaparece e fica fixa nela.
-    if (naTelaInicial) setBarraRecolhida(false);
-  }, [naTelaInicial]);
-  useEffect(() => {
-    const onAlternar = () => {
-      if (pathname === "/app") return; // inicial: clique não esconde a barra
-      setBarraRecolhida((v) => !v);
-    };
-    window.addEventListener("nexia:barra-alternar", onAlternar);
-    return () => window.removeEventListener("nexia:barra-alternar", onAlternar);
-  }, [pathname]);
+  // Barra de baixo FIXA sempre (2026-12-21, decisão dela): sem timer,
+  // sem pontinhos, SEM setinha e sem opção de recolher, em nenhuma tela.
+  // Ela fica por cima e o conteúdo rola passando atrás dela; o espaço
+  // no fim do <main> (pb) garante que o último item não fique escondido.
 
   const goHome = useCallback(() => {
     setActiveAdminSection(null);
@@ -693,6 +675,10 @@ export function AppShell() {
     }
   };
 
+  // Item aceso na barra de baixo. Com o Início em todas as categorias
+  // (2026-12-21), ele só acende no hub de verdade (/app sem categoria,
+  // via activeId === "inicio"): dentro de uma categoria quem acende é
+  // o item da categoria, nunca o Início — senão parece que já voltou.
   const tabBarActiveId = (() => {
     if (cronogramaOpen && activeModule === "teorico") return "cronograma";
     if (pathname === "/psicotecnico") return "psicotecnico";
@@ -701,7 +687,10 @@ export function AppShell() {
     }
     if (navContext === "materiais") return "aulas";
     if (pathname === "/app" && activeModule === "teorico") return "simulado";
-    if (pathname === "/app" && activeModule === "direcao") return "inicio";
+    // Prática no /app: a barra dela é Início · Feed e nenhum dos dois é
+    // onde ela está — nada aceso (antes retornava "inicio", que não
+    // existia na barra; agora existe e acenderia errado).
+    if (pathname === "/app" && activeModule === "direcao") return null;
     return activeId;
   })();
 
@@ -1039,7 +1028,7 @@ export function AppShell() {
 
         {/* Main Content — o simulado gerencia o próprio espaço (altura fixa). */}
         <main
-          className="flex-1 min-w-0 pb-28"
+          className="flex-1 min-w-0 pb-[calc(7.5rem+env(safe-area-inset-bottom))]"
         >
           {isPublicPage ? (
             <Outlet />
@@ -1297,19 +1286,11 @@ export function AppShell() {
       {verComoUsuaria && (
         <button type="button" onClick={() => definirVerComo("admin")} className="fixed bottom-24 right-3 z-[999] rounded-full bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground shadow-2xl">👁 Vendo como Usuária · Voltar para Admin</button>
       )}
-        <div className={`transition-all duration-500 ${barraVisivel ? "translate-y-0 opacity-100" : "translate-y-24 opacity-0 pointer-events-none"}`}>
-          {!naTelaInicial && (
-            <button type="button" onClick={() => setBarraRecolhida(true)} aria-label="Recolher a barra" title="Recolher a barra" className="fixed bottom-[92px] left-1/2 z-[70] flex h-6 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-primary/90 text-white shadow-lg cursor-pointer">⌄</button>
-          )}
-          <GlassTabBar
-            items={filtrarTabBarPorAcesso(tabBarItems(activeModule), acesso)}
-            activeId={tabBarActiveId}
-            onTab={runAction}
-          />
-        </div>
-        {!naTelaInicial && barraRecolhida && (
-          <button type="button" onClick={mostrarBarra} aria-label="Mostrar a barra" title="Mostrar a barra" className="fixed bottom-3 left-1/2 z-[70] flex h-8 w-14 -translate-x-1/2 items-center justify-center rounded-full border border-white/40 bg-primary text-lg font-extrabold leading-none text-white shadow-2xl cursor-pointer">⌃</button>
-        )}
+        <GlassTabBar
+          items={filtrarTabBarPorAcesso(tabBarItems(activeModule), acesso)}
+          activeId={tabBarActiveId}
+          onTab={runAction}
+        />
       </>)}
 
       {/* PALETA DE COMANDOS (Ctrl+K) */}
