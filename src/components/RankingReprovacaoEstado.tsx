@@ -20,7 +20,7 @@ interface StateData {
 
 // Valores de referência idênticos aos do componente antigo (reserva).
 const rawData: StateData[] = [
-  { uf: "MG", nome: "Minas Gerais", teorica: 48.0, pratica: 60.0 },
+  { uf: "MG", nome: "Minas Gerais", teorica: 48.0, pratica: 67.0 }, // 67% reprovação teórica (valor dela); coluna trocada, ver getSourceValue
   { uf: "RJ", nome: "Rio de Janeiro", teorica: 42.5, pratica: 46.7 },
   { uf: "SP", nome: "São Paulo", teorica: 38.0, pratica: 42.0 },
   { uf: "MT", nome: "Mato Grosso", teorica: 35.0, pratica: 39.7 },
@@ -73,7 +73,9 @@ export function RankingReprovacaoEstado({ userUF }: { userUF?: string | null }) 
         return;
       }
       if (db && db.length > 0) {
-        setData(db);
+        // MG 67% reprovação teórica (valor dela em 2026-12-21): colunas
+        // trocadas, então grava na coluna `pratica`, que é a lida na teórica.
+        setData(db.map((st) => (st.uf === "MG" ? { ...st, pratica: 67 } : st)));
         setDataSource("database");
       } else {
         setDataSource("reference");
