@@ -12,6 +12,7 @@ import { useAcessoOferta } from "@/lib/entitlements";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { NativePdfModal } from "@/components/NativePdfModal";
 import { RankingUsuarios } from "@/components/RankingUsuarios";
+import { RankingReprovacaoEstado } from "@/components/RankingReprovacaoEstado";
 import { ScoreProntidao } from "@/components/ScoreProntidao";
 import { HCarousel } from "@/components/HCarousel";
 import { GlassCard } from "@/components/glass";
@@ -176,6 +177,7 @@ function ModuleHub({
   onSelect: (mod: "teorico" | "psicotecnico" | "direcao") => void;
   temMaterial: boolean;
 }) {
+  const { profile } = useAuth();
   return (
     <div className="relative mx-auto max-w-5xl space-y-5 px-4 py-4 text-center sm:py-6 md:space-y-6 md:py-8">
       <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-48 w-full max-w-3xl -translate-x-1/2">
@@ -195,6 +197,13 @@ function ModuleHub({
           Escolha a categoria na setinha do topo ou na barra de baixo.
         </p>
       </motion.header>
+
+      {/* Ranking de reprovação por estado (voltou em 2026-12-21; as bolinhas
+          duplicadas do topo continuam fora). Barras horizontais legíveis no
+          celular, sem roubar a primeira tela: 5 estados + ver todos. */}
+      <div className="mx-auto max-w-4xl">
+        <RankingReprovacaoEstado userUF={profile?.uf} />
+      </div>
 
       <div className="mx-auto max-w-4xl">
         <RankingUsuarios />

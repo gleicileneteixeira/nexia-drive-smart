@@ -6,6 +6,10 @@ export function RankingUsuarios() {
   const { data: ranking = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["ranking-usuarios-pontos"],
     queryFn: () => fetchUserPointsRanking(),
+    // Sempre relê ao abrir a tela (ponto gravado no simulado aparece
+    // ao voltar) e falha rápido mostrando a causa, sem girar à toa.
+    refetchOnMount: "always",
+    retry: 1,
   });
 
   return (

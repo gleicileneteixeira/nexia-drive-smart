@@ -8,9 +8,15 @@ import type { NavItem } from "./nav";
  * barra apagada — translúcida lavava no tema claro e os nomes sumiam).
  * Fundo opaco derivado de --primary (rosa escuro; azul escuro no tema
  * azul), nomes brancos em negrito com contorno escuro, ícone sobre
- * disquinho branco sólido — legível no claro e no escuro. A bolha espelhada viaja por dentro até o item
+ * disquinho branco sólido — legível no claro e no escuro.
+ * Com 6 itens (Início + 5 categorias na inicial/Toxicológico/Feed,
+ * 2026-12-21) entra o modo compacto: respiro lateral menor, disquinho
+ * um pouco menor e nome INTEIRO sem cortar (Psicotécnico/Toxicológico
+ * passam uns pixels do espacinho, por cima do vão dos vizinhos de nome
+ * curto, sem encostar neles) — nada de "Psicotécn…" nem fonte miúda.
+ * A bolha espelhada viaja por dentro até o item
  * clicado, esticando de leve no caminho, e levanta o ícone evidenciando,
- * com pílula branca do nome e faísca dourada. Ícones ricos coloridos,
+ * com pílula branca do nome e faísca dourada. Nome do selecionado é ÚNICO (2026-12-21): só o da pílula que sobe junto do ícone; o nome de baixo dele some (invisível, mantendo o lugar para nada pular), os outros continuam legíveis. Barra fixa sempre por cima do conteúdo que rola (z alto), sem recolher. Ícones ricos coloridos,
  * nunca fininhos/cinza. Só a barra de baixo muda; topo intacto.
  * Respeita prefers-reduced-motion (motion-safe).
  */
@@ -24,8 +30,15 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
   const activeIndex = items.findIndex((item) => item.id === activeId);
   const activeItem = activeIndex >= 0 ? items[activeIndex] : undefined;
   const ActiveIcon = activeItem?.icon;
-  const slot = items.length > 0 ? 100 / items.length : 100;
-  const center = activeIndex >= 0 ? slot * (activeIndex + 0.5) : 50;
+  // 6+ itens (inicial com Início): modo compacto, sem apertar os nomes.
+  const compacto = items.length >= 6;
+  // Centro real do item, descontando o respiro lateral da fileira
+  // (px-1 compacto / px-2 normal), para a bolha parar bem em cima.
+  const respiro = compacto ? 4 : 8;
+  const center =
+    activeIndex >= 0
+      ? `calc(${respiro}px + (100% - ${respiro * 2}px) * ${(activeIndex + 0.5) / items.length})`
+      : "50%";
 
   // Estica a bolha enquanto ela viaja (líquida), depois assenta.
   const prevIndex = useRef(activeIndex);
@@ -43,7 +56,7 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
   return (
     <nav
       aria-label="Navegação principal"
-      className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-visible pt-5"
+      className="fixed bottom-4 left-1/2 z-[80] w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-visible pt-5"
     >
       <div className="relative h-[60px] w-full overflow-visible">
         {/* Cápsula de vidro espelhado */}
@@ -69,7 +82,7 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
         </div>
 
         {/* Itens */}
-        <div className="absolute inset-0 z-10 flex px-2">
+        <div className={cn("absolute inset-0 z-10 flex", compacto ? "px-1" : "px-2")}>
           {items.map((item, index) => {
             const Icon = item.icon;
             const active = activeIndex === index;
@@ -92,7 +105,8 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
                 <span
                   aria-hidden
                   className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-full transition-all duration-300",
+                    "flex items-center justify-center rounded-full transition-all duration-300",
+                    compacto ? "h-7 w-7" : "h-8 w-8",
                     active
                       ? "-translate-y-2 scale-50 opacity-0"
                       : "translate-y-0 scale-100 opacity-100",
@@ -103,12 +117,17 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
                     boxShadow: "0 4px 12px rgba(0,0,0,0.45), inset 0 -3px 6px rgba(0,0,0,0.12)",
                   }}
                 >
-                  <Icon className="h-[26px] w-[26px] saturate-[1.25] drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]" />
+                  <Icon className={cn("saturate-[1.25] drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]", compacto ? "h-[22px] w-[22px]" : "h-[26px] w-[26px]")} />
                 </span>
                 <span
                   className={cn(
-                    "max-w-full truncate px-0.5 text-center text-[10px] font-extrabold leading-none tracking-wide transition-all duration-300 sm:text-[11px]",
-                    active && "scale-110",
+                    "text-center text-[10px] font-extrabold leading-none transition-all duration-300 sm:text-[11px]",
+                    compacto
+                      ? // Nome inteiro, sem cortar: passa sobre o vão do
+                        // vizinho curto, sem encostar no nome dele.
+                        "whitespace-nowrap px-0 tracking-tight"
+                      : "max-w-full truncate px-0.5 tracking-wide",
+                    active && "opacity-0", // nome único: o do selecionado é só o da pílula de cima
                   )}
                   style={{
                     color: "#ffffff",
@@ -129,7 +148,7 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
           <span
             aria-hidden
             className="pointer-events-none absolute -top-5 z-20 flex -translate-x-1/2 flex-col items-center motion-safe:transition-[left] motion-safe:duration-[620ms] motion-safe:ease-[cubic-bezier(0.34,1.35,0.64,1)]"
-            style={{ left: `${center}%` }}
+            style={{ left: center }}
           >
             <span
               className={cn(

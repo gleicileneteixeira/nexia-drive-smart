@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { useVerComoUsuaria } from "@/lib/ver-como";
@@ -116,6 +116,55 @@ const placasVistasKey = (userId?: string) =>
   `nexia:simulado:placas-vistas:v1:${userId ?? "anon"}`;
 const SESSION_SEEN_KEY = "nexia:simulado:session:v1";
 const LETTERS = ['A', 'B', 'C', 'D'];
+
+// Balão/cartinha da resposta comentada NUNCA derruba a página (erro dela
+// 2026-12-21: clicou e caiu em "Esta página não carregou"). Questão salva
+// de versão antiga ou vinda de override pode trazer campo faltando ou em
+// formato torto (explicação que não é texto, correctIndex fora das
+// alternativas, vídeo inválido): tudo passa por estes guardas e, se ainda
+// assim algo quebrar, a caixinha mostra a causa em vez da tela de erro.
+function textoSeguro(valor: unknown): string {
+  return typeof valor === "string" ? valor.trim() : "";
+}
+function popularSeguro(valor: unknown): string {
+  const texto = textoSeguro(valor);
+  if (!texto) return "";
+  try { return explicacaoPopular(texto); } catch { return texto; }
+}
+function opcoesSeguras(q: Question): string[] {
+  return Array.isArray(q?.options) ? q.options.map((o) => textoSeguro(o)) : [];
+}
+function indiceCorretoSeguro(q: Question): number {
+  const opcoes = opcoesSeguras(q);
+  const i = typeof q?.correctIndex === "number" ? q.correctIndex : -1;
+  return i >= 0 && i < opcoes.length ? i : -1;
+}
+function explicacaoDaQuestao(q: Question): string {
+  return textoSeguro(q?.detailedExplanation) || textoSeguro(q?.explanation) || textoSeguro(q?.tip);
+}
+
+class BalaoSeguro extends Component<
+  { children: ReactNode; rotulo: string },
+  { erro: string | null }
+> {
+  state = { erro: null as string | null };
+  static getDerivedStateFromError(erro: unknown) {
+    return { erro: erro instanceof Error && erro.message ? erro.message : "erro inesperado ao abrir a explicação" };
+  }
+  render() {
+    if (this.state.erro) {
+      return (
+        <div className="rounded-2xl border-2 border-amber-400/70 bg-amber-500/10 p-3.5 text-left" role="alert">
+          <p className="text-sm font-black text-foreground">Não consegui abrir a {this.props.rotulo} agora.</p>
+          <p className="mt-1 text-xs font-semibold text-muted-foreground">
+            Causa: {this.state.erro}. A questão continua aqui — feche a caixinha e siga para a Próxima.
+          </p>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // Modos do simulado: geral (Prova Oficial / Espelho, fiel ao DETRAN),
 // inteligente/adaptativo (treino: errar um tema puxa mais dele), por
@@ -439,9 +488,7 @@ const CATEGORY_HOOKS: Record<Category, string> = {
 };
 
 function getMemoryHook(q: Question): string {
-  if (q.memoryHook) return q.memoryHook;
-  if (q.tip) return q.tip;
-  return CATEGORY_HOOKS[q.category];
+  return textoSeguro(q?.memoryHook) || textoSeguro(q?.tip) || CATEGORY_HOOKS[q?.category] || CATEGORY_HOOKS.legislacao;
 }
 
 function fmtTime(s: number): string {
@@ -566,12 +613,20 @@ function SimuladoPage() {
     );
     registrarNotaSimulado(user?.id, (acertos / qs.length) * 100, mode ?? "completo");
     // Ranking semanal: 10 pontos por acerto, gravados no dia (Brasília).
-    if (user?.id) {
+    // Falha aqui aparece na tela com a causa — nunca em silêncio
+    // (era assim que o ranking ficava vazio e ninguém sabia o porquê).
+    if (user?.id && acertos > 0) {
       void registrarPontosFn({ data: {
         pontos: acertos * 10,
         aprovado: acertos >= Math.ceil(qs.length * 0.7),
         gabaritado: acertos === qs.length,
-      } }).catch(() => {});
+      } }).catch((err) => {
+        toast.error(
+          err instanceof Error && err.message
+            ? `Seus pontos do ranking não foram gravados: ${err.message}`
+            : "Seus pontos do ranking não foram gravados agora.",
+        );
+      });
     }
   }
 
@@ -1075,6 +1130,9 @@ function SimuladoPage() {
   // celular empilha compacto. Sem imagem: hasVisual=false, pergunta
   // ocupa a largura útil, sem lateral vazia.
   const hasVisual = Boolean(q?.image_url || q?.placa || questaoQuatroPlacas);
+  // Aluna vê só placa/imagem + questão. Painel de números acertou/errou
+  // é só da super admin na live (isSuperAdmin já exclui Ver como Usuária).
+  const mostrarPainelNumeros = isSuperAdmin;
   const visualQuestao = questaoQuatroPlacas && q ? (
     // 4 placas A-D na lateral (computador) / 2x2 compacto (celular):
     // clicar na placa seleciona a alternativa; nome só depois de responder.
@@ -1137,7 +1195,7 @@ function SimuladoPage() {
 
   return (
     <div
-      className={`mx-auto w-full max-w-[1440px] bg-background text-foreground px-3 md:px-4 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
+      className={`mx-auto w-full max-w-[1180px] overflow-x-clip bg-background text-foreground px-2 md:px-3 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
           : "min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)]"
@@ -1225,9 +1283,9 @@ function SimuladoPage() {
 
       {!showResult ? (
         <>
-        <div className={`grid flex-1 min-h-0 gap-4 lg:items-stretch ${hasVisual ? "lg:grid-cols-[minmax(0,36fr)_minmax(0,44fr)_270px]" : "lg:grid-cols-[minmax(0,1fr)_270px]"}`}>
+        <div className={`grid flex-1 min-h-0 gap-2.5 lg:items-stretch ${hasVisual ? (mostrarPainelNumeros ? "lg:grid-cols-[minmax(0,30fr)_minmax(0,46fr)_320px]" : "lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)]") : mostrarPainelNumeros ? "lg:grid-cols-[minmax(0,1fr)_320px]" : "lg:grid-cols-[minmax(0,1fr)]"}`}>
           {hasVisual && (
-            <aside className="hidden min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-4 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
+            <aside className="hidden min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-3 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
               <div className="flex flex-1 items-center justify-center">{visualQuestao}</div>
               <p className="mt-3 text-center text-xs font-semibold text-muted-foreground">
                 Imagem da questão {Math.min(index + 1, questions.length)}
@@ -1250,7 +1308,7 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className="relative rounded-[24px] border border-border bg-card text-card-foreground p-4 sm:p-5 md:p-6 mt-1 flex flex-col shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]"
+                className="relative rounded-[24px] border border-border bg-card text-card-foreground p-4 sm:p-5 mt-0 flex flex-col shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]"
               >
                 {/* ÁREA DE CONTEÚDO (enunciado + imagem + alternativas): tamanho fixo, rola por dentro se exceder */}
                 <div className="flex-1 pr-0.5 pb-4 md:pb-5">
@@ -1262,7 +1320,7 @@ function SimuladoPage() {
                         <span className="pointer-events-none fixed right-3 top-3 z-[999] hidden w-72 rounded-2xl border border-amber-400/50 bg-background p-4 text-left normal-case tracking-normal shadow-2xl group-hover:block">
                           <span className="block text-xs font-bold uppercase tracking-wide text-amber-500">Gabarito — questão {index + 1}</span>
                           <span className="mt-1 block text-sm font-bold text-success">{LETTERS[q.correctIndex]}) {q.options[q.correctIndex]}</span>
-                          <span className="mt-2 block text-sm font-medium leading-relaxed text-foreground/90">{explicacaoPopular(q.tip ?? q.explanation)}</span>
+                          <span className="mt-2 block text-sm font-medium leading-relaxed text-foreground/90">{popularSeguro(q.tip) || popularSeguro(q.explanation) || "Sem explicação cadastrada nesta questão."}</span>
                         </span>
                       )}
                     </span>
@@ -1450,6 +1508,7 @@ function SimuladoPage() {
               balão da resposta comentada, sem tirar o visual novo nem a
               cartinha. Aluna só abre balão de questão já respondida;
               super admin abre qualquer uma para comentar na live. */}
+          {mostrarPainelNumeros && (
           <aside className="hidden min-w-0 lg:block">
             <QuestionNavigation
               questions={questions}
@@ -1461,7 +1520,9 @@ function SimuladoPage() {
               showGabaritoHover={isSuperAdmin}
             />
           </aside>
+          )}
         </div>
+        {mostrarPainelNumeros && (
         <div className="mt-3 lg:hidden">
           <button
             type="button"
@@ -1488,6 +1549,7 @@ function SimuladoPage() {
             </div>
           )}
         </div>
+        )}
         </>
       ) : (
         <AnimatePresence>
@@ -1614,8 +1676,11 @@ function QuestionNavigation({
   const respostaDe = (i: number) => (i === currentIndex && currentSelected !== null ? currentSelected : answers[i]);
   const podeVerBalao = (i: number) => showGabaritoHover || (respostaDe(i) !== null && respostaDe(i) !== undefined);
   const questaoBalao = balao !== null && podeVerBalao(balao) ? questions[balao] : null;
+  // Clicar no número abre SÓ o popupzinho: não navega, não arrasta nem
+  // rola a tela da live (onNavigate fica para Anterior/Próxima).
+  void onNavigate;
   return (
-    <section className="relative rounded-[24px] border border-border bg-card p-4 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] shrink-0">
+    <section className="relative rounded-[24px] border border-border bg-card p-3.5 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] shrink-0">
       <div>
         <p className="mb-3 text-sm font-black">Painel de Navegação ({questions.length} Questões)</p>
         <div className="grid grid-cols-6 gap-2">
@@ -1646,10 +1711,10 @@ function QuestionNavigation({
               <button
                 key={question.id}
                 type="button"
-                onClick={() => { onNavigate(questionIndex); setBalao(podeVerBalao(questionIndex) ? questionIndex : null); }}
+                onClick={() => setBalao((atual) => (atual === questionIndex ? null : podeVerBalao(questionIndex) ? questionIndex : null))}
                 aria-label={`Questão ${questionIndex + 1}: ${status}${isMarked ? ", marcada para revisão" : ""}`}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`relative aspect-square min-h-9 w-full rounded-[10px] border text-[13px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
+                className={`relative aspect-square min-h-10 w-full rounded-[10px] border text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
               >
                 {questionIndex + 1}
                 {isMarked && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-400" aria-hidden="true" />}
@@ -1661,16 +1726,30 @@ function QuestionNavigation({
       </div>
 
       {questaoBalao && balao !== null ? (
-        <div className="relative mt-4 rounded-2xl border-2 border-pink-400/60 bg-pink-500/10 p-3.5 text-left shadow-sm" role="dialog" aria-label={`Resposta comentada da questão ${balao + 1}`}>
-          <span className="absolute -top-2 left-8 h-4 w-4 rotate-45 border-l-2 border-t-2 border-pink-400/60 bg-card" aria-hidden="true" />
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-xs font-black uppercase tracking-wide text-pink-600 dark:text-pink-300">💬 Gabarito comentado · Questão {balao + 1}</p>
-            <button type="button" onClick={() => setBalao(null)} aria-label="Fechar gabarito comentado" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-background"><X className="h-4 w-4" /></button>
+        // Popupzinho SOBRE a extensão do painel de números (não sobre a
+        // questão/recorte): absoluto, não empurra nada, caixinha curta com
+        // rolagem interna lateral própria — página não rola.
+        <div className="relative z-40 h-0">
+          <div className="absolute inset-x-0 top-2 max-h-[min(300px,45dvh)] overflow-y-auto overscroll-contain rounded-2xl border-2 border-pink-400/60 bg-card p-3.5 text-left shadow-2xl" role="dialog" aria-label={`Resposta comentada da questão ${balao + 1}`}>
+            <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-black uppercase tracking-wide text-pink-600 dark:text-pink-300">💬 Gabarito comentado · Questão {balao + 1}</p>
+                <button type="button" onClick={() => setBalao(null)} aria-label="Fechar gabarito comentado" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-background"><X className="h-4 w-4" /></button>
+            </div>
+            <BalaoSeguro rotulo="resposta comentada">
+              {indiceCorretoSeguro(questaoBalao) >= 0 ? (
+                <p className="mt-1.5 text-sm font-black text-success">✅ {LETTERS[indiceCorretoSeguro(questaoBalao)]}) {opcoesSeguras(questaoBalao)[indiceCorretoSeguro(questaoBalao)]}</p>
+              ) : (
+                <p className="mt-1.5 text-sm font-black text-amber-600 dark:text-amber-300">⚠️ Gabarito não cadastrado nesta questão.</p>
+              )}
+              {explicacaoDaQuestao(questaoBalao) ? (
+                <TextoPopular texto={explicacaoDaQuestao(questaoBalao)} className="mt-2 text-sm font-medium leading-relaxed text-foreground" />
+              ) : (
+                <p className="mt-2 rounded-xl bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground">Esta questão ainda não tem explicação cadastrada — por isso o balão veio vazio, sem erro.</p>
+              )}
+              {textoSeguro(questaoBalao.memoryHook) && <p className="mt-2 text-xs font-semibold text-muted-foreground">🧠 {popularSeguro(questaoBalao.memoryHook)}</p>}
+              {textoSeguro(questaoBalao.legalBase) && <p className="mt-2 text-xs text-muted-foreground"><span className="font-bold text-foreground">Onde está na lei: </span>{popularSeguro(questaoBalao.legalBase)}</p>}
+            </BalaoSeguro>
           </div>
-          <p className="mt-1.5 text-sm font-black text-success">✅ {LETTERS[questaoBalao.correctIndex]}) {questaoBalao.options[questaoBalao.correctIndex]}</p>
-          <TextoPopular texto={questaoBalao.detailedExplanation ?? questaoBalao.explanation} className="mt-2 text-sm font-medium leading-relaxed text-foreground" />
-          {questaoBalao.memoryHook && <p className="mt-2 text-xs font-semibold text-muted-foreground">🧠 {explicacaoPopular(questaoBalao.memoryHook)}</p>}
-          {questaoBalao.legalBase && <p className="mt-2 text-xs text-muted-foreground"><span className="font-bold text-foreground">Onde está na lei: </span>{explicacaoPopular(questaoBalao.legalBase)}</p>}
         </div>
       ) : (
         <p className="mt-3 rounded-xl bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground">Clique num número já respondido para abrir o balão com a resposta comentada.</p>
@@ -1708,7 +1787,7 @@ function ExplicacaoFlutuante({ q, selected, stage, onOpen, onClose }: {
         transition={{ duration: 0.2 }}
         role="dialog"
         aria-label={correct ? "Parabéns, você acertou" : "Você errou"}
-        className="pointer-events-auto max-h-full w-full max-w-md overflow-y-auto rounded-3xl border-2 border-pink-400/60 bg-card p-4 text-center text-card-foreground shadow-2xl md:p-5"
+        className="pointer-events-auto max-h-[min(520px,100%)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border-2 border-pink-400/60 bg-card p-4 text-center text-card-foreground shadow-2xl md:p-5"
       >
         <div className="flex items-start justify-between gap-3">
           <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-pink-400 to-fuchsia-600 text-2xl shadow-glow" aria-hidden="true">
@@ -1741,7 +1820,7 @@ function ExplicacaoFlutuante({ q, selected, stage, onOpen, onClose }: {
             <p className="mb-2 flex items-center gap-2 text-base font-black text-foreground">
               <MessageCircle className="h-5 w-5 shrink-0 fill-pink-500 text-pink-600" /> Entenda essa questão
             </p>
-            <DetailedFeedback q={q} selected={selected} />
+            <BalaoSeguro rotulo="resposta comentada"><DetailedFeedback q={q} selected={selected} /></BalaoSeguro>
             <button type="button" onClick={onClose}
               className="mt-4 w-full rounded-xl gradient-primary py-2.5 text-sm font-bold text-primary-foreground shadow-glow">
               Entendi, voltar para a questão
@@ -1773,7 +1852,8 @@ function Confetes() {
 // Explicação em linguagem popular: termo difícil do CTB com o significado
 // entre parênteses e parágrafos curtos, para a leitura fluir.
 function TextoPopular({ texto, className }: { texto: string | null | undefined; className?: string }) {
-  const paragrafos = paragrafosPopulares(texto);
+  let paragrafos: string[] = [];
+  try { paragrafos = paragrafosPopulares(textoSeguro(texto)); } catch { paragrafos = textoSeguro(texto) ? [textoSeguro(texto)] : []; }
   return (
     <div className={className}>
       {paragrafos.map((paragrafo, i) => (
@@ -1790,7 +1870,7 @@ function PensaAssim({ q }: { q: Question }) {
         🚗 Agora que entendemos, imagina o seguinte
       </p>
       <p className="text-[15px] font-medium leading-relaxed text-foreground">
-        {analogiaDoDiaADia(q)}
+        {(() => { try { return analogiaDoDiaADia({ statement: textoSeguro(q?.statement), explanation: explicacaoDaQuestao(q), category: textoSeguro(q?.category) || "legislacao" }); } catch { return "Pensa na regra com calma: a alternativa certa é a que a lei manda, não a que parece mais fácil."; } })()}
       </p>
     </div>
   );
@@ -1803,7 +1883,11 @@ function DetailedFeedback({
   q: Question;
   selected: number;
 }) {
-  const correct = selected === q.correctIndex;
+  const indiceCorreto = indiceCorretoSeguro(q);
+  const correct = indiceCorreto >= 0 && selected === indiceCorreto;
+  const explicacao = explicacaoDaQuestao(q);
+  const palavra = (() => { try { return palavraDificilDaQuestao(textoSeguro(q?.statement)); } catch { return null; } })();
+  const videoUrl = textoSeguro(q?.video_url);
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -1819,31 +1903,38 @@ function DetailedFeedback({
         {correct ? "Vamos simplificar? Você acertou — vou te mostrar o porquê, bem devagar:" : "Vamos simplificar? Você errou, sem problema — vou te mostrar o porquê, bem devagar:"}
       </p>
 
-      <p className="text-sm font-medium mb-2">
-        ✅ A resposta certa é:{" "}
-        <span className="text-success font-bold">{q.options[q.correctIndex]}</span>
-      </p>
+      {indiceCorreto >= 0 ? (
+        <p className="text-sm font-medium mb-2">
+          ✅ A resposta certa é:{" "}
+          <span className="text-success font-bold">{LETTERS[indiceCorreto]}) {opcoesSeguras(q)[indiceCorreto]}</span>
+        </p>
+      ) : (
+        <p className="text-sm font-bold mb-2 text-amber-600 dark:text-amber-300">⚠️ Gabarito não cadastrado nesta questão.</p>
+      )}
 
-      {palavraDificilDaQuestao(q.statement) && (
+      {palavra && (
         <p className="mb-3 rounded-xl border border-pink-300/50 bg-pink-500/10 p-3 text-[15px] font-medium leading-relaxed text-foreground">
-          💡 Primeiro, vamos entender a palavra “{palavraDificilDaQuestao(q.statement)!.palavra}”: {palavraDificilDaQuestao(q.statement)!.querDizer}.
+          💡 Primeiro, vamos entender a palavra “{palavra.palavra}”: {palavra.querDizer}.
         </p>
       )}
-      <TextoPopular
-        texto={q.detailedExplanation ?? q.explanation}
-        className="text-[15px] font-medium text-foreground leading-relaxed"
-      />
+      {explicacao ? (
+        <TextoPopular texto={explicacao} className="text-[15px] font-medium text-foreground leading-relaxed" />
+      ) : (
+        <p className="rounded-xl bg-muted/60 px-3 py-2 text-sm font-semibold text-muted-foreground">Esta questão ainda não tem explicação cadastrada — por isso a caixinha veio sem o porquê, sem erro.</p>
+      )}
       <PensaAssim q={q} />
-      <div className="mt-3">
-        <VideoExplainerButton url={q.video_url} />
-      </div>
+      {/^https:\/\//i.test(videoUrl) && (
+        <div className="mt-3">
+          <VideoExplainerButton url={videoUrl} />
+        </div>
+      )}
 
       {q.legalBase && (
         <p className="text-xs mt-3 flex items-start gap-2 text-muted-foreground">
           <Scale className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>
             <span className="font-semibold text-foreground">Onde está na lei: </span>
-            {explicacaoPopular(q.legalBase)}
+            {popularSeguro(q.legalBase)}
           </span>
         </p>
       )}
@@ -1853,7 +1944,7 @@ function DetailedFeedback({
           <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>
             <span className="font-semibold">Cuidado com a pegadinha: </span>
-            {explicacaoPopular(q.commonMistake)}
+            {popularSeguro(q.commonMistake)}
           </span>
         </p>
       )}
@@ -1863,7 +1954,7 @@ function DetailedFeedback({
           <Brain className="h-3.5 w-3.5" /> Macete Fora da Caixinha
         </p>
         <p className="text-[15px] font-medium text-foreground leading-relaxed">
-          {explicacaoPopular(getMemoryHook(q))}
+          {popularSeguro(getMemoryHook(q))}
         </p>
       </div>
     </motion.div>
@@ -2443,7 +2534,7 @@ function ReviewCard({
                   <BookOpen className="h-3.5 w-3.5" /> Explicação detalhada
                 </p>
                 <TextoPopular
-                  texto={q.detailedExplanation ?? q.explanation}
+                  texto={explicacaoDaQuestao(q)}
                   className="text-[15px] text-foreground leading-relaxed"
                 />
                 <PensaAssim q={q} />
@@ -2457,7 +2548,7 @@ function ReviewCard({
                   <Scale className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                   <span>
                     <span className="font-semibold text-foreground/80">Onde está na lei: </span>
-                    {explicacaoPopular(q.legalBase)}
+                    {popularSeguro(q.legalBase)}
                   </span>
                 </p>
               )}
@@ -2467,7 +2558,7 @@ function ReviewCard({
                   <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                   <span>
                     <span className="font-semibold">Cuidado com a pegadinha: </span>
-                    {explicacaoPopular(q.commonMistake)}
+                    {popularSeguro(q.commonMistake)}
                   </span>
                 </p>
               )}
@@ -2477,7 +2568,7 @@ function ReviewCard({
                   <Brain className="h-3.5 w-3.5" /> Macete Fora da Caixinha
                 </p>
                 <p className="text-[15px] text-foreground leading-relaxed">
-                  {explicacaoPopular(getMemoryHook(q))}
+                  {popularSeguro(getMemoryHook(q))}
                 </p>
               </div>
             </div>
