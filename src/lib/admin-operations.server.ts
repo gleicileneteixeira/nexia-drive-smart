@@ -2241,6 +2241,28 @@ export const sendViperConnectWelcome = createServerFn({ method: "POST" })
     return { success: true };
   });
 
+/**
+ * Pré-teste e grupo são só para quem PAGOU (regra dela, 2026-12-21).
+ * Sorteio/live é a exceção: kit 30 dias sem link do grupo e sem
+ * pré-teste pelo link. Super admin sempre pode (ilimitado).
+ * Pago legado sem entitlements mantém; com entitlements, precisa
+ * ter comprado material/pré-teste (acesso conforme o kit comprado).
+ */
+async function podePreTestePago(supabaseAdmin: any, userId: string | null | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(userId);
+  const { SUPER_ADMIN_EMAIL } = await import("@/lib/library");
+  if (authUser?.user?.email === SUPER_ADMIN_EMAIL) return true;
+  const { data: profile } = await supabaseAdmin
+    .from("profiles").select("access_reason, status, expires_at").eq("id", userId).maybeSingle();
+  if (!profile || profile.access_reason !== "pago") return false;
+  const { data: ents, error } = await supabaseAdmin
+    .from("user_entitlements").select("recurso").eq("user_id", userId);
+  if (error || !ents || ents.length === 0) return true; // legado pago
+  const r = new Set(ents.map((e: any) => e.recurso));
+  return r.has("pre-teste") || r.has("material") || r.has("feed");
+}
+
 /** Gera um link do pré-teste válido por 24h (aba Pré-teste do admin). */
 export const mintPreTesteLink = createServerFn({ method: "POST" }).handler(async () => {
   const { mintPreTesteCodigo } = await import("@/lib/pre-teste.server");
@@ -2275,9 +2297,15 @@ function ehHojeBrasilia(iso: string | null | undefined): boolean {
  */
 export const registrarConvitePreTeste = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { notaSimulado: number; acao: "convidado" | "aceitou" | "recusou" }) => d)
+  .inputValidator((d: { notaSimulado?: number; acao: "convidado" | "aceitou" | "recusou"; origem?: string }) => d)
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const { SUPER_ADMIN_EMAIL } = await import("@/lib/library");
+    const ehSuperAdmin = authUser?.user?.email === SUPER_ADMIN_EMAIL;
+    if (!(await podePreTestePago(supabaseAdmin, context.userId))) {
+      return { mostrar: false, motivo: "so-pago", codigo: null as string | null };
+    }
     const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select("display_name, phone")
@@ -2301,8 +2329,11 @@ export const registrarConvitePreTeste = createServerFn({ method: "POST" })
       }
       return { mostrar: true, codigo: null as string | null };
     }
-    if (rows.some((r) => r.status === "concluiu" && ehHojeBrasilia(r.concluido_at ?? r.updated_at))) {
-      return { mostrar: false, motivo: "ja-fez-hoje", codigo: null as string | null };
+    const concluiuNasUltimas24h = rows.some((r) =>
+      r.status === "concluiu" && r.concluido_at
+      && Date.now() - new Date(r.concluido_at).getTime() < 24 * 60 * 60 * 1000);
+    if (!ehSuperAdmin && concluiuNasUltimas24h) {
+      return { mostrar: false, motivo: "ja-fez-24h", codigo: null as string | null };
     }
     const ultimo = rows[0];
     const recusouHoje = ultimo?.status === "recusou" && ehHojeBrasilia(ultimo.updated_at);
@@ -2315,11 +2346,14 @@ export const registrarConvitePreTeste = createServerFn({ method: "POST" })
       user_id: context.userId,
       nome: profile?.display_name ?? null,
       whatsapp: profile?.phone ?? null,
-      origem: "popup-simulado",
-      nota_simulado: data.notaSimulado,
+      origem: data.origem || "popup-simulado",
+      nota_simulado: data.notaSimulado ?? null,
       updated_at: new Date().toISOString(),
     };
     if (data.acao === "aceitou") {
+      if (!ehSuperAdmin && ultimoDeHoje?.status === "aceitou" && ultimoDeHoje.codigo) {
+        return { mostrar: true, codigo: ultimoDeHoje.codigo as string };
+      }
       const { mintPreTesteCodigo } = await import("@/lib/pre-teste.server");
       const { codigo } = mintPreTesteCodigo();
       if (ultimoDeHoje && ultimoDeHoje.status !== "concluiu") {
@@ -2369,6 +2403,45 @@ export const verificarConvitePreTestePendente = createServerFn({ method: "POST" 
       return { pendente, notaSimulado: pendente ? ultimo.nota_simulado : null };
     } catch {
       return { pendente: false, notaSimulado: null as number | null };
+    }
+  });
+
+
+/** Pré-teste na tela inicial para todos: 1 por dia (Brasília). */
+export const verificarPreTesteDia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: rows, error } = await supabaseAdmin
+        .from("pre_teste_convites")
+        .select("status, codigo, created_at, updated_at, concluido_at")
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) return { disponivel: false, pago: false, feitoHoje: false, voltaEm: null as string | null, ehSuperAdmin: false, codigo: null as string | null, erro: error.message };
+      const lista = rows ?? [];
+      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      const { SUPER_ADMIN_EMAIL } = await import("@/lib/library");
+      const ehSuperAdmin = authUser?.user?.email === SUPER_ADMIN_EMAIL;
+      const pago = await podePreTestePago(supabaseAdmin, context.userId);
+      const ultimaConclusao = lista.find((r: any) => r.status === "concluiu" && r.concluido_at);
+      const voltaEm = ultimaConclusao
+        ? new Date(new Date(ultimaConclusao.concluido_at).getTime() + 24 * 60 * 60 * 1000)
+        : null;
+      const feitoNas24h = !!voltaEm && voltaEm.getTime() > Date.now();
+      const aceitoHoje = lista.find((r: any) => r.status === "aceitou" && ehHojeBrasilia(r.created_at));
+      return {
+        disponivel: pago && (ehSuperAdmin || !feitoNas24h),
+        pago,
+        feitoHoje: !ehSuperAdmin && feitoNas24h,
+        voltaEm: feitoNas24h ? voltaEm!.toISOString() : null,
+        ehSuperAdmin,
+        codigo: ehSuperAdmin ? null : (!feitoNas24h ? (aceitoHoje?.codigo ?? null) : null),
+        erro: null as string | null,
+      };
+    } catch (e) {
+      return { disponivel: false, pago: false, feitoHoje: false, voltaEm: null as string | null, ehSuperAdmin: false, codigo: null as string | null, erro: e instanceof Error ? e.message : "erro desconhecido" };
     }
   });
 
@@ -2435,10 +2508,13 @@ export const getMaisErradas = createServerFn({ method: "POST" })
 
 /** Confere se o código do link do pré-teste ainda vale (abertura da página). */
 export const validatePreTesteCodigo = createServerFn({ method: "POST" })
-  .inputValidator((d: { codigo: string }) => d)
+  .inputValidator((d: { codigo: string; userId?: string | null }) => d)
   .handler(async ({ data }) => {
     const { checkPreTesteCodigo } = await import("@/lib/pre-teste.server");
-    return { status: checkPreTesteCodigo(data.codigo) };
+    const status = checkPreTesteCodigo(data.codigo);
+    if (status !== "valid") return { status, acesso: false };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return { status, acesso: await podePreTestePago(supabaseAdmin, data.userId) };
   });
 
 /**
@@ -2448,6 +2524,7 @@ export const validatePreTesteCodigo = createServerFn({ method: "POST" })
  * O número é só o de quem fez; nunca envia para outro número.
  */
 export const sendPreTesteResult = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator(
     (d: {
       token: string;
@@ -2458,7 +2535,11 @@ export const sendPreTesteResult = createServerFn({ method: "POST" })
       wrong: { statement: string; correct: string }[];
     }) => d,
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: gateAdmin } = await import("@/integrations/supabase/client.server");
+    if (!(await podePreTestePago(gateAdmin, context.userId))) {
+      throw new Error("Pré-teste é só para quem pagou o kit. Conclua o pagamento para acessar.");
+    }
     const { PRE_TESTE_TOTAL, buildPreTesteResultParts } = await import("@/lib/pre-teste");
     const { preTesteCodigoAceito } = await import("@/lib/pre-teste.server");
     if (!preTesteCodigoAceito(data.token)) throw new Error("Link inválido ou expirado.");

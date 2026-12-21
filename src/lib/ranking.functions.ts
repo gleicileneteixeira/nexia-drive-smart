@@ -5,6 +5,10 @@ export interface UserPointsRankingEntry {
   userId: string;
   displayName: string;
   points: number;
+  bestCorrect: number;
+  bestTotal: number;
+  simulados: number;
+  stars: number;
   isCurrentUser: boolean;
 }
 
@@ -67,22 +71,45 @@ async function rankingDireto(userId: string): Promise<UserPointsRankingEntry[]> 
 
   // Lê a semana inteira em páginas de 1000 (sem corte silencioso).
   const pontos = new Map<string, number>();
+  const melhor = new Map<string, { acertos: number; total: number }>();
+  const simulados = new Map<string, number>();
+  const aprovados = new Map<string, number>();
   const PAGINA = 1000;
   for (let de = 0; ; de += PAGINA) {
-    const { data: historico, error } = await (supabaseAdmin as any)
+    let { data: historico, error } = await (supabaseAdmin as any)
       .from("historico_ranking")
-      .select("user_id, pontuacao_dia")
+      .select("user_id, pontuacao_dia, maior_acertos_dia, total_questoes_melhor_dia, simulados_dia, simulados_aprovados_hoje")
       .gte("data", inicio)
       .lt("data", fimExclusivo)
       .order("data", { ascending: true })
       .order("user_id", { ascending: true })
       .range(de, de + PAGINA - 1);
+    if (error && /maior_acertos_dia|total_questoes_melhor_dia|simulados_dia|column|schema cache/i.test(error.message ?? "")) {
+      ({ data: historico, error } = await (supabaseAdmin as any)
+        .from("historico_ranking")
+        .select("user_id, pontuacao_dia, simulados_aprovados_hoje")
+        .gte("data", inicio).lt("data", fimExclusivo)
+        .order("data", { ascending: true }).order("user_id", { ascending: true })
+        .range(de, de + PAGINA - 1));
+    }
     if (error) {
       throw new Error(`Não foi possível carregar o ranking (historico_ranking): ${causa(error)}`);
     }
     for (const linha of historico ?? []) {
       if (!linha.user_id) continue;
       pontos.set(linha.user_id, (pontos.get(linha.user_id) ?? 0) + Number(linha.pontuacao_dia ?? 0));
+      const acertosExatos = Number(linha.maior_acertos_dia ?? 0);
+      // Dado antigo só tinha pontos acumulados: estima o melhor do dia
+      // sem passar de 30, até os novos simulados gravarem o exato.
+      const acertos = acertosExatos > 0 ? acertosExatos
+        : Math.min(30, Math.floor(Number(linha.pontuacao_dia ?? 0) / 10));
+      const total = Number(linha.total_questoes_melhor_dia ?? 0) || 30;
+      const atual = melhor.get(linha.user_id);
+      if (!atual || acertos > atual.acertos || (acertos === atual.acertos && acertos / total > atual.acertos / atual.total)) {
+        melhor.set(linha.user_id, { acertos, total });
+      }
+      simulados.set(linha.user_id, (simulados.get(linha.user_id) ?? 0) + Math.max(1, Number(linha.simulados_dia ?? 0)));
+      aprovados.set(linha.user_id, (aprovados.get(linha.user_id) ?? 0) + Number(linha.simulados_aprovados_hoje ?? 0));
     }
     if (!historico || historico.length < PAGINA) break;
   }
@@ -114,10 +141,19 @@ async function rankingDireto(userId: string): Promise<UserPointsRankingEntry[]> 
       userId: id,
       displayName: nomePorId.get(id) as string,
       points: pontos.get(id) as number,
+      bestCorrect: melhor.get(id)?.acertos ?? 0,
+      bestTotal: melhor.get(id)?.total ?? 30,
+      simulados: simulados.get(id) ?? 1,
+      stars: Math.min(5, Math.max(1, aprovados.get(id) ?? 0)),
       isCurrentUser: id === userId,
     }))
-    .sort((a, b) => b.points - a.points || a.userId.localeCompare(b.userId))
-    .slice(0, 10);
+    // Melhores pontuações/mais acertos primeiro, TODOS ordenados:
+    // sem corte em 10/15/25 e sem esconder quem fez menos de 25.
+    .sort((a, b) =>
+      b.bestCorrect - a.bestCorrect
+      || (b.bestCorrect / b.bestTotal) - (a.bestCorrect / a.bestTotal)
+      || b.points - a.points
+      || a.userId.localeCompare(b.userId));
 }
 
 export const fetchRankingSemanal = createServerFn({ method: "POST" })
@@ -135,7 +171,7 @@ export const fetchUserPointsRanking = createServerFn({ method: "POST" })
  */
 export const registrarPontosRanking = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { pontos: number; aprovado?: boolean; gabaritado?: boolean }) => d)
+  .inputValidator((d: { pontos: number; acertos?: number; totalQuestoes?: number; aprovado?: boolean; gabaritado?: boolean }) => d)
   .handler(async ({ context, data }) => {
     const pontos = Math.max(0, Math.min(1000, Math.floor(Number(data.pontos) || 0)));
     if (!pontos) return { ok: true, pontos: 0 };
@@ -144,36 +180,66 @@ export const registrarPontosRanking = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existente, error: erroBusca } = await (supabaseAdmin as any)
       .from("historico_ranking")
-      .select("id, pontuacao_dia, simulados_aprovados_hoje, simulados_gabaritados_hoje")
+      .select("id, pontuacao_dia, maior_acertos_dia, total_questoes_melhor_dia, simulados_dia, simulados_aprovados_hoje, simulados_gabaritados_hoje")
       .eq("user_id", context.userId)
       .eq("data", dia)
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
-    if (erroBusca) {
+    let existenteFinal = existente;
+    if (erroBusca && /maior_acertos_dia|total_questoes_melhor_dia|simulados_dia|column|schema cache/i.test(erroBusca.message ?? "")) {
+      const retry = await (supabaseAdmin as any).from("historico_ranking")
+        .select("id, pontuacao_dia, simulados_aprovados_hoje, simulados_gabaritados_hoje")
+        .eq("user_id", context.userId).eq("data", dia)
+        .order("created_at", { ascending: true }).limit(1).maybeSingle();
+      if (retry.error) throw new Error(`Não foi possível gravar os pontos do ranking (historico_ranking): ${causa(retry.error)}`);
+      existenteFinal = retry.data;
+    } else if (erroBusca) {
       throw new Error(`Não foi possível gravar os pontos do ranking (historico_ranking): ${causa(erroBusca)}`);
     }
 
-    if (existente) {
-      const { error } = await (supabaseAdmin as any)
+    if (existenteFinal) {
+      let { error } = await (supabaseAdmin as any)
         .from("historico_ranking")
         .update({
-          pontuacao_dia: Number(existente.pontuacao_dia ?? 0) + pontos,
-          simulados_aprovados_hoje: Number(existente.simulados_aprovados_hoje ?? 0) + (data.aprovado ? 1 : 0),
-          simulados_gabaritados_hoje: Number(existente.simulados_gabaritados_hoje ?? 0) + (data.gabaritado ? 1 : 0),
+          pontuacao_dia: Number(existenteFinal.pontuacao_dia ?? 0) + pontos,
+          maior_acertos_dia: Math.max(Number(existenteFinal.maior_acertos_dia ?? 0), Math.max(0, Math.floor(Number(data.acertos) || 0))),
+          total_questoes_melhor_dia: Math.max(0, Math.floor(Number(data.acertos) || 0)) >= Number(existenteFinal.maior_acertos_dia ?? 0)
+            ? Math.max(1, Math.floor(Number(data.totalQuestoes) || 30))
+            : Number(existenteFinal.total_questoes_melhor_dia ?? 30),
+          simulados_dia: Number(existenteFinal.simulados_dia ?? 0) + 1,
+          simulados_aprovados_hoje: Number(existenteFinal.simulados_aprovados_hoje ?? 0) + (data.aprovado ? 1 : 0),
+          simulados_gabaritados_hoje: Number(existenteFinal.simulados_gabaritados_hoje ?? 0) + (data.gabaritado ? 1 : 0),
         })
-        .eq("id", existente.id);
+        .eq("id", existenteFinal.id);
+      if (error && /maior_acertos_dia|total_questoes_melhor_dia|simulados_dia|column|schema cache/i.test(error.message ?? "")) {
+        ({ error } = await (supabaseAdmin as any).from("historico_ranking").update({
+          pontuacao_dia: Number(existenteFinal.pontuacao_dia ?? 0) + pontos,
+          simulados_aprovados_hoje: Number(existenteFinal.simulados_aprovados_hoje ?? 0) + (data.aprovado ? 1 : 0),
+          simulados_gabaritados_hoje: Number(existenteFinal.simulados_gabaritados_hoje ?? 0) + (data.gabaritado ? 1 : 0),
+        }).eq("id", existenteFinal.id));
+      }
       if (error) {
         throw new Error(`Não foi possível gravar os pontos do ranking (historico_ranking): ${causa(error)}`);
       }
     } else {
-      const { error } = await (supabaseAdmin as any).from("historico_ranking").insert({
+      let { error } = await (supabaseAdmin as any).from("historico_ranking").insert({
         user_id: context.userId,
         data: dia,
         pontuacao_dia: pontos,
+        maior_acertos_dia: Math.max(0, Math.floor(Number(data.acertos) || 0)),
+        total_questoes_melhor_dia: Math.max(1, Math.floor(Number(data.totalQuestoes) || 30)),
+        simulados_dia: 1,
         simulados_aprovados_hoje: data.aprovado ? 1 : 0,
         simulados_gabaritados_hoje: data.gabaritado ? 1 : 0,
       });
+      if (error && /maior_acertos_dia|total_questoes_melhor_dia|simulados_dia|column|schema cache/i.test(error.message ?? "")) {
+        ({ error } = await (supabaseAdmin as any).from("historico_ranking").insert({
+          user_id: context.userId, data: dia, pontuacao_dia: pontos,
+          simulados_aprovados_hoje: data.aprovado ? 1 : 0,
+          simulados_gabaritados_hoje: data.gabaritado ? 1 : 0,
+        }));
+      }
       if (error) {
         throw new Error(`Não foi possível gravar os pontos do ranking (historico_ranking): ${causa(error)}`);
       }
