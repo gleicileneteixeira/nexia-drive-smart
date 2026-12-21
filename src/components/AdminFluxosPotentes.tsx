@@ -3,10 +3,11 @@
 // liga/desliga. Tudo nasce DESLIGADO; coluna/fluxo desligado não
 // dispara nem com o geral ligado. Sem aprovação inicial dela
 // (quem + texto) nenhum fluxo dispara.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   carregarGestao, salvarConfigGestao, aprovarFluxo, testarComigo, moverManual,
 } from "@/lib/fluxos-potentes.server";
+import { consultarNumerosApi, registrarNumeroQr } from "@/lib/numeros-disparo.server";
 import {
   DELAY_PADRAO_SEGUNDOS,
   type ConfigGestao, type Fluxo, type BlocoFluxo, type ColunaId, type RemetenteWhatsApp,
@@ -29,6 +30,31 @@ function Interruptor({ ligado, onChange, rotulo }: { ligado: boolean; onChange: 
   );
 }
 
+/** Ícone sem escrita ocupando espaço: nome só ao passar o mouse,
+ *  focar, ou toque longo (450ms). Balão absoluto, não empurra nada. */
+function IconeComNome({ icone, nome }: { icone: string; nome: string }) {
+  const [mostrar, setMostrar] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const limpar = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  return (
+    <span tabIndex={0} role="img" aria-label={nome}
+      className="relative inline-flex shrink-0 cursor-help select-none items-center justify-center"
+      onMouseEnter={() => setMostrar(true)} onMouseLeave={() => { limpar(); setMostrar(false); }}
+      onFocus={() => setMostrar(true)} onBlur={() => setMostrar(false)}
+      onPointerDown={() => { limpar(); timer.current = setTimeout(() => setMostrar(true), 450); }}
+      onPointerUp={() => { limpar(); setTimeout(() => setMostrar(false), 1600); }}
+      onPointerCancel={() => { limpar(); setMostrar(false); }}
+      onContextMenu={(e) => e.preventDefault()}>
+      <span aria-hidden="true">{icone}</span>
+      {mostrar && (
+        <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg">
+          {nome}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function AdminFluxosPotentes() {
   const [cfg, setCfg] = useState<ConfigGestao | null>(null);
   const [pessoas, setPessoas] = useState<Pessoa[]>([]);
@@ -36,11 +62,12 @@ export function AdminFluxosPotentes() {
   const [avisos, setAvisos] = useState<string[]>([]);
   const [erro, setErro] = useState("");
   const [msg, setMsg] = useState("");
-  const [secao, setSecao] = useState<"fluxos" | "kanban" | "campanha">("fluxos");
+  const [secao, setSecao] = useState<"kanban" | "fluxos" | "campanha">("kanban");
   const [quem, setQuem] = useState<Record<string, string>>({});
   const [testeTexto, setTesteTexto] = useState("Oi! Teste da gestão de fluxos 💗 (só para mim)");
   const [testeConferi, setTesteConferi] = useState(false);
-  const [moverPara, setMoverPara] = useState<Record<string, ColunaId>>({});
+  const [arrastando, setArrastando] = useState<null | { id: string; nome: string; origem: ColunaId; x: number; y: number }>(null);
+  const [colunaAlvo, setColunaAlvo] = useState<ColunaId | null>(null);
   const [enviadosPorRemetente, setEnviadosPorRemetente] = useState<Record<string, number>>({});
   const [filaResumo, setFilaResumo] = useState<any>(null);
   const [mostrarNumeros, setMostrarNumeros] = useState(true);
@@ -48,6 +75,8 @@ export function AdminFluxosPotentes() {
   const [novoNumero, setNovoNumero] = useState("");
   const [novoPrincipal, setNovoPrincipal] = useState(false);
   const [novoLimite, setNovoLimite] = useState(10);
+  const [consultandoApi, setConsultandoApi] = useState(false);
+  const [qrUrl, setQrUrl] = useState("");
 
   const carregar = useCallback(async () => {
     try {
@@ -74,9 +103,9 @@ export function AdminFluxosPotentes() {
       blocos: f.blocos.map((b) => (b.id === blocoId ? { ...b, ...patch } : b)) }));
 
   return (
-    <div className="space-y-4 p-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-pink-400 p-4">
-        <h2 className="text-lg font-bold">Gestão de fluxos e Kanban</h2>
+    <div className="space-y-3 p-2 sm:p-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-pink-300 bg-pink-50/60 p-3 shadow-sm">
+        <h2 className="text-base font-bold tracking-tight">Fluxos de mensagens</h2>
         <span className="text-sm font-semibold">Disparo geral:</span>
         <Interruptor rotulo="Interruptor geral de disparo" ligado={cfg.disparoGeral}
           onChange={(v) => void salvar({ ...cfg, disparoGeral: v },
@@ -88,8 +117,8 @@ export function AdminFluxosPotentes() {
         </span>
       </div>
 
-      <div className={`flex flex-wrap items-center gap-3 rounded-2xl border-4 p-4 ${cfg.followupRecuperacaoAtivo ? "border-red-500 bg-red-50" : "border-gray-400 bg-gray-50"}`}>
-        <strong className="text-base">🚨 Emergência — follow-up e recuperação</strong>
+      <div className={`flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3 shadow-sm ${cfg.followupRecuperacaoAtivo ? "border-red-500 bg-red-50" : "border-gray-400 bg-gray-50"}`}>
+        <strong className="flex items-center gap-1.5 text-base"><IconeComNome icone="🚨" nome="Emergência" /> Emergência — follow-up e recuperação</strong>
         <button type="button"
           className={`rounded-full px-5 py-2 text-sm font-black text-white ${cfg.followupRecuperacaoAtivo ? "bg-red-600" : "bg-green-600"}`}
           onClick={() => void salvar({ ...cfg, followupRecuperacaoAtivo: !cfg.followupRecuperacaoAtivo },
@@ -161,7 +190,7 @@ export function AdminFluxosPotentes() {
           </div>
           <div className="rounded-xl bg-white p-3">
             <div className="text-lg font-black">{cfg.horaInicio}h–{cfg.horaFim}h</div>
-            <div className="text-xs font-bold">janela de envio (Brasília)</div>
+            <div className="text-xs font-bold">conversão 8h–20h (Brasília) · compra e reset a qualquer hora</div>
           </div>
         </div>
         <p className="mt-2 text-xs opacity-80">
@@ -176,7 +205,7 @@ export function AdminFluxosPotentes() {
       <div className="rounded-2xl border-2 border-green-500 p-3">
         <button type="button" onClick={() => setMostrarNumeros(!mostrarNumeros)}
           className="w-full rounded-xl bg-green-600 px-4 py-3 text-left text-base font-black text-white shadow">
-          📱 Números que mandam — escolher quais entram no rodízio {mostrarNumeros ? "▲" : "▼"}
+          <IconeComNome icone="📱" nome="Números que mandam" /> Números que mandam — escolher quais entram no rodízio {mostrarNumeros ? "▲" : "▼"}
           <span className="block text-xs font-semibold opacity-90">
             {cfg.remetentes.filter((r) => r.ativo && !(cfg.protegerPrincipal && r.principal)).length} ativo(s) no rodízio ·
             principal {cfg.protegerPrincipal ? "protegido (não manda recuperação)" : "pode mandar"} ·
@@ -185,6 +214,27 @@ export function AdminFluxosPotentes() {
         </button>
         {mostrarNumeros && (
           <div className="mt-3 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={consultandoApi}
+                className="rounded-full bg-green-700 px-4 py-2 text-sm font-black text-white disabled:opacity-60"
+                onClick={async () => {
+                  setConsultandoApi(true); setErro("");
+                  try {
+                    const r: any = await consultarNumerosApi();
+                    setCfg({ ...cfg, remetentes: r.remetentes });
+                    setMsg(`API consultada: ${r.conectados} conectado(s) de ${r.total} número(s). Novo entra desligado; final 47 é o padrão protegido.`);
+                  } catch (e) { setErro(e instanceof Error ? e.message : "Erro ao consultar a API."); }
+                  finally { setConsultandoApi(false); }
+                }}>{consultandoApi ? "Consultando API…" : "🔎 Consultar API — quem está conectado"}</button>
+              <span className="text-xs opacity-80">Consultar não liga disparo nem número. Desconectado sai do rodízio.</span>
+            </div>
+            {qrUrl && (
+              <div className="rounded-xl border-2 border-green-600 bg-white p-3 text-sm">
+                <strong>📷 Escaneie o QR com o celular do número novo:</strong>{" "}
+                <a className="font-black text-green-700 underline" href={qrUrl} target="_blank" rel="noreferrer">abrir página do QR</a>
+                <span className="block text-xs opacity-80">Depois de escanear, toque em “Consultar API” — o número entra na lista DESLIGADO e você liga se quiser.</span>
+              </div>
+            )}
             <label className="flex items-center gap-2 text-sm font-bold">
               <input type="checkbox" checked={cfg.protegerPrincipal}
                 onChange={(e) => void salvar({ ...cfg, protegerPrincipal: e.target.checked },
@@ -200,7 +250,9 @@ export function AdminFluxosPotentes() {
                 <article key={r.id} className={`rounded-xl border-2 p-3 ${r.ativo ? "border-green-500 bg-green-50" : "opacity-75"}`}>
                   <div className="flex flex-wrap items-center gap-2">
                     <strong>{r.nome}</strong>
-                    {r.principal && <span className="rounded-full bg-pink-600 px-2 text-[11px] font-bold text-white">PRINCIPAL</span>}
+                    {r.principal && <span className="rounded-full bg-pink-600 px-2 text-[11px] font-bold text-white">PRINCIPAL{r.padrao ? " · final 47" : ""}</span>}
+                    <span className={`rounded-full px-2 text-[11px] font-bold text-white ${r.statusApi === "conectado" ? "bg-green-600" : r.statusApi === "desconectado" ? "bg-red-600" : "bg-zinc-500"}`}>
+                      {r.statusApi === "conectado" ? "● conectado na API" : r.statusApi === "desconectado" ? "○ desconectado" : "? não consultado"}</span>
                     <span className="text-sm">{r.numero}</span>
                     <span className="ml-auto">
                       <Interruptor rotulo={`Número ${r.nome} no rodízio`} ligado={r.ativo}
@@ -252,6 +304,15 @@ export function AdminFluxosPotentes() {
                     "Número adicionado DESLIGADO. Ligue só os que vão mandar.");
                   setNovoNome(""); setNovoNumero(""); setNovoPrincipal(false);
                 }}>+ Adicionar número</button>
+              <button className="rounded bg-zinc-900 px-4 py-2 text-sm font-black text-white"
+                onClick={async () => {
+                  setErro(""); setQrUrl("");
+                  try {
+                    const r: any = await registrarNumeroQr({ data: { numero: novoNumero, nome: novoNome } });
+                    setQrUrl(r.qrUrl);
+                    setMsg("Sessão registrada. Abra a página do QR e escaneie com o celular desse número.");
+                  } catch (e) { setErro(e instanceof Error ? e.message : "Erro ao gerar o QR."); }
+                }}>📷 Adicionar por QR</button>
               <span className="w-full text-[11px] opacity-75">Nasce desligado. O rodízio alterna só entre os LIGADOS, respeitando o teto de cada um.
                 Antes de cada envio a API é conferida; caiu ou bateu teto, a pessoa continua na fila.</span>
             </div>
@@ -282,16 +343,21 @@ export function AdminFluxosPotentes() {
       {msg && <p className="text-sm font-semibold text-green-600">{msg}</p>}
 
       <nav className="flex gap-2">
-        {(["fluxos", "kanban", "campanha"] as const).map((s) => (
+        {(["kanban", "fluxos", "campanha"] as const).map((s) => (
           <button key={s} onClick={() => setSecao(s)}
             className={`rounded-full px-4 py-1 text-sm font-bold capitalize ${secao === s ? "bg-pink-600 text-white" : "border"}`}>
-            {s === "campanha" ? "Campanha / funil" : s}
+            {s === "campanha" ? "Campanha / funil" : s === "kanban" ? "Quadro" : "Fluxos"}
           </button>
         ))}
       </nav>
 
       {secao === "fluxos" && (
         <div className="space-y-6">
+          <p className="rounded-xl border p-3 text-sm">
+            <strong>Reset de senha</strong> a qualquer hora · <strong>login/cadastro 15 min e não pagou</strong> e
+            <strong> pagamento Pix/cartão pendente 15 min</strong> são conversão, só das 8h às 20h.
+            Todos nascem desligados e só disparam com sua aprovação.
+          </p>
           {cfg.fluxos.map((fluxo) => (
             <section key={fluxo.id} className="rounded-2xl border p-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -300,8 +366,8 @@ export function AdminFluxosPotentes() {
                   onChange={(v) => void mutFluxo(fluxo.id, (f) => ({ ...f, ativo: v }))} />
                 <span className={`text-xs font-semibold ${fluxo.aprovacao ? "text-green-600" : "text-red-500"}`}>
                   {fluxo.aprovacao
-                    ? `✅ Aprovado por você para: ${fluxo.aprovacao.quemAprovado}`
-                    : "⛔ Sem sua aprovação inicial — não dispara"}
+                    ? <><IconeComNome icone="✅" nome="Aprovado" /> Aprovado por você para: {fluxo.aprovacao.quemAprovado}</>
+                    : <><IconeComNome icone="⛔" nome="Sem aprovação" /> Sem sua aprovação inicial — não dispara</>}
                 </span>
                 <label className="text-xs">Destino
                   <select className="ml-1 rounded border px-1 py-0.5" value={fluxo.destino.tipo}
@@ -403,12 +469,14 @@ export function AdminFluxosPotentes() {
         </div>
       )}
 
-      {secao === "kanban" && (
+      {secao === "kanban" && (<>
+        <p className="text-xs opacity-80">Arraste o card pela mãozinha ⠿ e solte na coluna. Ao soltar, confirma antes de mover e acionar o fluxo.</p>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {cfg.colunas.map((coluna) => {
             const daColuna = pessoas.filter((p) => p.coluna === coluna.id);
             return (
-              <section key={coluna.id} className="rounded-2xl border p-3">
+              <section key={coluna.id} data-coluna-kanban={coluna.id}
+                className={`rounded-2xl border p-3 ${colunaAlvo === coluna.id && arrastando && arrastando.origem !== coluna.id ? "border-pink-500 bg-pink-50 ring-2 ring-pink-300" : ""}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-bold">{coluna.nome}</h3>
                   <span className="rounded-full bg-pink-100 px-2 text-xs font-bold">{daColuna.length}</span>
@@ -434,27 +502,30 @@ export function AdminFluxosPotentes() {
                 <div className="mt-3 space-y-2">
                   {daColuna.length === 0 && <p className="text-xs opacity-70">Ninguém nesta coluna.</p>}
                   {daColuna.slice(0, 50).map((p) => (
-                    <article key={p.id} className="rounded-xl border bg-white/60 p-2 text-sm">
+                    <article key={p.id} className={`rounded-xl border bg-white/60 p-2 text-sm ${arrastando?.id === p.id ? "opacity-40" : ""}`}>
+                      <span role="button" aria-label={`Arrastar ${p.nome}`} 
+                        className="mr-1 cursor-grab touch-none select-none rounded bg-pink-100 px-1.5 py-0.5 font-black text-pink-700 active:cursor-grabbing"
+                        onPointerDown={(e) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture(e.pointerId);
+                          setArrastando({ id: p.id, nome: p.nome, origem: coluna.id, x: e.clientX, y: e.clientY }); }}
+                        onPointerMove={(e) => { if (!arrastando || arrastando.id !== p.id) return;
+                          setArrastando({ ...arrastando, x: e.clientX, y: e.clientY });
+                          const alvo = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-coluna-kanban]") as HTMLElement | null;
+                          setColunaAlvo((alvo?.dataset.colunaKanban as ColunaId) ?? null); }}
+                        onPointerUp={async (e) => { const destino = colunaAlvo; const arr = arrastando;
+                          setArrastando(null); setColunaAlvo(null);
+                          if (!arr || !destino || destino === arr.origem) return;
+                          const colDestino = cfg.colunas.find((c) => c.id === destino);
+                          const fluxo = cfg.fluxos.find((f) => f.id === colDestino?.fluxoId);
+                          if (!window.confirm(`Mover ${arr.nome} para ${colDestino?.nome ?? destino}?${fluxo ? ` Aciona o fluxo "${fluxo.nome}" se geral + coluna + fluxo estiverem ligados e aprovados.` : " Coluna sem fluxo ligado."}`)) return;
+                          try { const r = await moverManual({ data: { pessoaId: arr.id, destino, confirmado: true } });
+                            setMsg(r.motivo + (r.disparou ? " Mensagem disparada." : "")); void carregar(); }
+                          catch (err) { setErro(err instanceof Error ? err.message : "Erro ao mover."); } }}
+                        onPointerCancel={() => { setArrastando(null); setColunaAlvo(null); }}><IconeComNome icone="⠿" nome="Arrastar para outra coluna" /></span>
                       <strong>{p.nome}</strong> <span className="opacity-75">{p.telefone}</span>
                       <div className="text-[11px] opacity-75">
                         {p.manual ? `movida por você (automático: ${p.automatica}) · ` : "automático · "}
                         {coluna.id === "pendentes" && p.diasParado > 0 ? `parada há ${p.diasParado} dia(s) · ` : ""}
                         {p.minutosNaColuna}min na coluna
-                      </div>
-                      <div className="mt-1 flex gap-1">
-                        <select className="rounded border px-1 text-xs" aria-label={`Mover ${p.nome}`}
-                          value={moverPara[p.id] ?? ""} onChange={(e) => setMoverPara({ ...moverPara, [p.id]: e.target.value as ColunaId })}>
-                          <option value="">mover para…</option>
-                          {cfg.colunas.filter((c) => c.id !== coluna.id).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                        </select>
-                        <button className="rounded bg-pink-600 px-2 text-xs font-bold text-white" disabled={!moverPara[p.id]}
-                          onClick={async () => {
-                            const destino = moverPara[p.id];
-                            if (!window.confirm(`Mover ${p.nome} para ${destino}? Isso aciona o fluxo da coluna se geral + coluna + fluxo estiverem ligados e aprovados.`)) return;
-                            try { const r = await moverManual({ data: { pessoaId: p.id, destino, confirmado: true } });
-                              setMsg(r.motivo + (r.disparou ? " Mensagem disparada." : "")); void carregar(); }
-                            catch (e) { setErro(e instanceof Error ? e.message : "Erro ao mover."); }
-                          }}>Mover</button>
                       </div>
                     </article>
                   ))}
@@ -463,7 +534,9 @@ export function AdminFluxosPotentes() {
             );
           })}
         </div>
-      )}
+        {arrastando && <div className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 border-pink-500 bg-white px-3 py-2 text-sm font-bold shadow-xl"
+          style={{ left: arrastando.x, top: arrastando.y }}>{arrastando.nome}</div>}
+      </>)}
 
       {secao === "campanha" && (
         <section className="rounded-2xl border p-4">

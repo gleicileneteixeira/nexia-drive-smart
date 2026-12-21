@@ -2697,6 +2697,19 @@ export const triggerWaNotification = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!profile?.phone) return { sent: false, reason: "no-phone" };
 
+    // Conversão (cadastrou e não comprou = abandoned; pendente/cobrança
+    // = billing): SÓ das 08h às 20h de Brasília. Fora disso não envia e
+    // devolve o motivo visível. Reset de senha e compra/boas-vindas são
+    // transacionais: sem limite de horário, qualquer hora.
+    if (key === "abandoned" || key === "billing") {
+      const horaBrasilia = Number(new Intl.DateTimeFormat("pt-BR", {
+        hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo",
+      }).format(new Date()));
+      if (horaBrasilia < 8 || horaBrasilia >= 20) {
+        return { sent: false, reason: "fora-janela-conversao-8-20" };
+      }
+    }
+
     // Elegibilidade por template (servidor — não confia só no cliente)
     if (key === "abandoned") {
       if (profile.status !== "pendente_pagamento") return { sent: false, reason: "not-pending" };
