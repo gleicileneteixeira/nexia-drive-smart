@@ -140,12 +140,17 @@ export function GroupPopups({
   });
 
   useEffect(() => {
-    supabase.from("app_settings").select("key, value").then(({ data }) => {
+    // Grupo é só de quem pagou: quem não pode ser convidado nem lê o
+    // link do grupo (sorteio/manual não recebe o link escondido).
+    const keys = canInviteWhatsappGroup
+      ? ["whatsapp_group_link", "show_group_popup", "tiktok_group_link", "show_tiktok_popup"]
+      : ["tiktok_group_link", "show_tiktok_popup"];
+    supabase.from("app_settings").select("key, value").in("key", keys).then(({ data }) => {
       if (data) {
         setSettings(Object.fromEntries(data.map((r) => [r.key, r.value])));
       }
     });
-  }, []);
+  }, [canInviteWhatsappGroup]);
 
   const pendingGroup = GROUP_KEYS.find((key) => {
     if (dismissed[key]) return false;
