@@ -38,6 +38,21 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  // Aba aberta durante um deploy tenta carregar o arquivo antigo da
+  // página (chunk que não existe mais) e cai aqui. Nesse caso recarrega
+  // uma única vez sozinho para pegar a versão nova; se repetir, mostra
+  // a tela com a causa em vez de ficar recarregando em loop.
+  const mensagem = error instanceof Error ? error.message : String(error ?? "");
+  const ehChunkAntigo = /dynamically imported module|Importing a module script failed|Failed to fetch|ChunkLoadError|error loading dynamically/i.test(mensagem);
+  if (ehChunkAntigo && typeof window !== "undefined") {
+    try {
+      const chave = "cnh:recarregou-chunk-antigo";
+      if (!window.sessionStorage.getItem(chave)) {
+        window.sessionStorage.setItem(chave, "1");
+        window.location.reload();
+      }
+    } catch { /* sem sessionStorage: segue para a tela de erro */ }
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -48,6 +63,11 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         <p className="mt-2 text-sm text-muted-foreground">
           Algo deu errado por aqui. Tente de novo ou volte ao início.
         </p>
+        {mensagem && (
+          <p className="mt-3 break-words rounded-xl bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground">
+            Causa: {mensagem}
+          </p>
+        )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
