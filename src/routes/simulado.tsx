@@ -540,7 +540,7 @@ function MedidorDensidadeQuestao(props: {
       return soma + Math.max(0, b.clientHeight - conteudoBotao - padding);
     }, 0);
     const candidata = densidade - 1;
-    if (!cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 72
+    if (!cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 48
       && !cortaramRef.current.has(`${chaveAjuste}:${candidata}`)) {
       onAjuste({ chave: chaveAjuste, valor: ajusteAtual - 1 });
     }
@@ -1197,7 +1197,7 @@ function SimuladoPage() {
   // um degrau maior (fonte/espaço). Se a D ameaçar cortar, o autoajuste
   // medido abaixo desce degrau até A-D caberem inteiras acima dos
   // comentários — escrita o maior possível sem cortar nada.
-  const bonusEscritaLive = isSuperAdmin && desktopOuZoom ? -1 : 0;
+  const bonusEscritaLive = desktopOuZoom ? -1 : 0; // desktop/live: letra maior, autoajuste desce se cortar
   const densidadeEstimada = Math.max(0, Math.min(11, densidadeBase + bonusTela + bonusCelular + bonusEscritaLive));
   const chaveAjuste = `${q?.id ?? "sem-questao"}:${Math.round(larguraFisica / 40)}x${Math.round(alturaFisica / 40)}:${q?.image_url || q?.placa || questaoQuatroPlacas ? "visual" : "texto"}:${selected === null ? "aberta" : "respondida"}`;
   const ajusteAtual = ajusteDensidade.chave === chaveAjuste ? ajusteDensidade.valor : 0;
@@ -1442,12 +1442,13 @@ function SimuladoPage() {
           : telaBaixa ? "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1rem)]" : "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1.5rem)]"
       }`}
     >
-      {/* Topo compacto no desktop/live (decisão dela): a logo já está
-          no cabeçalho do app, então aqui ela não repete — sem duplicação
-          roubando altura da questão. Ficam voltar, tipo do simulado,
-          Questão X de 30 e Finalizar; a altura ganha vai para
+      {/* Desktop/live (decisão dela): SEM segunda faixa duplicada.
+          A primeira linha global já diz Simulados; Kit/logo, simulado
+          completo, contagem repetida e seta somem daqui. Contagem uma
+          vez e Finalizar moram na linha da categoria do cartão, sem
+          roubar altura. Altura ganha vai para letra maior da
           pergunta/A-D. No celular o topo segue como aprovado. */}
-      <div className={`flex flex-nowrap items-center gap-2 sm:gap-3 rounded-2xl border border-border bg-card px-2.5 sm:px-3 ${telaBaixa ? "py-1.5 lg:py-1" : "py-1.5 lg:py-1"} text-card-foreground shadow-sm shrink-0 lg:mb-1.5`}>
+      <div className={`flex flex-nowrap items-center gap-2 sm:gap-3 rounded-2xl border border-border bg-card px-2.5 sm:px-3 ${telaBaixa ? "py-1.5 lg:py-1" : "py-1.5 lg:py-1"} text-card-foreground shadow-sm shrink-0 lg:mb-1.5 ${!showResult && questions.length > 0 ? "lg:hidden" : ""}`}>
         <button
           onClick={() => navigate({ to: "/app" })}
           aria-label="Voltar"
@@ -1589,6 +1590,9 @@ function SimuladoPage() {
                     <span className="min-w-0 truncate text-sm font-bold text-foreground">
                       {(() => { const m = materialDaQuestao(q); return m ? MATERIAL_ESTUDO_LABELS[m] : "Sem classificação"; })()}
                     </span>
+                    <span className="hidden min-w-0 truncate text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground lg:block">
+                      {simModeLabel(mode)}
+                    </span>
                     <span className="ml-auto flex shrink-0 items-center gap-2">
                       <button type="button" onClick={toggleMarked} aria-pressed={marcadaAtual}
                         aria-label={marcadaAtual ? "Questão marcada para revisão — tocar para desmarcar" : "Marcar questão para revisão"}
@@ -1617,6 +1621,10 @@ function SimuladoPage() {
                           <MessageCircle className="h-5 w-5 fill-pink-500 text-pink-600 dark:fill-pink-400 dark:text-pink-300" />
                         </button>
                       )}
+                      <button type="button" onClick={handleFinishEarly}
+                        className="hidden shrink-0 rounded-xl bg-pink-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-pink-700 lg:inline-flex">
+                        Finalizar Simulado
+                      </button>
                     </span>
                   </div>
 
