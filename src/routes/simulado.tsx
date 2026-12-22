@@ -1697,7 +1697,7 @@ function SimuladoPage() {
                           onClick={() => pick(i)}
                           disabled={selected !== null}
                           aria-pressed={isSel}
-                          className={`flex ${optMinHClass} shrink-0 lg:min-h-0 lg:shrink lg:flex-1 w-full text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
+                          className={`flex ${optMinHClass} shrink-0 lg:min-h-0 lg:shrink lg:flex-1 w-full lg:w-fit lg:max-w-full lg:self-start text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
                             state === "correct"
                               ? "border-[#22c55e] bg-[#dcfce7] text-[#052e16]"
                               : state === "wrong"
