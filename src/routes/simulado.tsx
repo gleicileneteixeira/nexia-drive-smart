@@ -499,6 +499,55 @@ function fmtTime(s: number): string {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
+// Medidor do autoajuste de densidade em componente próprio: o hook NÃO
+// pode ficar no SimuladoPage depois dos retornos condicionais
+// (carregando/sem usuária/escolher modo) — o número de hooks mudava
+// entre renders e o React derrubava a página inteira para
+// "Esta página não carregou" (erro dela em 2026-12-22, PR #55).
+// Aqui dentro o useLayoutEffect é sempre chamado, na mesma ordem.
+function MedidorDensidadeQuestao(props: {
+  ativo: boolean;
+  medirKey: string;
+  chaveAjuste: string;
+  ajusteAtual: number;
+  densidade: number;
+  conteudoRef: { current: HTMLDivElement | null };
+  opcoesRef: { current: HTMLDivElement | null };
+  cortaramRef: { current: Set<string> };
+  onAjuste: (ajuste: { chave: string; valor: number }) => void;
+}) {
+  const { ativo, medirKey, chaveAjuste, ajusteAtual, densidade, conteudoRef, opcoesRef, cortaramRef, onAjuste } = props;
+  useLayoutEffect(() => {
+    if (!ativo) return;
+    const conteudo = conteudoRef.current;
+    const opcoes = opcoesRef.current;
+    if (!conteudo || !opcoes) return;
+    const botoes = Array.from(opcoes.querySelectorAll<HTMLButtonElement>("button"));
+    if (botoes.length === 0) return;
+    const limite = conteudo.getBoundingClientRect().bottom;
+    const cortou = conteudo.scrollHeight > conteudo.clientHeight + 2
+      || conteudo.scrollWidth > conteudo.clientWidth + 2
+      || botoes.some((b) => b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 2 || b.getBoundingClientRect().bottom > limite + 2);
+    if (cortou && densidade < 11) {
+      cortaramRef.current.add(`${chaveAjuste}:${densidade}`);
+      onAjuste({ chave: chaveAjuste, valor: ajusteAtual + 1 });
+      return;
+    }
+    const sobraNosBotoes = botoes.reduce((soma, b) => {
+      const estilo = window.getComputedStyle(b);
+      const padding = parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom);
+      const conteudoBotao = Math.max(0, ...Array.from(b.children).map((c) => c.getBoundingClientRect().height));
+      return soma + Math.max(0, b.clientHeight - conteudoBotao - padding);
+    }, 0);
+    const candidata = densidade - 1;
+    if (!cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 72
+      && !cortaramRef.current.has(`${chaveAjuste}:${candidata}`)) {
+      onAjuste({ chave: chaveAjuste, valor: ajusteAtual - 1 });
+    }
+  }, [ativo, medirKey, chaveAjuste, ajusteAtual, densidade, conteudoRef, opcoesRef, cortaramRef, onAjuste]);
+  return null;
+}
+
 function SimuladoPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const buscarErradasFn = useServerFn(getIndiceVideos);
@@ -1225,43 +1274,9 @@ function SimuladoPage() {
   const topoMbClass = densidade >= 6 ? "mb-1.5 md:mb-2" : densidade >= 4 ? "mb-2 md:mb-2.5" : "mb-3 md:mb-4";
   const acoesClass = densidade >= 6 ? "mt-2 pt-2" : densidade >= 4 ? "mt-2 pt-2 lg:mt-2.5 lg:pt-2.5" : "mt-2 pt-2 lg:mt-4 lg:pt-3.5";
 
-  // Mede o conteúdo já desenhado no computador/live. Se qualquer
-  // alternativa estourar a própria caixa ou a D passar do limite do
-  // conteúdo, desce um degrau. Se sobrar bastante altura (zoom 90%),
-  // sobe um degrau para a escrita ficar maior e legível. Densidade que
-  // já cortou nesta questão/tela não é tentada de novo (sem oscilar).
-  useLayoutEffect(() => {
-    if (!q || showResult || !desktopOuZoom) return;
-    const conteudo = conteudoQuestaoRef.current;
-    const opcoes = opcoesQuestaoRef.current;
-    if (!conteudo || !opcoes) return;
-    const botoes = Array.from(opcoes.querySelectorAll<HTMLButtonElement>("button"));
-    if (botoes.length === 0) return;
-    const limite = conteudo.getBoundingClientRect().bottom;
-    const cortou = conteudo.scrollHeight > conteudo.clientHeight + 2
-      || conteudo.scrollWidth > conteudo.clientWidth + 2
-      || botoes.some((b) => b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 2 || b.getBoundingClientRect().bottom > limite + 2);
-    if (cortou && densidade < 11) {
-      densidadesQueCortaramRef.current.add(`${chaveAjuste}:${densidade}`);
-      setAjusteDensidade({ chave: chaveAjuste, valor: ajusteAtual + 1 });
-      return;
-    }
-    // Sobra de verdade: scrollHeight nunca e menor que clientHeight,
-    // entao medir pelo conteudo (letra/texto/imagem) + padding. Sem
-    // isto a escrita nunca crescia no zoom 90% mesmo sobrando tela.
-    const sobraNosBotoes = botoes.reduce((soma, b) => {
-      const estilo = window.getComputedStyle(b);
-      const padding = parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom);
-      const conteudoBotao = Math.max(0, ...Array.from(b.children).map((c) => c.getBoundingClientRect().height));
-      return soma + Math.max(0, b.clientHeight - conteudoBotao - padding);
-    }, 0);
-    const candidata = densidade - 1;
-    if (!cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 72
-      && !densidadesQueCortaramRef.current.has(`${chaveAjuste}:${candidata}`)) {
-      setAjusteDensidade({ chave: chaveAjuste, valor: ajusteAtual - 1 });
-    }
-  }, [q?.id, index, selected, showResult, viewport.w, viewport.h, viewport.dpr, desktopOuZoom, chaveAjuste, ajusteAtual, densidade]);
-
+  // Autoajuste medido: ver MedidorDensidadeQuestao (renderizado no JSX
+  // da questão). Hook aqui, depois dos retornos condicionais, derrubava
+  // a página com "Rendered more hooks than during the previous render".
   const videoAtual = q ? normalizarVideoQuestao(videosQuestoes.get(q.id) ?? q.video_url) : null;
   async function gravarVideoQuestao(url: string | null, fonte?: "upload" | "link") {
     if (!q) return;
@@ -1503,6 +1518,17 @@ function SimuladoPage() {
 
       {!showResult ? (
         <>
+        <MedidorDensidadeQuestao
+          ativo={Boolean(q) && !showResult && desktopOuZoom}
+          medirKey={`${q?.id ?? ""}:${index}:${selected ?? "aberta"}:${viewport.w}x${viewport.h}@${viewport.dpr}`}
+          chaveAjuste={chaveAjuste}
+          ajusteAtual={ajusteAtual}
+          densidade={densidade}
+          conteudoRef={conteudoQuestaoRef}
+          opcoesRef={opcoesQuestaoRef}
+          cortaramRef={densidadesQueCortaramRef}
+          onAjuste={setAjusteDensidade}
+        />
         <div className={`grid flex-1 min-h-0 gap-2.5 lg:items-stretch ${gradePalcoClass}`}>
           {/* Coluna da imagem só quando há imagem/placa. Sem imagem no
               desktop, a questão toma o meio inteiro (sem lateral vazia). */}

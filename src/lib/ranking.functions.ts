@@ -5,16 +5,26 @@ export interface UserPointsRankingEntry {
   userId: string;
   displayName: string;
   points: number;
+  /** Melhor pontuação (maior acertos num simulado) no período. */
   bestCorrect: number;
   bestTotal: number;
+  /** Soma de todos os acertos no período (pontos = acertos × 10). */
+  totalCorrect: number;
   simulados: number;
   stars: number;
   isCurrentUser: boolean;
 }
 
+/** Períodos consultáveis do ranking (desenho dela: só diário/semanal, sem mensal). */
+export type RankingPeriodo = "dia" | "semana";
+
 /**
- * Ranking semanal (segunda a domingo, Brasília) lido e gravado DIRETO
- * em historico_ranking pelo servidor (service_role).
+ * Ranking por período consultável — diário (hoje, pela MELHOR
+ * pontuação do dia) e semanal (segunda a domingo, pela SOMA dos
+ * acertos da semana), sempre em Brasília. Sem mensal, conforme o
+ * desenho dela. Lido e gravado DIRETO em historico_ranking pelo
+ * servidor (service_role). A gravação continua diária (uma linha
+ * por dia); só a leitura muda o intervalo e o critério.
  *
  * Correção 2026-12-21 — por que o PR #39 continuava "quebrado":
  * 1. A leitura chamava antes a RPC get_ranking_semanal. Se ela existisse
@@ -53,23 +63,33 @@ function hojeBrasilia(): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Segunda-feira (início da semana) e a segunda seguinte, em Brasília. */
-function semanaBrasilia(): { inicio: string; fimExclusivo: string } {
+const fmtData = (dt: Date) =>
+  `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+
+/**
+ * Intervalo do período em Brasília, fim exclusivo:
+ * - dia: hoje até amanhã.
+ * - semana: segunda-feira até a segunda seguinte.
+ */
+function periodoBrasilia(periodo: RankingPeriodo): { inicio: string; fimExclusivo: string } {
   const agora = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  if (periodo === "dia") {
+    const amanha = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1);
+    return { inicio: fmtData(hoje), fimExclusivo: fmtData(amanha) };
+  }
   const dia = agora.getDay(); // 0 dom .. 6 sáb
   const volta = dia === 0 ? 6 : dia - 1;
-  const segunda = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - volta);
+  const segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - volta);
   const proximaSegunda = new Date(segunda.getFullYear(), segunda.getMonth(), segunda.getDate() + 7);
-  const fmt = (dt: Date) =>
-    `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-  return { inicio: fmt(segunda), fimExclusivo: fmt(proximaSegunda) };
+  return { inicio: fmtData(segunda), fimExclusivo: fmtData(proximaSegunda) };
 }
 
-async function rankingDireto(userId: string): Promise<UserPointsRankingEntry[]> {
+async function rankingDireto(userId: string, periodo: RankingPeriodo): Promise<UserPointsRankingEntry[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { inicio, fimExclusivo } = semanaBrasilia();
+  const { inicio, fimExclusivo } = periodoBrasilia(periodo);
 
-  // Lê a semana inteira em páginas de 1000 (sem corte silencioso).
+  // Lê o período inteiro em páginas de 1000 (sem corte silencioso).
   const pontos = new Map<string, number>();
   const melhor = new Map<string, { acertos: number; total: number }>();
   const simulados = new Map<string, number>();
@@ -143,26 +163,39 @@ async function rankingDireto(userId: string): Promise<UserPointsRankingEntry[]> 
       points: pontos.get(id) as number,
       bestCorrect: melhor.get(id)?.acertos ?? 0,
       bestTotal: melhor.get(id)?.total ?? 30,
+      // Gravação é pontos = acertos × 10 por simulado, somados no dia:
+      // a soma de acertos do período é pontos ÷ 10, sem estimativa.
+      totalCorrect: Math.round((pontos.get(id) as number) / 10),
       simulados: simulados.get(id) ?? 1,
       stars: Math.min(5, Math.max(1, aprovados.get(id) ?? 0)),
       isCurrentUser: id === userId,
     }))
-    // Melhores pontuações/mais acertos primeiro, TODOS ordenados:
-    // sem corte em 10/15/25 e sem esconder quem fez menos de 25.
-    .sort((a, b) =>
-      b.bestCorrect - a.bestCorrect
-      || (b.bestCorrect / b.bestTotal) - (a.bestCorrect / a.bestTotal)
-      || b.points - a.points
-      || a.userId.localeCompare(b.userId));
+    // TODOS ordenados, sem corte em 10/15/25 e sem esconder quem
+    // fez menos de 25. Critério dela por período:
+    // - diário: MELHOR pontuação do dia primeiro.
+    // - semanal: SOMA dos acertos da semana primeiro.
+    .sort((a, b) => periodo === "semana"
+      ? b.totalCorrect - a.totalCorrect
+        || b.bestCorrect - a.bestCorrect
+        || b.points - a.points
+        || a.userId.localeCompare(b.userId)
+      : b.bestCorrect - a.bestCorrect
+        || (b.bestCorrect / b.bestTotal) - (a.bestCorrect / a.bestTotal)
+        || b.points - a.points
+        || a.userId.localeCompare(b.userId));
 }
 
 export const fetchRankingSemanal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => rankingDireto(context.userId));
+  .handler(async ({ context }) => rankingDireto(context.userId, "semana"));
 
 export const fetchUserPointsRanking = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => rankingDireto(context.userId));
+  .inputValidator((d?: { periodo?: RankingPeriodo }) => ({
+    // Sem período (chamada antiga) cai no diário, aba inicial dela.
+    periodo: (d?.periodo === "semana" ? "semana" : "dia") as RankingPeriodo,
+  }))
+  .handler(async ({ context, data }) => rankingDireto(context.userId, data.periodo));
 
 /**
  * Grava os pontos do simulado concluído direto no servidor.
