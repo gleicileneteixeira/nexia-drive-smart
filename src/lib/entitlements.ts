@@ -17,14 +17,20 @@ export function useAcessoOferta(userId: string | undefined, accessReason: string
       return;
     }
     let cancelado = false;
-    supabase.from("user_entitlements").select("recurso, origem").eq("user_id", userId)
-      .then(({ data, error }) => {
+    // Pagou destrava o pré-teste (regra dela, 2026-12-22): perfil
+    // "pago" OU compra concluída, mesmo se o entitlement gravado
+    // ficou parcial (só simulado/teórico) e mesmo se o perfil ainda
+    // não virou "pago". Sorteio/manual sem compra: cadeado continua.
+    Promise.all([
+      supabase.from("user_entitlements").select("recurso, origem").eq("user_id", userId),
+      supabase.from("pix_transactions").select("id").eq("user_id", userId).eq("status", "CONCLUIDA").limit(1),
+    ]).then(([{ data, error }, tx]) => {
         if (cancelado) return;
+        const pago = accessReason === "pago" || Boolean(tx.data && tx.data.length > 0);
         if (error || !data || data.length === 0) {
           // Pago legado mantém tudo; não-pago sem registro: estudo sim,
           // grupo/pré-teste não (só quem pagou ou exceção registrada).
-          const pago = accessReason === "pago";
-          setAcesso({ carregando: false, simulado: true, feed: true, material: true, preTeste: pago, grupo: pago, psicotecnico: true, teorico: true });
+          setAcesso({ carregando: false, simulado: true, feed: true, material: true, preTeste: pago, grupo: accessReason === "pago", psicotecnico: true, teorico: true });
           return;
         }
         const recursos = new Set(data.map((r: any) => r.recurso));
@@ -36,7 +42,7 @@ export function useAcessoOferta(userId: string | undefined, accessReason: string
           simulado: recursos.has("simulado"),
           feed: material,
           material,
-          preTeste: accessReason === "pago" ? (recursos.has("pre-teste") || material)
+          preTeste: pago ? true
             : data.some((r: any) => r.recurso === "pre-teste" && String(r.origem ?? "").startsWith("excecao:")),
           grupo: accessReason === "pago" ? recursos.has("grupo")
             : data.some((r: any) => r.recurso === "grupo" && String(r.origem ?? "").startsWith("excecao:")),

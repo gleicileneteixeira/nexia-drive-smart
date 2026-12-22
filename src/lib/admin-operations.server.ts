@@ -2262,17 +2262,25 @@ async function podePreTestePago(supabaseAdmin: any, userId: string | null | unde
   if (authUser?.user?.email === SUPER_ADMIN_EMAIL) return true;
   const { data: profile } = await supabaseAdmin
     .from("profiles").select("access_reason, status, expires_at").eq("id", userId).maybeSingle();
-  if (!profile || profile.status !== "ativo") return false;
-  if (profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
-  const { data: ents, error } = await supabaseAdmin
-    .from("user_entitlements").select("recurso, origem").eq("user_id", userId);
-  if (profile.access_reason !== "pago") {
-    // Só exceção personalizada registrada com interruptor ligado de propósito.
-    return (ents ?? []).some((e: any) => e.recurso === "pre-teste" && String(e.origem ?? "").startsWith("excecao:"));
+  if (!profile) return false;
+  // Pagou destrava o pré-teste (regra dela, 2026-12-22): perfil
+  // "pago" OU compra concluída, mesmo com entitlement parcial
+  // (só simulado/teórico) ou perfil ainda não marcado "pago".
+  // Sorteio/manual sem compra continua sem pré-teste.
+  const { data: txPaga } = await supabaseAdmin
+    .from("pix_transactions").select("id").eq("user_id", userId).eq("status", "CONCLUIDA").limit(1);
+  const pago = profile.access_reason === "pago" || Boolean(txPaga && txPaga.length > 0);
+  if (pago) {
+    if (profile.status === "bloqueado") return false;
+    if (profile.access_reason === "pago" && profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
+    return true;
   }
-  if (error || !ents || ents.length === 0) return true; // legado pago
-  const r = new Set(ents.map((e: any) => e.recurso));
-  return r.has("pre-teste") || r.has("material") || r.has("feed");
+  if (profile.status !== "ativo") return false;
+  if (profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
+  const { data: ents } = await supabaseAdmin
+    .from("user_entitlements").select("recurso, origem").eq("user_id", userId);
+  // Só exceção personalizada registrada com interruptor ligado de propósito.
+  return (ents ?? []).some((e: any) => e.recurso === "pre-teste" && String(e.origem ?? "").startsWith("excecao:"));
 }
 
 /**

@@ -7,6 +7,14 @@ import { fetchUserPointsRanking, type RankingPeriodo } from "@/lib/ranking.funct
 // (sem mensal). Diário = melhor pontuação de hoje; semanal = soma dos
 // acertos da semana (segunda a domingo). Vale igual para aluna e
 // super admin — ninguém fica sem ver, sem corte e mesmo abaixo de 25.
+// Pódio sempre visível: 1º ouro, 2º prata, 3º bronze. Do 4º em diante
+// fica oculto atrás da setinha "Pontuação de todo mundo".
+const MEDALHAS = [
+  { rotulo: "ouro", classes: "bg-gradient-to-br from-yellow-200 via-amber-400 to-yellow-600 text-yellow-950 shadow-[0_0_14px_rgba(245,197,66,0.55)] ring-2 ring-yellow-300/70" },
+  { rotulo: "prata", classes: "bg-gradient-to-br from-gray-100 via-slate-300 to-slate-500 text-slate-900 shadow-[0_0_12px_rgba(203,213,225,0.5)] ring-2 ring-slate-200/70" },
+  { rotulo: "bronze", classes: "bg-gradient-to-br from-orange-200 via-amber-600 to-amber-800 text-amber-50 shadow-[0_0_12px_rgba(217,119,6,0.45)] ring-2 ring-amber-500/60" },
+] as const;
+
 const PERIODOS: { id: RankingPeriodo; rotulo: string; descricao: string; vazio: string }[] = [
   {
     id: "dia",
@@ -102,14 +110,36 @@ export function RankingUsuarios() {
               className={`flex items-center gap-2.5 rounded-2xl border p-2 ${
                 entry.isCurrentUser
                   ? "border-primary/40 bg-primary/10"
-                  : "border-white/10 bg-white/5"
+                  : index === 0
+                    ? "border-yellow-400/40 bg-yellow-400/10"
+                    : index === 1
+                      ? "border-slate-300/30 bg-slate-300/10"
+                      : index === 2
+                        ? "border-amber-600/35 bg-amber-600/10"
+                        : "border-white/10 bg-white/5"
               }`}
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-white/10 text-xs font-bold">
-                {index + 1}
-              </span>
+              {index < 3 ? (
+                <span
+                  role="img"
+                  aria-label={`${index + 1}º lugar, medalha de ${MEDALHAS[index].rotulo}`}
+                  title={`${index + 1}º lugar · ${MEDALHAS[index].rotulo}`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-black ${MEDALHAS[index].classes}`}
+                >
+                  {index + 1}º
+                </span>
+              ) : (
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-white/10 text-xs font-bold">
+                  {index + 1}
+                </span>
+              )}
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                 {entry.displayName}
+                {index < 3 && (
+                  <span className="ml-2 text-[10px] font-black uppercase tracking-wide text-amber-600">
+                    {MEDALHAS[index].rotulo}
+                  </span>
+                )}
                 {entry.isCurrentUser && (
                   <span className="ml-2 text-[10px] font-bold uppercase text-primary">Você</span>
                 )}
