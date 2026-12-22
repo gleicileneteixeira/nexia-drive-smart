@@ -570,7 +570,7 @@ function SimuladoPage() {
   const [resumed, setResumed] = useState(false);
   const [marked, setMarked] = useState<number[]>([]);
   const [showGrade, setShowGrade] = useState(false);
-  // Gabarito lateral (240px) só na live/super admin, no desktop.
+  // Gabarito lateral (320px) só na live/super admin, no desktop.
   const [showPicker, setShowPicker] = useState(false);
   const [videosQuestoes, setVideosQuestoes] = useState<Map<string, string>>(new Map());
   const [videoAberto, setVideoAberto] = useState<{ url: string; titulo: string } | null>(null);
@@ -1345,24 +1345,24 @@ function SimuladoPage() {
   // Desktop (pedido dela): com imagem, placa à esquerda e questão +
   // opções LARGAS à direita; sem imagem, nada de lateral vazia com logo
   // roubando o meio — questão + opções crescem até encostar no gabarito.
-  // O gabarito é uma coluna lateral de 240px (era 204px e ficou
-  // pequeno demais na live dela em 2026-12-22, cortando um pouco da
-  // tela da pergunta no recorte), só na live/super admin. Alargar o
+  // O gabarito é uma coluna lateral de 320px (era 204px, depois
+  // 240px, e ela confirmou em 2026-12-22 que quer o tamanho do print
+  // que vem pedindo há tempo: botões grandes e comentário respirando), só na live/super admin. Alargar o
   // gabarito empurra a pergunta para a esquerda, para dentro do
   // recorte da live. Usuária (e Ver como Usuária) não tem coluna de
   // gabarito: questão ocupa toda a largura que sobra.
   const gabaritoLateralMinimo = mostrarPainelNumeros;
   // Cartão da questão (decisão dela, versão desktop/live): NÃO cresce
   // para baixo nem para a direita — a borda direita fica fixa junto do
-  // gabarito de 240px. Questão longa na live: a IMAGEM da esquerda
+  // gabarito de 320px. Questão longa na live: a IMAGEM da esquerda
   // encolhe (28% -> 24% -> 20%) antes da letra e o cartão só ganha
   // largura para a ESQUERDA, para a escrita ficar visível e larga.
   // 4 placas não encolhem: ali a imagem É a alternativa.
   const colunaImagemLiveClass = questaoQuatroPlacas || densidade <= 3
-    ? "lg:grid-cols-[minmax(260px,28%)_minmax(0,1fr)_240px]"
+    ? "lg:grid-cols-[minmax(260px,28%)_minmax(0,1fr)_320px]"
     : densidade <= 6
-      ? "lg:grid-cols-[minmax(230px,24%)_minmax(0,1fr)_240px]"
-      : "lg:grid-cols-[minmax(200px,20%)_minmax(0,1fr)_240px]";
+      ? "lg:grid-cols-[minmax(230px,24%)_minmax(0,1fr)_320px]"
+      : "lg:grid-cols-[minmax(200px,20%)_minmax(0,1fr)_320px]";
   const gradePalcoClass = hasVisual
     ? gabaritoLateralMinimo
       ? colunaImagemLiveClass
@@ -1372,7 +1372,7 @@ function SimuladoPage() {
           ? "lg:grid-cols-[minmax(240px,26%)_minmax(0,1fr)]"
           : "lg:grid-cols-[minmax(210px,22%)_minmax(0,1fr)]"
     : gabaritoLateralMinimo
-      ? "lg:grid-cols-[minmax(0,1fr)_240px]"
+      ? "lg:grid-cols-[minmax(0,1fr)_320px]"
       : "lg:grid-cols-[minmax(0,1fr)]";
   const visualQuestao = questaoQuatroPlacas && q ? (
     // 4 placas A-D na lateral (computador) / 2x2 compacto (celular):
@@ -1777,7 +1777,7 @@ function SimuladoPage() {
               </motion.div>
             </AnimatePresence>
           </main>
-          {/* Gabarito lateral de 240px, só live/super admin, com
+          {/* Gabarito lateral de 320px, só live/super admin, com
               ou sem imagem: questão + opções crescem até encostar nele.
               Usuária não renderiza esta coluna. */}
           {gabaritoLateralMinimo && (
@@ -1943,7 +1943,7 @@ function QuestionNavigation({
   onNavigate: (target: number) => void;
   /** Só super admin (live): passar o mouse mostra gabarito + explicação simples. */
   showGabaritoHover?: boolean;
-  /** Coluna lateral da live (240px): números legíveis, sem roubar a questão. */
+  /** Coluna lateral da live (320px): botões grandes e comentário respirando, no tamanho do print dela. */
   compacto?: boolean;
 }) {
   const respondidas = questions.filter((_, i) => answers[i] !== null && answers[i] !== undefined).length;
@@ -1955,10 +1955,10 @@ function QuestionNavigation({
   // rola a tela da live (onNavigate fica para as setinhas).
   void onNavigate;
   return (
-    <section className={`flex h-full min-h-0 flex-col overflow-hidden rounded-[24px] border border-border bg-card text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] ${compacto ? "p-2.5" : "p-3.5"}`}>
+    <section className={`flex h-full min-h-0 flex-col overflow-hidden rounded-[24px] border border-border bg-card text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] ${compacto ? "p-3.5" : "p-3.5"}`}>
       <div className="shrink-0">
-        <p className={compacto ? "mb-2 text-xs font-black" : "mb-3 text-sm font-black"}>{compacto ? `Gabarito · ${questions.length}` : `Painel de Navegação (${questions.length} Questões)`}</p>
-        <div className={compacto ? "grid grid-cols-5 gap-1.5" : "grid grid-cols-6 gap-2"}>
+        <p className={compacto ? "mb-3 text-sm font-black" : "mb-3 text-sm font-black"}>{compacto ? `Gabarito · ${questions.length}` : `Painel de Navegação (${questions.length} Questões)`}</p>
+        <div className={compacto ? "grid grid-cols-5 gap-2" : "grid grid-cols-6 gap-2"}>
           {questions.map((question, questionIndex) => {
             const isCurrent = questionIndex === currentIndex;
             const answer = answers[questionIndex];
@@ -1989,7 +1989,7 @@ function QuestionNavigation({
                 onClick={() => setBalao((atual) => (atual === questionIndex ? null : podeVerBalao(questionIndex) ? questionIndex : null))}
                 aria-label={`Questão ${questionIndex + 1}: ${status}${isMarked ? ", marcada para revisão" : ""}`}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`relative aspect-square w-full rounded-[10px] border font-bold transition ${compacto ? "min-h-8 text-xs" : "min-h-10 text-sm"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
+                className={`relative aspect-square w-full rounded-[10px] border font-bold transition ${compacto ? "min-h-11 text-sm" : "min-h-10 text-sm"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
               >
                 {questionIndex + 1}
                 {isMarked && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-400" aria-hidden="true" />}
@@ -2005,7 +2005,7 @@ function QuestionNavigation({
           rodapé, não vaza do palco e não arrasta a tela da live). A
           caixinha é curta e a rolagem é só dentro dela. */}
       <div
-        className={`flex flex-1 flex-col overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-card text-left ${compacto ? "mt-2 min-h-[96px] p-2.5" : "mt-3 min-h-[132px] max-h-[300px] p-3.5"}`}
+        className={`flex flex-1 flex-col overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-card text-left ${compacto ? "mt-3 min-h-[132px] p-3.5" : "mt-3 min-h-[132px] max-h-[300px] p-3.5"}`}
         role={questaoBalao && balao !== null ? "dialog" : undefined}
         aria-label={questaoBalao && balao !== null ? `Resposta comentada da questão ${balao + 1}` : undefined}
       >
@@ -2037,7 +2037,7 @@ function QuestionNavigation({
         )}
       </div>
 
-      <div className={`flex shrink-0 flex-wrap gap-x-3 gap-y-1.5 border-t border-border font-semibold text-muted-foreground ${compacto ? "mt-2 pt-2 text-[11px]" : "mt-4 pt-3 text-xs"}`}>
+      <div className={`flex shrink-0 flex-wrap gap-x-3 gap-y-1.5 border-t border-border font-semibold text-muted-foreground ${compacto ? "mt-3 pt-3 text-xs" : "mt-4 pt-3 text-xs"}`}>
         <span>✓ {respondidas} Respondidas</span>
         <span>⚑ {marked.length} Revisão</span>
         <span>◷ {Math.max(0, questions.length - respondidas)} Pendentes</span>
