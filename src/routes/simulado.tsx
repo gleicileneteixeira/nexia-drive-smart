@@ -570,7 +570,7 @@ function SimuladoPage() {
   const [resumed, setResumed] = useState(false);
   const [marked, setMarked] = useState<number[]>([]);
   const [showGrade, setShowGrade] = useState(false);
-  // Gabarito lateral mínimo (204px) só na live/super admin, no desktop.
+  // Gabarito lateral (240px) só na live/super admin, no desktop.
   const [showPicker, setShowPicker] = useState(false);
   const [videosQuestoes, setVideosQuestoes] = useState<Map<string, string>>(new Map());
   const [videoAberto, setVideoAberto] = useState<{ url: string; titulo: string } | null>(null);
@@ -1269,9 +1269,9 @@ function SimuladoPage() {
       ? "[&_img]:max-h-12 md:[&_img]:max-h-14"
       : "";
   // Cartão/topo/ações também compactam nas questões grandes.
-  const cardPadClass = densidade >= 6 ? "p-2.5 sm:p-3" : densidade >= 4 ? "p-3 sm:p-4" : "p-3 sm:p-5";
+  const cardPadClass = densidade >= 6 ? "p-2.5 sm:p-3 lg:p-3" : densidade >= 4 ? "p-3 sm:p-4 lg:p-3.5" : "p-3 sm:p-5 lg:p-4";
   const conteudoPbClass = densidade >= 6 ? "pb-1.5 md:pb-2" : densidade >= 4 ? "pb-2.5 md:pb-3" : "pb-4 md:pb-5";
-  const topoMbClass = densidade >= 6 ? "mb-1.5 md:mb-2" : densidade >= 4 ? "mb-2 md:mb-2.5" : "mb-3 md:mb-4";
+  const topoMbClass = densidade >= 6 ? "mb-1.5 md:mb-2 lg:mb-1.5" : densidade >= 4 ? "mb-2 md:mb-2.5 lg:mb-2" : "mb-3 md:mb-4 lg:mb-2.5";
   const acoesClass = densidade >= 6 ? "mt-2 pt-2" : densidade >= 4 ? "mt-2 pt-2 lg:mt-2.5 lg:pt-2.5" : "mt-2 pt-2 lg:mt-4 lg:pt-3.5";
 
   // Autoajuste medido: ver MedidorDensidadeQuestao (renderizado no JSX
@@ -1345,18 +1345,24 @@ function SimuladoPage() {
   // Desktop (pedido dela): com imagem, placa à esquerda e questão +
   // opções LARGAS à direita; sem imagem, nada de lateral vazia com logo
   // roubando o meio — questão + opções crescem até encostar no gabarito.
-  // O gabarito é uma coluna lateral MÍNIMA (204px), só na live/super
-  // admin. Usuária (e Ver como Usuária) não tem coluna de gabarito:
-  // questão ocupa toda a largura que sobra.
+  // O gabarito é uma coluna lateral de 240px (era 204px e ficou
+  // pequeno demais na live dela em 2026-12-22, cortando um pouco da
+  // tela da pergunta no recorte), só na live/super admin. Alargar o
+  // gabarito empurra a pergunta para a esquerda, para dentro do
+  // recorte da live. Usuária (e Ver como Usuária) não tem coluna de
+  // gabarito: questão ocupa toda a largura que sobra.
   const gabaritoLateralMinimo = mostrarPainelNumeros;
-  // Questão longa na live: a IMAGEM encolhe (28% -> 24% -> 20%) para a
-  // escrita ficar bem visível e larga, em vez de encolher a fonte.
+  // Cartão da questão (decisão dela, versão desktop/live): NÃO cresce
+  // para baixo nem para a direita — a borda direita fica fixa junto do
+  // gabarito de 240px. Questão longa na live: a IMAGEM da esquerda
+  // encolhe (28% -> 24% -> 20%) antes da letra e o cartão só ganha
+  // largura para a ESQUERDA, para a escrita ficar visível e larga.
   // 4 placas não encolhem: ali a imagem É a alternativa.
   const colunaImagemLiveClass = questaoQuatroPlacas || densidade <= 3
-    ? "lg:grid-cols-[minmax(260px,28%)_minmax(0,1fr)_204px]"
+    ? "lg:grid-cols-[minmax(260px,28%)_minmax(0,1fr)_240px]"
     : densidade <= 6
-      ? "lg:grid-cols-[minmax(230px,24%)_minmax(0,1fr)_204px]"
-      : "lg:grid-cols-[minmax(200px,20%)_minmax(0,1fr)_204px]";
+      ? "lg:grid-cols-[minmax(230px,24%)_minmax(0,1fr)_240px]"
+      : "lg:grid-cols-[minmax(200px,20%)_minmax(0,1fr)_240px]";
   const gradePalcoClass = hasVisual
     ? gabaritoLateralMinimo
       ? colunaImagemLiveClass
@@ -1366,7 +1372,7 @@ function SimuladoPage() {
           ? "lg:grid-cols-[minmax(240px,26%)_minmax(0,1fr)]"
           : "lg:grid-cols-[minmax(210px,22%)_minmax(0,1fr)]"
     : gabaritoLateralMinimo
-      ? "lg:grid-cols-[minmax(0,1fr)_204px]"
+      ? "lg:grid-cols-[minmax(0,1fr)_240px]"
       : "lg:grid-cols-[minmax(0,1fr)]";
   const visualQuestao = questaoQuatroPlacas && q ? (
     // 4 placas A-D na lateral (computador) / 2x2 compacto (celular):
@@ -1430,23 +1436,26 @@ function SimuladoPage() {
 
   return (
     <div
-      className={`relative mx-auto w-full max-w-[min(97vw,1540px)] overflow-x-clip lg:overflow-visible bg-background text-foreground px-2 md:px-3 pt-2 pb-4 ${telaBaixa ? "md:pt-2 md:pb-3 lg:pb-3" : "md:pt-6 md:pb-10 lg:pb-10"} ${mostrarPainelNumeros ? "lg:pb-[clamp(72px,12dvh,140px)]" : ""} flex flex-col ${
+      className={`relative mx-auto w-full max-w-[min(97vw,1540px)] overflow-x-clip lg:overflow-visible bg-background text-foreground px-2 md:px-3 pt-2 pb-4 ${telaBaixa ? "md:pt-2 md:pb-3 lg:pt-1.5 lg:pb-2" : "md:pt-6 md:pb-10 lg:pt-2 lg:pb-3"} ${mostrarPainelNumeros ? "lg:pb-[clamp(72px,12dvh,140px)]" : ""} flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
           : telaBaixa ? "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1rem)]" : "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1.5rem)]"
       }`}
     >
-      {/* Topo igual à referência: marca, selo do simulado, tempo,
-          progresso e Finalizar — funções de sempre, só o visual mudou */}
-      <div className={`flex flex-nowrap items-center gap-2 sm:gap-3 rounded-2xl border border-border bg-card px-2.5 sm:px-3 ${telaBaixa ? "py-1.5" : "py-1.5 lg:py-2.5"} text-card-foreground shadow-sm shrink-0`}>
+      {/* Topo compacto no desktop/live (decisão dela): a logo já está
+          no cabeçalho do app, então aqui ela não repete — sem duplicação
+          roubando altura da questão. Ficam voltar, tipo do simulado,
+          Questão X de 30 e Finalizar; a altura ganha vai para
+          pergunta/A-D. No celular o topo segue como aprovado. */}
+      <div className={`flex flex-nowrap items-center gap-2 sm:gap-3 rounded-2xl border border-border bg-card px-2.5 sm:px-3 ${telaBaixa ? "py-1.5 lg:py-1" : "py-1.5 lg:py-1"} text-card-foreground shadow-sm shrink-0 lg:mb-1.5`}>
         <button
           onClick={() => navigate({ to: "/app" })}
           aria-label="Voltar"
-          className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-border bg-background text-foreground hover:text-pink-600 transition-colors shrink-0"
+          className="inline-flex items-center justify-center h-9 w-9 lg:h-8 lg:w-8 rounded-xl border border-border bg-background text-foreground hover:text-pink-600 transition-colors shrink-0"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <span className="flex items-center gap-2 min-w-0">
+        <span className="flex items-center gap-2 min-w-0 lg:hidden">
           <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" />
           <span className="hidden leading-none sm:block">
             <span className="block text-[15px] font-black tracking-tight">Kit CNH</span>
@@ -1458,11 +1467,11 @@ function SimuladoPage() {
             <span className="hidden lg:inline-flex max-w-[16rem] truncate rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">
               {simModeLabel(mode)} • Primeira habilitação
             </span>
-            <span className="ml-auto shrink-0 rounded-full bg-[#E61C6E] px-2.5 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm sm:px-4 sm:py-2 sm:text-sm">Questão {Math.min(index + 1, questions.length)} de {questions.length}</span>
+            <span className="ml-auto shrink-0 rounded-full bg-[#E61C6E] px-2.5 py-1.5 lg:py-1 text-xs font-black uppercase tracking-wide text-white shadow-sm sm:px-4 sm:py-2 sm:text-sm lg:text-xs">Questão {Math.min(index + 1, questions.length)} de {questions.length}</span>
             <button
               type="button"
               onClick={handleFinishEarly}
-              className="shrink-0 rounded-xl bg-pink-600 px-2.5 py-2 text-[11px] font-extrabold text-white shadow-sm transition hover:bg-pink-700 sm:px-4 sm:text-sm"
+              className="shrink-0 rounded-xl bg-pink-600 px-2.5 py-2 lg:py-1.5 text-[11px] font-extrabold text-white shadow-sm transition hover:bg-pink-700 sm:px-4 sm:text-sm lg:text-xs"
             >
               Finalizar Simulado
             </button>
@@ -1760,7 +1769,7 @@ function SimuladoPage() {
               </motion.div>
             </AnimatePresence>
           </main>
-          {/* Gabarito lateral MÍNIMO (204px), só live/super admin, com
+          {/* Gabarito lateral de 240px, só live/super admin, com
               ou sem imagem: questão + opções crescem até encostar nele.
               Usuária não renderiza esta coluna. */}
           {gabaritoLateralMinimo && (
@@ -1926,7 +1935,7 @@ function QuestionNavigation({
   onNavigate: (target: number) => void;
   /** Só super admin (live): passar o mouse mostra gabarito + explicação simples. */
   showGabaritoHover?: boolean;
-  /** Coluna lateral mínima da live (204px): números menores, sem roubar a questão. */
+  /** Coluna lateral da live (240px): números legíveis, sem roubar a questão. */
   compacto?: boolean;
 }) {
   const respondidas = questions.filter((_, i) => answers[i] !== null && answers[i] !== undefined).length;
