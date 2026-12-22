@@ -652,6 +652,7 @@ export const activateUser = createServerFn({ method: "POST" })
       }
     }
 
+    await travarGrupoPreTesteManual(supabaseAdmin, data.userId, data.reason);
     const { error } = await supabaseAdmin
       .from("profiles")
       .update({
@@ -1009,6 +1010,7 @@ export const releaseUserAccess = createServerFn({ method: "POST" })
       }
     }
 
+    await travarGrupoPreTesteManual(supabaseAdmin, data.userId, data.reason);
     const { error } = await supabaseAdmin
       .from("profiles")
       .update({
@@ -1050,6 +1052,11 @@ export const bulkReleaseUserAccess = createServerFn({ method: "POST" })
       ? new Date(data.expiresAt).toISOString()
       : getExpiryDate("6_months").toISOString();
 
+    // Em massa também: ninguém pago é rebaixado e grupo/pré-teste
+    // antigos de quem não pagou são apagados, um a um, antes de gravar.
+    for (const userId of data.userIds) {
+      await travarGrupoPreTesteManual(supabaseAdmin, userId, data.reason);
+    }
     const { error } = await supabaseAdmin
       .from("profiles")
       .update({
@@ -2255,12 +2262,83 @@ async function podePreTestePago(supabaseAdmin: any, userId: string | null | unde
   if (authUser?.user?.email === SUPER_ADMIN_EMAIL) return true;
   const { data: profile } = await supabaseAdmin
     .from("profiles").select("access_reason, status, expires_at").eq("id", userId).maybeSingle();
-  if (!profile || profile.access_reason !== "pago") return false;
+  if (!profile || profile.status !== "ativo") return false;
+  if (profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
   const { data: ents, error } = await supabaseAdmin
-    .from("user_entitlements").select("recurso").eq("user_id", userId);
+    .from("user_entitlements").select("recurso, origem").eq("user_id", userId);
+  if (profile.access_reason !== "pago") {
+    // Só exceção personalizada registrada com interruptor ligado de propósito.
+    return (ents ?? []).some((e: any) => e.recurso === "pre-teste" && String(e.origem ?? "").startsWith("excecao:"));
+  }
   if (error || !ents || ents.length === 0) return true; // legado pago
   const r = new Set(ents.map((e: any) => e.recurso));
   return r.has("pre-teste") || r.has("material") || r.has("feed");
+}
+
+/**
+ * Grupo de estudos também é EXCLUSIVAMENTE de quem pagou o grupo
+ * (regra dela, 2026-12-22). Sorteio/manual/campanha/interno: sem
+ * grupo, mesmo que uma liberação antiga tenha gravado o recurso.
+ * Pago legado sem entitlements mantém; com entitlements, precisa
+ * ter comprado "grupo". O link só sai do servidor para quem pode.
+ */
+async function podeGrupoPago(supabaseAdmin: any, userId: string | null | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(userId);
+  const { SUPER_ADMIN_EMAIL } = await import("@/lib/library");
+  if (authUser?.user?.email === SUPER_ADMIN_EMAIL) return true;
+  const { data: profile } = await supabaseAdmin
+    .from("profiles").select("access_reason, status, expires_at").eq("id", userId).maybeSingle();
+  if (!profile || profile.status !== "ativo") return false;
+  if (profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
+  const { data: ents, error } = await supabaseAdmin
+    .from("user_entitlements").select("recurso, origem").eq("user_id", userId);
+  if (profile.access_reason !== "pago") {
+    return (ents ?? []).some((e: any) => e.recurso === "grupo" && String(e.origem ?? "").startsWith("excecao:"));
+  }
+  if (error || !ents || ents.length === 0) return true; // legado pago
+  return ents.some((e: any) => e.recurso === "grupo");
+}
+
+/** Link do grupo só para quem pagou o grupo (ou super admin). */
+export const obterLinkGrupoInicio = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const { SUPER_ADMIN_EMAIL } = await import("@/lib/library");
+    const ehSuperAdmin = authUser?.user?.email === SUPER_ADMIN_EMAIL;
+    const pago = ehSuperAdmin || (await podeGrupoPago(supabaseAdmin, context.userId));
+    if (!pago) return { pago: false, ehSuperAdmin, link: null as string | null };
+    const { data, error } = await supabaseAdmin
+      .from("app_settings").select("value").eq("key", "whatsapp_group_link").maybeSingle();
+    if (error) throw new Error(`Não consegui ler o link do grupo: ${error.message}`);
+    return { pago: true, ehSuperAdmin, link: (data?.value as string | undefined) ?? "" };
+  });
+
+/**
+ * Liberação manual/sorteio/campanha/interno nunca libera grupo nem
+ * pré-teste e nunca rebaixa quem pagou. Usado por activate/release.
+ */
+async function travarGrupoPreTesteManual(supabaseAdmin: any, userId: string, reason?: string | null) {
+  if (reason === "pago") return;
+  const { data: profile } = await supabaseAdmin
+    .from("profiles").select("access_reason").eq("id", userId).maybeSingle();
+  if (profile?.access_reason === "pago") {
+    throw new Error("Esta pessoa já pagou (acesso vitalício). Liberação manual/sorteio não foi aplicada para não rebaixar o acesso dela.");
+  }
+  const { data: compra } = await supabaseAdmin
+    .from("pix_transactions").select("txid")
+    .eq("user_id", userId).eq("status", "CONCLUIDA").limit(1).maybeSingle();
+  if (compra) {
+    throw new Error("Esta pessoa já tem compra concluída registrada. Liberação manual/sorteio não foi aplicada para não rebaixar o acesso dela.");
+  }
+  const { error } = await supabaseAdmin
+    .from("user_entitlements").delete()
+    .eq("user_id", userId).in("recurso", ["grupo", "pre-teste"]);
+  if (error && !/user_entitlements|relation|schema cache/i.test(error.message)) {
+    throw new Error(error.message);
+  }
 }
 
 /** Gera um link do pré-teste válido por 24h (aba Pré-teste do admin). */

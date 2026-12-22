@@ -12,18 +12,19 @@ export function useAcessoOferta(userId: string | undefined, accessReason: string
   const [acesso, setAcesso] = useState<Acesso>({ carregando: true, simulado: true, feed: true, material: true, preTeste: true, grupo: true, psicotecnico: true, teorico: true });
   useEffect(() => {
     if (!userId) { setAcesso({ carregando: false, simulado: false, feed: false, material: false, preTeste: false, grupo: false, psicotecnico: false, teorico: false }); return; }
-    if (isSuper || accessReason !== "pago") {
-      // Admin vê tudo; liberado/trial segue como hoje (sem pop-up grupo).
-      setAcesso({ carregando: false, simulado: true, feed: true, material: true, preTeste: true, grupo: isSuper, psicotecnico: true, teorico: true });
+    if (isSuper) {
+      setAcesso({ carregando: false, simulado: true, feed: true, material: true, preTeste: true, grupo: true, psicotecnico: true, teorico: true });
       return;
     }
     let cancelado = false;
-    supabase.from("user_entitlements").select("recurso").eq("user_id", userId)
+    supabase.from("user_entitlements").select("recurso, origem").eq("user_id", userId)
       .then(({ data, error }) => {
         if (cancelado) return;
         if (error || !data || data.length === 0) {
-          // Legado ou migration pendente: mantém acesso total.
-          setAcesso({ carregando: false, simulado: true, feed: true, material: true, preTeste: true, grupo: true, psicotecnico: true, teorico: true });
+          // Pago legado mantém tudo; não-pago sem registro: estudo sim,
+          // grupo/pré-teste não (só quem pagou ou exceção registrada).
+          const pago = accessReason === "pago";
+          setAcesso({ carregando: false, simulado: true, feed: true, material: true, preTeste: pago, grupo: pago, psicotecnico: true, teorico: true });
           return;
         }
         const recursos = new Set(data.map((r: any) => r.recurso));
@@ -35,8 +36,10 @@ export function useAcessoOferta(userId: string | undefined, accessReason: string
           simulado: recursos.has("simulado"),
           feed: material,
           material,
-          preTeste: recursos.has("pre-teste") || material,
-          grupo: recursos.has("grupo"),
+          preTeste: accessReason === "pago" ? (recursos.has("pre-teste") || material)
+            : data.some((r: any) => r.recurso === "pre-teste" && String(r.origem ?? "").startsWith("excecao:")),
+          grupo: accessReason === "pago" ? recursos.has("grupo")
+            : data.some((r: any) => r.recurso === "grupo" && String(r.origem ?? "").startsWith("excecao:")),
           // Combos: só psicotécnico não libera teórico e vice-versa;
           // material/kit (legado) mantém os dois, como hoje.
           psicotecnico: recursos.has("psicotecnico") || material,

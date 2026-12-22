@@ -15,9 +15,10 @@ async function requireSuperAdmin(context: { supabase: any; userId: string }) {
   if (u?.user?.email !== SUPER_ADMIN_EMAIL) throw new Error("Acesso negado.");
 }
 
-// Kit do sorteio = kit completo SEM o grupo do WhatsApp (decisão dela:
-// grupo não expira sozinho e ela não quer ter que tirar a pessoa depois).
-export const RECURSOS_KIT_SORTEIO = ["simulado", "feed", "material", "pre-teste"];
+// Kit do sorteio = simulado + material/Feed por 30 dias, SEM grupo e
+// SEM pré-teste: grupo e pré-teste são exclusivamente de quem PAGOU
+// (regra dela, 2026-12-22). Sorteio/manual nunca libera os dois.
+export const RECURSOS_KIT_SORTEIO = ["simulado", "feed", "material"];
 export const DIAS_SORTEIO = 30;
 
 /** Fim do sorteio: 30 dias a partir de agora, no fim do dia (Brasília). */
@@ -43,6 +44,17 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
     mensagem?: string;
     /** Só envia se ela aprovar na tela (marcado). Padrão: não disparar. */
     enviarMensagem?: boolean;
+    /** Mesma tela exceção/personalizada: fim escolhido (ISO). Sem = 30 dias. */
+    fimIso?: string;
+    /** Recursos ligados na tela. Sem = simulado+feed+material, sem grupo/pré-teste. */
+    recursos?: string[];
+    /** Exceção paga mais barata: valor registrado, nunca vira venda normal. */
+    valorPagoCentavos?: number;
+    metodoPagamento?: string | null;
+    /** Confirmação escrita ao ligar grupo/pré-teste sem compra do item. */
+    confirmouSemPagamento?: boolean;
+    /** sorteio_live = atalho 30d; personalizada/outro = mesma tela ajustada. */
+    motivoTipo?: string;
   }) => d)
   .handler(async ({ data, context }) => {
     await requireSuperAdmin(context);
@@ -71,7 +83,29 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
       throw new Error("Esta pessoa já tem compra concluída registrada. Sorteio de 30 dias não foi aplicado para não rebaixar o acesso dela.");
     }
 
-    const fim = fimSorteio();
+    const fim = data.fimIso ? new Date(data.fimIso) : fimSorteio();
+    if (Number.isNaN(fim.getTime()) || fim <= new Date() || fim.getTime() > Date.now() + 400 * 24 * 3600_000) {
+      throw new Error("Data de fim inválida: escolha um fim futuro de até 1 ano.");
+    }
+    const permitidos = ["simulado", "feed", "material", "pre-teste", "grupo"];
+    const recursos = [...new Set((data.recursos?.length ? data.recursos : RECURSOS_KIT_SORTEIO).filter((r) => permitidos.includes(r)))];
+    if (!recursos.includes("simulado") && !recursos.includes("material") && !recursos.includes("feed")) {
+      throw new Error("Ligue pelo menos simulado ou material/Feed.");
+    }
+    if ((recursos.includes("grupo") || recursos.includes("pre-teste")) && data.confirmouSemPagamento !== true) {
+      throw new Error("Grupo/pré-teste sem compra do item precisa da confirmação na tela.");
+    }
+    const valorCentavos = data.valorPagoCentavos ?? 0;
+    if (!Number.isInteger(valorCentavos) || valorCentavos < 0 || valorCentavos > 100000) {
+      throw new Error("Valor pago inválido: informe em reais ou deixe R$ 0,00 se for grátis.");
+    }
+    const metodo = data.metodoPagamento ?? null;
+    if (valorCentavos > 0 && !["pix_fora_plataforma", "cartao", "dinheiro", "outro"].includes(metodo ?? "")) {
+      throw new Error("Exceção paga mais barata: escolha o método do pagamento.");
+    }
+    if (valorCentavos === 0 && metodo) {
+      throw new Error("Sem valor pago é exceção grátis: deixe o método em sem pagamento.");
+    }
     if (profile.expires_at && new Date(profile.expires_at) > fim) {
       throw new Error(
         `O acesso atual dela já vale até ${new Date(profile.expires_at).toLocaleDateString("pt-BR")}, depois do fim do sorteio. Nada foi alterado para não encurtar o acesso.`,
@@ -79,10 +113,20 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
     }
 
     const motivo = (data.motivo ?? "").trim().slice(0, 120) || "Vencedora do sorteio";
+    const motivoTipo = ["sorteio_live", "personalizada", "outro"].includes(data.motivoTipo ?? "") ? data.motivoTipo! : "sorteio_live";
+    const registro = `excecao:${motivoTipo} ${motivo} | fim ${fim.toISOString()} | ${valorCentavos > 0 ? `valor ${(valorCentavos / 100).toFixed(2)} metodo ${metodo} nao-venda` : "gratis nao-venda"} | por ${context.userId}`.slice(0, 240);
+    // Não tirar recurso que ela já tem por exceção registrada anterior;
+    // grupo/pré-teste antigos sem esse registro são o vazamento e saem.
+    const { data: atuais } = await supabaseAdmin.from("user_entitlements").select("recurso, origem").eq("user_id", data.userId);
+    const perdidos = (atuais ?? []).filter((e: any) => permitidos.includes(e.recurso) && !recursos.includes(e.recurso)
+      && !(["grupo", "pre-teste"].includes(e.recurso) && !String(e.origem ?? "").startsWith("excecao:")));
+    if (perdidos.length && profile.status === "ativo" && (!profile.expires_at || new Date(profile.expires_at) > new Date())) {
+      throw new Error(`Esta liberação tiraria acesso que ela já tem: ${perdidos.map((e: any) => e.recurso).join(", ")}. Nada foi alterado.`);
+    }
 
     // Kit completo na plataforma (origem sorteio + motivo, sem venda).
     const { error: entErr } = await supabaseAdmin.from("user_entitlements").upsert(
-      RECURSOS_KIT_SORTEIO.map((recurso) => ({ user_id: data.userId, recurso, origem: `sorteio: ${motivo}`.slice(0, 160) })),
+      recursos.map((recurso) => ({ user_id: data.userId, recurso, origem: registro })),
       { onConflict: "user_id,recurso" },
     );
     if (entErr) {
@@ -92,12 +136,23 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
       throw new Error(entErr.message);
     }
 
+    // Desligado na tela sai do banco (grupo/pré-teste padrão desligados).
+    const desligados = permitidos.filter((r) => !recursos.includes(r));
+    const { error: delErr } = await supabaseAdmin
+      .from("user_entitlements")
+      .delete()
+      .eq("user_id", data.userId)
+      .in("recurso", desligados);
+    if (delErr && !/user_entitlements|relation|schema cache/i.test(delErr.message)) {
+      throw new Error(delErr.message);
+    }
+
     const { error: updErr } = await supabaseAdmin
       .from("profiles")
       .update({
         status: "ativo",
         access_status: "active",
-        access_reason: "sorteio",
+        access_reason: motivoTipo === "sorteio_live" && !data.fimIso && valorCentavos === 0 ? "sorteio" : "excecao",
         expires_at: fim.toISOString(),
         updated_at: new Date().toISOString(),
       })
@@ -128,5 +183,5 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
       }
     }
 
-    return { ok: true, expiresAt: fim.toISOString(), dias: DIAS_SORTEIO, motivo, whatsapp, whatsappErro };
+    return { ok: true, expiresAt: fim.toISOString(), dias: DIAS_SORTEIO, motivo, recursos, valorPagoCentavos: valorCentavos, whatsapp, whatsappErro };
   });

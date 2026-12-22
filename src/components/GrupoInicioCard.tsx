@@ -3,18 +3,19 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ExternalLink, Loader2, Lock, Pencil, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { verificarPreTesteDia } from "@/lib/admin-operations.server";
+import { obterLinkGrupoInicio } from "@/lib/admin-operations.server";
 
 /**
  * Grupo de estudos na tela inicial, compacto.
  * - Quem pagou: botão "Entrar no grupo" (link de app_settings.whatsapp_group_link,
  *   mesma fonte do popup do grupo e do Admin).
  * - Super admin: entrar + editar o link ali mesmo, sem ir ao Admin.
- * - Quem não pagou (sorteio incluso): só cadeadinho discreto, sem link.
+ * - Quem não pagou o grupo (sorteio/manual inclusos): só cadeadinho
+ *   discreto, sem link — o servidor nem manda o link para a tela.
  */
 export function GrupoInicioCard() {
   const navigate = useNavigate();
-  const verificar = useServerFn(verificarPreTesteDia);
+  const verificar = useServerFn(obterLinkGrupoInicio);
   const [ehSuperAdmin, setEhSuperAdmin] = useState(false);
   const [pago, setPago] = useState<boolean | null>(null);
   const [link, setLink] = useState("");
@@ -26,22 +27,19 @@ export function GrupoInicioCard() {
 
   useEffect(() => {
     let vivo = true;
+    // Link só vem do servidor para quem pagou o grupo (ou super
+    // admin). Sorteio/manual não recebe o link nem escondido na tela.
     verificar()
       .then((r) => {
         if (!vivo) return;
         setEhSuperAdmin(!!r.ehSuperAdmin);
-        setPago(!!(r as any).pago);
+        setPago(!!r.pago);
+        setLink(r.link ?? "");
       })
-      .catch(() => { if (vivo) setPago(false); });
-    supabase
-      .from("app_settings")
-      .select("value")
-      .eq("key", "whatsapp_group_link")
-      .maybeSingle()
-      .then(({ data, error }) => {
+      .catch((e) => {
         if (!vivo) return;
-        if (error) setErro(`Não consegui ler o link do grupo: ${error.message}`);
-        else setLink(data?.value ?? "");
+        setPago(false);
+        setErro(e instanceof Error ? e.message : "Não consegui conferir o grupo.");
       });
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

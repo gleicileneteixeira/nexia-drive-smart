@@ -60,6 +60,7 @@ import { getFunilSite } from "@/lib/site-events.functions";
 import { alertasCentralRecuperacao } from "@/lib/followup-oferta.server";
 import { montarIndiceVideos, alternarVideoFeito, aplicarVinculoVideo, removerVinculoVideo, normalizarVideoQuestao, type JanelaErradas, validarPeriodo, type VinculoVideoQuestao, type FonteVideoQuestao } from "@/lib/indice-videos";
 import { METODO_PAGAMENTO_LABEL, pacotePagamentoLabel, type MetodoPagamento } from "@/lib/metodo-pagamento";
+import { DURACOES_EXCECAO, fimDaLiberacao, erroPagamentoExcecao, resumoPagamentoExcecao, type MetodoPagamentoExcecao } from "@/lib/tipos-liberacao";
 import { sendPasswordReset, deleteUser, deactivateUser, sendViperConnectWelcome, sendWaTest, listViperSessions, listPaidNotInGroup, addUsersToGroup, mintPreTesteLink } from "@/lib/admin-operations.server";
 import {
   WA_TEMPLATE_META,
@@ -1516,6 +1517,7 @@ function motivoAcessoLabel(user: ProfileRow, isPaid: boolean): string {
   if (isPaid) return "Pago";
   if (user.access_reason === "campanha") return "Liberado · campanha";
   if (user.access_reason === "sorteio") return "Liberado · sorteio";
+  if (user.access_reason === "excecao") return "Liberado · exceção";
   if (user.access_reason === "interno") return "Liberado · interno";
   return "Liberado grátis";
 }
@@ -1535,7 +1537,7 @@ function mensagemSorteio(nome: string, motivo: string): string {
   const primeiro = nome.trim().split(/\s+/)[0] || "aluna";
   return (
     `Oi, ${primeiro}! 🎉 Parabéns! Você ganhou o *kit completo da CNH Fora da Caixinha* por 30 dias, até ${fimSorteioLabel()} (${motivo.toLowerCase()}).\n\n` +
-    `✅ Seu acesso já está liberado: simulados, material/Feed e pré-teste. Aproveita ao máximo para estudar todos os dias!\n` +
+    `✅ Seu acesso já está liberado: simulados e material/Feed. Aproveita ao máximo para estudar todos os dias!\n` +
     `Qualquer dúvida, a gente está à disposição aqui. 💖\n\n` +
     `💬 O grupo de estudos não está incluso no prêmio. Se você quiser participar do grupo, que ajuda muito em todo o processo da primeira habilitação, o valor é *R$ 14,90* e pode fazer toda a diferença no seu estudo. Você quer que eu te mande o link para participar do grupo?\n\n` +
     `É só entrar na plataforma com seu e-mail/CPF e sua senha. Boa sorte na prova! 🚗💨`
@@ -3028,6 +3030,22 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   const [sorteioMotivo, setSorteioMotivo] = useState("Vencedora do sorteio");
   const [sorteioMensagem, setSorteioMensagem] = useState("");
   const [sorteioEnviar, setSorteioEnviar] = useState(false);
+  // Exceção/personalizada: MESMA tela; sorteio abre preenchido 30 dias.
+  const [excTipo, setExcTipo] = useState<"sorteio_live" | "personalizada" | "outro">("sorteio_live");
+  const [excDuracao, setExcDuracao] = useState("30 dias");
+  const [excFimData, setExcFimData] = useState("");
+  const [excRecursos, setExcRecursos] = useState({ simulado: true, materialFeed: true, preTeste: false, grupo: false });
+  const [excValor, setExcValor] = useState("0,00");
+  const [excMetodo, setExcMetodo] = useState<string>("");
+  const [excConfirmou, setExcConfirmou] = useState(false);
+  const abrirExcecao = (alvo: ProfileRow, tipo: "sorteio_live" | "personalizada" | "outro", duracao = "30 dias", motivo = "Vencedora do sorteio") => {
+    setExcTipo(tipo); setExcDuracao(duracao); setExcFimData("");
+    setExcRecursos({ simulado: true, materialFeed: true, preTeste: false, grupo: false });
+    setExcValor("0,00"); setExcMetodo(""); setExcConfirmou(false);
+    setSorteioMotivo(motivo);
+    setSorteioMensagem(mensagemSorteio(alvo.display_name ?? "", motivo));
+    setSorteioEnviar(false); setSorteioTarget(alvo); setAcessoTarget(null);
+  };
   const [releaseTarget, setReleaseTarget] = useState<ProfileRow | null>(null);
   const [releaseMode, setReleaseMode] = useState<"gratis" | "desbloquear">("gratis");
   const [releaseReason, setReleaseReason] = useState<string>("interno");
@@ -3918,17 +3936,16 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 <section className="rounded-xl border-2 border-primary/50 bg-primary/5 p-3 space-y-2 sm:col-span-2">
                   <h3 className="font-bold">🎁 Sorteio/presente — kit completo por 30 dias</h3>
                   <p className="text-xs text-muted-foreground">
-                    Para a sorteada da live: <strong>kit completo</strong> (simulado, material/Feed e pré-teste; sem grupo do WhatsApp)
+                    Para a sorteada da live: <strong>kit de 30 dias</strong> (simulado e material/Feed; sem grupo e sem pré-teste — os dois são só de quem pagou)
                     por <strong>30 dias, até {fimSorteioLabel()}</strong>. <strong>Não é vitalício</strong> e{" "}
                     <strong>não registra venda</strong>. Quando acabar, o acesso fecha sozinho e ela volta para a oferta.
                   </p>
-                  <Button className="w-full" onClick={() => {
-                    setSorteioMotivo("Vencedora do sorteio");
-                    setSorteioMensagem(mensagemSorteio(acessoTarget.display_name ?? "", "Vencedora do sorteio"));
-                    setSorteioEnviar(false);
-                    setSorteioTarget(acessoTarget);
-                    setAcessoTarget(null);
-                  }}>Dar kit completo de sorteio (30 dias)</Button>
+                  <Button className="w-full" onClick={() => abrirExcecao(acessoTarget, "sorteio_live")}>Dar kit completo de sorteio (30 dias)</Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" onClick={() => abrirExcecao(acessoTarget, "personalizada", "3 dias", "Exceção personalizada")}>Exceção personalizada</Button>
+                    <Button variant="outline" onClick={() => abrirExcecao(acessoTarget, "outro", "1 hora", "Teste de 1 hora")}>Teste de 1 hora</Button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Mesma tela: duração 1 hora a 1 ano/outra data, interruptores e valor menor pago registrado como exceção (não vira venda). Grupo/pré-teste nascem desligados.</p>
                 </section>
 
                 <section className="rounded-xl border border-warning/40 bg-warning/5 p-3 space-y-2">
@@ -4044,19 +4061,57 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       <Dialog open={!!sorteioTarget} onOpenChange={(o) => { if (!o && !sorteioLoading) setSorteioTarget(null); }}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>🎁 Sorteio — kit completo por 30 dias</DialogTitle>
+            <DialogTitle>{excTipo === "sorteio_live" ? "🎁 Sorteio — kit completo por 30 dias" : "Liberar exceção / personalizada"}</DialogTitle>
             <DialogDescription>Confira tudo antes de confirmar. Nada é enviado sem você aprovar abaixo.</DialogDescription>
           </DialogHeader>
           {sorteioTarget && (
             <div className="space-y-4">
               <div className="rounded-xl border-2 border-primary/50 bg-primary/5 p-3 text-sm space-y-1">
                 <p><strong>Pessoa:</strong> {sorteioTarget.display_name ?? sorteioTarget.email}</p>
-                <p><strong>Ganha:</strong> kit completo (simulado, material/Feed e pré-teste). <strong>Grupo de estudos não incluso</strong> — para ganhador(a), opcional por R$ 14,90; a mensagem pergunta se quer o link (sem convite automático).</p>
-                <p><strong>Começa:</strong> hoje · <strong>Termina:</strong> {fimSorteioLabel()} (30 dias)</p>
+                <p><strong>Libera:</strong> {[excRecursos.simulado && "simulado", excRecursos.materialFeed && "material/Feed", excRecursos.preTeste && "pré-teste", excRecursos.grupo && "grupo"].filter(Boolean).join(" + ") || "nada ligado"} por <strong>{excDuracao === "outra" ? (excFimData ? `até ${new Date(excFimData).toLocaleString("pt-BR")}` : "outra data") : excDuracao}</strong>. Grupo/pré-teste padrão desligados (só quem pagou o item); grupo opcional do sorteio é R$ 14,90 perguntando se quer o link.</p>
+                <p><strong>Pagamento:</strong> {resumoPagamentoExcecao({ valorPagoCentavos: Math.round((parseFloat(excValor.replace(".", "").replace(",", ".")) || 0) * 100), metodo: (excMetodo || null) as MetodoPagamentoExcecao | null })}</p>
                 <p><strong>Não é vitalício</strong> e <strong>não registra venda</strong>. Ao vencer, o acesso fecha sozinho.</p>
                 {isPaid(sorteioTarget) && (
                   <p className="font-bold text-destructive">⚠️ Esta pessoa já pagou (vitalício). O sorteio será recusado para não rebaixar o acesso dela.</p>
                 )}
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-border/50 p-3">
+                <div>
+                  <Label>Duração</Label>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {[...DURACOES_EXCECAO.map((d) => d.rotulo), "outra"].map((r) => (
+                      <Button key={r} type="button" size="sm" variant={excDuracao === r ? "default" : "outline"} onClick={() => setExcDuracao(r)}>{r === "outra" ? "Outra data" : r}</Button>
+                    ))}
+                  </div>
+                  {excDuracao === "outra" && <Input type="datetime-local" className="mt-2" value={excFimData} onChange={(e) => setExcFimData(e.target.value)} />}
+                </div>
+                <div>
+                  <Label>O que entra</Label>
+                  <div className="mt-1 flex flex-wrap gap-3 text-sm">
+                    {([["simulado", "Simulado"], ["materialFeed", "Material/Feed"], ["preTeste", "Pré-teste"], ["grupo", "Grupo"]] as const).map(([k, rotulo]) => (
+                      <label key={k} className="flex items-center gap-1.5">
+                        <input type="checkbox" checked={excRecursos[k]} onChange={(e) => { setExcRecursos({ ...excRecursos, [k]: e.target.checked }); setExcConfirmou(false); }} className="h-4 w-4" /> {rotulo}
+                      </label>
+                    ))}
+                    <Button type="button" size="sm" variant="outline" onClick={() => { setExcRecursos({ simulado: true, materialFeed: true, preTeste: true, grupo: true }); setExcConfirmou(false); }}>TUDO</Button>
+                  </div>
+                </div>
+                {(excRecursos.grupo || excRecursos.preTeste) && (
+                  <label className="flex items-start gap-2 text-sm font-semibold text-destructive">
+                    <input type="checkbox" checked={excConfirmou} onChange={(e) => setExcConfirmou(e.target.checked)} className="mt-1 h-4 w-4" />
+                    Confirmo liberar grupo/pré-teste mesmo sem compra do item (fica registrado)
+                  </label>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <div><Label htmlFor="exc-valor">Valor pago mais barato (R$)</Label>
+                    <Input id="exc-valor" inputMode="decimal" value={excValor} onChange={(e) => setExcValor(e.target.value)} /></div>
+                  <div><Label htmlFor="exc-metodo">Método</Label>
+                    <select id="exc-metodo" value={excMetodo} onChange={(e) => setExcMetodo(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm">
+                      <option value="">Sem pagamento</option><option value="pix_fora_plataforma">Pix por fora</option>
+                      <option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option><option value="outro">Outro</option>
+                    </select></div>
+                </div>
               </div>
 
               <div>
@@ -4094,16 +4149,27 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
 
               <DialogFooter className="gap-2 sm:gap-2">
                 <Button variant="outline" disabled={sorteioLoading} onClick={() => setSorteioTarget(null)}>Cancelar, não mexer</Button>
-                <Button disabled={sorteioLoading || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim())} onClick={async () => {
+                <Button disabled={sorteioLoading || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim()) || ((excRecursos.grupo || excRecursos.preTeste) && !excConfirmou) || (excDuracao === "outra" && !excFimData)} onClick={async () => {
                   setSorteioLoading(true);
                   try {
                     const { concederSorteioKit30 } = await import("@/lib/admin-sorteio.server");
+                    const valorCentavos = Math.round((parseFloat(excValor.replace(".", "").replace(",", ".")) || 0) * 100);
+                    const erroValor = erroPagamentoExcecao({ valorPagoCentavos: valorCentavos, metodo: (excMetodo || null) as MetodoPagamentoExcecao | null });
+                    if (erroValor) throw new Error(erroValor);
+                    const dur = DURACOES_EXCECAO.find((d) => d.rotulo === excDuracao)?.duracao;
+                    const fimExc = excDuracao === "outra" ? new Date(excFimData) : fimDaLiberacao(dur ?? { tipo: "dias", dias: 30 });
                     const res = await concederSorteioKit30({
                       data: {
                         userId: sorteioTarget.id,
                         motivo: sorteioMotivo.trim(),
                         mensagem: sorteioMensagem,
                         enviarMensagem: sorteioEnviar,
+                        fimIso: fimExc?.toISOString(),
+                        recursos: [excRecursos.simulado && "simulado", excRecursos.materialFeed && "feed", excRecursos.materialFeed && "material", excRecursos.preTeste && "pre-teste", excRecursos.grupo && "grupo"].filter(Boolean) as string[],
+                        valorPagoCentavos: valorCentavos,
+                        metodoPagamento: excMetodo || null,
+                        confirmouSemPagamento: excConfirmou,
+                        motivoTipo: excTipo,
                       },
                     });
                     const fim = new Date(res.expiresAt).toLocaleDateString("pt-BR");
@@ -4117,7 +4183,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                         duration: 20000,
                       });
                     } else {
-                      toast.success(`🎁 Kit completo liberado por 30 dias, até ${fim}. Nenhuma venda registrada.`, {
+                      toast.success(`🎁 Acesso liberado até ${fim}. Registrado como exceção, não como venda normal.`, {
                         description:
                           res.whatsapp === "enviado" ? "Mensagem de boas-vindas enviada no WhatsApp."
                           : "Nenhuma mensagem foi disparada (envio não aprovado).",
@@ -4133,7 +4199,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                   }
                 }}>
                   {sorteioLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Confirmar sorteio de 30 dias
+                  Confirmar liberação
                 </Button>
               </DialogFooter>
             </div>
