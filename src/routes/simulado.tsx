@@ -1294,10 +1294,10 @@ function SimuladoPage() {
   // tela), encolhendo ate o minimo para A-D caberem sem rolar; so a
   // questao longa passa do minimo e usa a rolagem interna.
   const imgMobileClass = [
-    "min-h-[128px] max-h-[min(64vw,34dvh,288px)]", "min-h-[124px] max-h-[min(62vw,33dvh,280px)]", "min-h-[120px] max-h-[min(58vw,31dvh,264px)]",
-    "min-h-[116px] max-h-[min(54vw,29dvh,248px)]", "min-h-[112px] max-h-[min(50vw,27dvh,232px)]", "min-h-[108px] max-h-[min(46vw,25dvh,216px)]",
-    "min-h-[100px] max-h-[min(43vw,23dvh,204px)]", "min-h-[94px] max-h-[min(40vw,22dvh,196px)]", "min-h-[88px] max-h-[min(38vw,21dvh,188px)]",
-    "min-h-[84px] max-h-[min(36vw,20dvh,180px)]", "min-h-[80px] max-h-[min(34vw,19dvh,172px)]", "min-h-[76px] max-h-[min(32vw,18dvh,164px)]",
+    "min-h-[128px]", "min-h-[124px]", "min-h-[120px]",
+    "min-h-[116px]", "min-h-[112px]", "min-h-[108px]",
+    "min-h-[100px]", "min-h-[94px]", "min-h-[88px]",
+    "min-h-[84px]", "min-h-[80px]", "min-h-[76px]",
   ][densidade];
   // Placa/imagem quadrada com teto pela MESMA caixa do celular: sem
   // isto, em questao longa (densidade alta) a placa continuava com
@@ -1642,11 +1642,13 @@ function SimuladoPage() {
           {/* Coluna da imagem só quando há imagem/placa. Sem imagem no
               desktop, a questão toma o meio inteiro (sem lateral vazia). */}
           {hasVisual && (
-          <aside className="hidden min-h-0 min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-3 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
-            <div className="flex flex-1 min-h-0 items-center justify-center overflow-hidden">
+          <aside className="relative hidden min-h-0 min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-3 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
+            {/* Imagem no MEIO vertical da coluna (pedido dela): legenda
+                absoluta embaixo para nao empurrar a imagem para cima. */}
+            <div className="flex h-full flex-1 min-h-0 items-center justify-center overflow-hidden">
               {visualQuestao}
             </div>
-            <p className="mt-3 text-center text-xs font-semibold text-muted-foreground [@media(max-height:640px)]:hidden">
+            <p className="absolute inset-x-3 bottom-3 z-10 text-center text-xs font-semibold text-muted-foreground [@media(max-height:640px)]:hidden">
               {`Imagem da questão ${Math.min(index + 1, questions.length)}`}
               {q.image_url && (
                 <>
