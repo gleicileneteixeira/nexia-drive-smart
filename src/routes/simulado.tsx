@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { useVerComoUsuaria } from "@/lib/ver-como";
@@ -521,6 +521,10 @@ function SimuladoPage() {
   const [resumed, setResumed] = useState(false);
   const [marked, setMarked] = useState<number[]>([]);
   const [showGrade, setShowGrade] = useState(false);
+  // Painel de números/gabarito escondido: em tela larga fica ao lado do
+  // palco (fora do recorte); em tela menor abre por uma abinha na borda
+  // direita, fechado por padrão para nunca entrar no recorte da live.
+  const [painelNumerosAberto, setPainelNumerosAberto] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [videosQuestoes, setVideosQuestoes] = useState<Map<string, string>>(new Map());
   const [videoAberto, setVideoAberto] = useState<{ url: string; titulo: string } | null>(null);
@@ -533,6 +537,29 @@ function SimuladoPage() {
   const [switchOpen, setSwitchOpen] = useState(false);
   // Cronômetro do simulado (segundos desde o início)
   const [elapsed, setElapsed] = useState(0);
+  // Tela menor/zoom: a altura útil em px CSS cai e a questão precisa
+  // descer degraus de densidade, senão a alternativa D corta embaixo
+  // (live/comentários). Atualiza ao redimensionar/dar zoom.
+  const [viewport, setViewport] = useState({ w: 1280, h: 800, dpr: 1 });
+  // Autoajuste medido na caixa real (não só estimativa por caracteres):
+  // zoom 90% sobra altura em px CSS e a escrita pode crescer; zoom 100%
+  // ou tela menor aperta e ela desce degrau até A–D caberem inteiras.
+  const conteudoQuestaoRef = useRef<HTMLDivElement | null>(null);
+  const opcoesQuestaoRef = useRef<HTMLDivElement | null>(null);
+  const densidadesQueCortaramRef = useRef<Set<string>>(new Set());
+  const [ajusteDensidade, setAjusteDensidade] = useState<{ chave: string; valor: number }>({ chave: "", valor: 0 });
+  useEffect(() => {
+    const medir = () => setViewport({ w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 });
+    medir();
+    window.addEventListener("resize", medir);
+    window.addEventListener("orientationchange", medir);
+    window.visualViewport?.addEventListener("resize", medir);
+    return () => {
+      window.removeEventListener("resize", medir);
+      window.removeEventListener("orientationchange", medir);
+      window.visualViewport?.removeEventListener("resize", medir);
+    };
+  }, []);
   // Total de simulados finalizados (exibido no resultado)
   const [concluidos, setConcluidos] = useState(0);
   // Momento em que o simulado atual começou (preservado entre saves)
@@ -1079,26 +1106,51 @@ function SimuladoPage() {
   // Questão grande: fonte ainda menor e espaços menores, mesma
   // dificuldade/texto/gabarito — só a apresentação encolhe para caber
   // inteira no palco fixo, sem rolagem e sem cortar alternativa.
-  const densidade = pesoQuestao < 300 ? 0
-    : pesoQuestao < 480 ? 1
-    : pesoQuestao < 700 ? 2
-    : pesoQuestao < 950 ? 3
-    : pesoQuestao < 1250 ? 4
-    : pesoQuestao < 1600 ? 5
-    : pesoQuestao < 2100 ? 6
+  // Limiares recalibrados em 2026-12-21 (print da live, Mecânica
+  // básica Q1: enunciado de 5 linhas + alternativas de 2 linhas e a D
+  // cortada embaixo): na coluna estreita da live o peso antigo caía só
+  // na densidade 3 e não bastava. Agora a questão desce de degrau mais
+  // cedo, para a D aparecer inteira sem rolagem no computador/live.
+  const densidadeBase = pesoQuestao < 220 ? 0
+    : pesoQuestao < 340 ? 1
+    : pesoQuestao < 480 ? 2
+    : pesoQuestao < 640 ? 3
+    : pesoQuestao < 820 ? 4
+    : pesoQuestao < 1050 ? 5
+    : pesoQuestao < 1400 ? 6
     : 7;
+  // Computador/live em tela baixa ou com zoom (altura CSS menor) e
+  // coluna estreita (largura perto do lg): desce degraus extras para
+  // A–D caberem inteiras acima dos comentários, sem rolagem. Celular
+  // não entra aqui: lá a rolagem interna já resolve.
+  // Zoom 90%: innerWidth/innerHeight em px CSS CRESCEM (a tela parece
+  // maior) e a densidade relaxava — por isso a D cortava mesmo no 90%.
+  // Medir pelo tamanho fisico (CSS x devicePixelRatio): 90% e 100% dao
+  // a mesma altura real, a densidade nao relaxa no zoom.
+  const larguraFisica = viewport.w * viewport.dpr;
+  const alturaFisica = viewport.h * viewport.dpr;
+  const bonusTela = viewport.w >= 1024
+    ? (alturaFisica < 560 ? 4 : alturaFisica < 640 ? 3 : alturaFisica < 720 ? 2 : alturaFisica < 820 ? 1 : 0)
+      + (alturaFisica < 900 ? 1 : 0)
+      + (larguraFisica < 1180 ? 1 : 0)
+    : 0;
+  const densidadeEstimada = Math.min(9, densidadeBase + bonusTela);
+  const chaveAjuste = `${q?.id ?? "sem-questao"}:${Math.round(viewport.w / 40)}x${Math.round(viewport.h / 40)}:${selected === null ? "aberta" : "respondida"}`;
+  const ajusteAtual = ajusteDensidade.chave === chaveAjuste ? ajusteDensidade.valor : 0;
+  const densidade = Math.max(0, Math.min(9, densidadeEstimada + ajusteAtual));
+  const telaBaixa = viewport.w >= 1024 && alturaFisica < 760;
   // Curta mantém fonte grande (live); longa desce degrau a degrau até o
-  // mínimo legível (enunciado 12/13,5px, alternativa 11,5/12px).
+  // mínimo legível (computador: enunciado 13px, alternativa 12px).
   const stmtClass = ehMaisErradas
-    ? ["text-3xl md:text-4xl", "text-2xl md:text-3xl", "text-xl md:text-2xl", "text-lg md:text-xl", "text-[15px] md:text-lg", "text-sm md:text-base", "text-[13px] md:text-[15px]", "text-[12.5px] md:text-sm"][densidade]
-    : ["text-2xl md:text-3xl", "text-xl md:text-2xl", "text-lg md:text-xl", "text-[15px] md:text-lg", "text-sm md:text-base", "text-[13px] md:text-[15px]", "text-[12.5px] md:text-sm", "text-xs md:text-[13.5px]"][densidade];
+    ? ["text-3xl md:text-4xl", "text-2xl md:text-3xl", "text-xl md:text-2xl", "text-lg md:text-xl", "text-[15px] md:text-lg", "text-sm md:text-base", "text-[13px] md:text-[15px]", "text-[12.5px] md:text-sm", "text-xs md:text-[13.5px]", "text-xs md:text-[13px]"][densidade]
+    : ["text-2xl md:text-3xl", "text-xl md:text-2xl", "text-lg md:text-xl", "text-[15px] md:text-lg", "text-sm md:text-base", "text-[13px] md:text-[15px]", "text-[12.5px] md:text-sm", "text-xs md:text-[13.5px]", "text-xs md:text-[13px]", "text-xs md:text-[13px]"][densidade];
   const optClass = ehMaisErradas
-    ? ["text-xl md:text-2xl", "text-lg md:text-xl", "text-base md:text-lg", "text-[15px] md:text-base", "text-sm md:text-[15px]", "text-[13px] md:text-sm", "text-[12.5px] md:text-[13px]", "text-xs md:text-[12.5px]"][densidade]
-    : ["text-lg md:text-xl", "text-base md:text-lg", "text-[15px] md:text-base", "text-sm md:text-[15px]", "text-[13px] md:text-sm", "text-[12.5px] md:text-[13px]", "text-xs md:text-[12.5px]", "text-[11.5px] md:text-xs"][densidade];
+    ? ["text-xl md:text-2xl", "text-lg md:text-xl", "text-base md:text-lg", "text-[15px] md:text-base", "text-sm md:text-[15px]", "text-[13px] md:text-sm", "text-[12.5px] md:text-[13px]", "text-xs md:text-[12.5px]", "text-[11.5px] md:text-xs", "text-[11.5px] md:text-xs"][densidade]
+    : ["text-lg md:text-xl", "text-base md:text-lg", "text-[15px] md:text-base", "text-sm md:text-[15px]", "text-[13px] md:text-sm", "text-[12.5px] md:text-[13px]", "text-xs md:text-[12.5px]", "text-[11.5px] md:text-xs", "text-[11.5px] md:text-xs", "text-[11.5px] md:text-xs"][densidade];
   const stmtLeading = densidade >= 6 ? "leading-[1.22]" : densidade >= 4 ? "leading-[1.28]" : densidade >= 2 ? "leading-[1.36]" : "leading-[1.45]";
   const optLeading = densidade >= 6 ? "leading-[1.2]" : densidade >= 4 ? "leading-[1.26]" : densidade >= 2 ? "leading-[1.34]" : "leading-[1.45]";
-  const optGapClass = ["mt-4 gap-2.5 md:mt-6 md:gap-3", "mt-3.5 gap-2 md:mt-5 md:gap-2.5", "mt-3 gap-2 md:mt-4 md:gap-2", "mt-2.5 gap-1.5 md:mt-3 md:gap-1.5", "mt-2 gap-1.5 md:mt-2.5 md:gap-1.5", "mt-1.5 gap-1 md:mt-2 md:gap-1", "mt-1.5 gap-1 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1.5 md:gap-1"][densidade];
-  const optPadClass = ["px-4 py-3 md:px-[18px] md:py-3.5", "px-4 py-2.5 md:px-[18px] md:py-3", "px-3.5 py-2 md:px-4 md:py-2.5", "px-3 py-1.5 md:px-3.5 md:py-2", "px-3 py-1 md:px-3.5 md:py-1.5", "px-2.5 py-1 md:px-3 md:py-1", "px-2.5 py-0.5 md:px-3 md:py-1", "px-2 py-0.5 md:px-2.5 md:py-0.5"][densidade];
+  const optGapClass = ["mt-4 gap-2.5 md:mt-6 md:gap-3", "mt-3.5 gap-2 md:mt-5 md:gap-2.5", "mt-3 gap-2 md:mt-4 md:gap-2", "mt-2.5 gap-1.5 md:mt-3 md:gap-1.5", "mt-2 gap-1.5 md:mt-2.5 md:gap-1.5", "mt-1.5 gap-1 md:mt-2 md:gap-1", "mt-1.5 gap-1 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-1 md:gap-0.5"][densidade];
+  const optPadClass = ["px-4 py-3 md:px-[18px] md:py-3.5", "px-4 py-2.5 md:px-[18px] md:py-3", "px-3.5 py-2 md:px-4 md:py-2.5", "px-3 py-1.5 md:px-3.5 md:py-2", "px-3 py-1 md:px-3.5 md:py-1.5", "px-2.5 py-1 md:px-3 md:py-1", "px-2.5 py-0.5 md:px-3 md:py-1", "px-2 py-0.5 md:px-2.5 md:py-0.5", "px-2 py-0.5 md:px-2.5 md:py-0.5", "px-2 py-0 md:px-2.5 md:py-0.5"][densidade];
   const optMinHClass = densidade >= 3 ? "min-h-0" : "min-h-[52px]";
   const letraClass = densidade >= 6
     ? "w-6 h-6 md:w-7 md:h-7 text-[11px] md:text-xs"
@@ -1108,12 +1160,40 @@ function SimuladoPage() {
         ? "w-8 h-8 md:w-9 md:h-9 text-sm"
         : "w-9 h-9 md:w-10 md:h-10 text-sm md:text-base";
   // No celular, questão longa ganha espaço da imagem (palco continua fixo).
-  const imgMobileClass = ["h-[168px]", "h-[152px]", "h-[132px]", "h-[112px]", "h-[96px]", "h-[80px]", "h-[68px]", "h-[56px]"][densidade];
+  const imgMobileClass = ["h-[168px]", "h-[152px]", "h-[132px]", "h-[112px]", "h-[96px]", "h-[80px]", "h-[68px]", "h-[56px]", "h-[48px]", "h-[44px]"][densidade];
   // Cartão/topo/ações também compactam nas questões grandes.
   const cardPadClass = densidade >= 6 ? "p-2.5 sm:p-3" : densidade >= 4 ? "p-3 sm:p-4" : "p-4 sm:p-5";
   const conteudoPbClass = densidade >= 6 ? "pb-1.5 md:pb-2" : densidade >= 4 ? "pb-2.5 md:pb-3" : "pb-4 md:pb-5";
   const topoMbClass = densidade >= 6 ? "mb-1.5 md:mb-2" : densidade >= 4 ? "mb-2 md:mb-2.5" : "mb-3 md:mb-4";
   const acoesClass = densidade >= 6 ? "mt-2 pt-2" : densidade >= 4 ? "mt-2.5 pt-2.5" : "mt-4 pt-3.5";
+
+  // Mede o conteúdo já desenhado no computador/live. Se qualquer
+  // alternativa estourar a própria caixa ou a D passar do limite do
+  // conteúdo, desce um degrau. Se sobrar bastante altura (zoom 90%),
+  // sobe um degrau para a escrita ficar maior e legível. Densidade que
+  // já cortou nesta questão/tela não é tentada de novo (sem oscilar).
+  useLayoutEffect(() => {
+    if (!q || showResult || viewport.w < 1024) return;
+    const conteudo = conteudoQuestaoRef.current;
+    const opcoes = opcoesQuestaoRef.current;
+    if (!conteudo || !opcoes) return;
+    const botoes = Array.from(opcoes.querySelectorAll<HTMLButtonElement>("button"));
+    if (botoes.length === 0) return;
+    const limite = conteudo.getBoundingClientRect().bottom;
+    const cortou = conteudo.scrollHeight > conteudo.clientHeight + 2
+      || botoes.some((b) => b.scrollHeight > b.clientHeight + 2 || b.getBoundingClientRect().bottom > limite + 2);
+    if (cortou && densidade < 9) {
+      densidadesQueCortaramRef.current.add(`${chaveAjuste}:${densidade}`);
+      setAjusteDensidade({ chave: chaveAjuste, valor: ajusteAtual + 1 });
+      return;
+    }
+    const sobraNosBotoes = botoes.reduce((soma, b) => soma + Math.max(0, b.clientHeight - b.scrollHeight), 0);
+    const candidata = densidade - 1;
+    if (!cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 96
+      && !densidadesQueCortaramRef.current.has(`${chaveAjuste}:${candidata}`)) {
+      setAjusteDensidade({ chave: chaveAjuste, valor: ajusteAtual - 1 });
+    }
+  }, [q?.id, index, selected, showResult, viewport.w, viewport.h, viewport.dpr, chaveAjuste, ajusteAtual, densidade]);
 
   const videoAtual = q ? normalizarVideoQuestao(videosQuestoes.get(q.id) ?? q.video_url) : null;
   async function gravarVideoQuestao(url: string | null, fonte?: "upload" | "link") {
@@ -1242,15 +1322,15 @@ function SimuladoPage() {
 
   return (
     <div
-      className={`mx-auto w-full max-w-[1180px] overflow-x-clip bg-background text-foreground px-2 md:px-3 pt-2 pb-4 md:pt-6 md:pb-10 lg:pb-10 flex flex-col ${
+      className={`relative mx-auto w-full max-w-[min(97vw,1540px)] overflow-x-clip lg:overflow-visible bg-background text-foreground px-2 md:px-3 pt-2 pb-4 ${telaBaixa ? "md:pt-2 md:pb-3 lg:pb-3" : "md:pt-6 md:pb-10 lg:pb-10"} ${mostrarPainelNumeros ? "lg:pb-[clamp(72px,12dvh,140px)]" : ""} flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
-          : "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-3.5rem)] lg:max-h-[860px]"
+          : telaBaixa ? "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1rem)]" : "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1.5rem)]"
       }`}
     >
       {/* Topo igual à referência: marca, selo do simulado, tempo,
           progresso e Finalizar — funções de sempre, só o visual mudou */}
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3 rounded-2xl border border-border bg-card px-3 py-2.5 text-card-foreground shadow-sm shrink-0">
+      <div className={`flex flex-wrap items-center gap-2 sm:gap-3 rounded-2xl border border-border bg-card px-3 ${telaBaixa ? "py-1.5" : "py-2.5"} text-card-foreground shadow-sm shrink-0`}>
         <button
           onClick={() => navigate({ to: "/app" })}
           aria-label="Voltar"
@@ -1330,7 +1410,7 @@ function SimuladoPage() {
 
       {!showResult ? (
         <>
-        <div className={`grid flex-1 min-h-0 gap-2.5 lg:items-stretch ${mostrarPainelNumeros ? "lg:grid-cols-[minmax(0,30fr)_minmax(0,46fr)_320px]" : "lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)]"}`}>
+        <div className="grid flex-1 min-h-0 gap-2.5 lg:items-stretch lg:grid-cols-[minmax(0,30fr)_minmax(0,70fr)]">
           {/* Coluna da imagem SEMPRE reservada: questão só escrita ocupa o
               mesmo tamanho da questão com placa/imagem. */}
           <aside className="hidden min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-3 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
@@ -1365,7 +1445,7 @@ function SimuladoPage() {
                     CELULAR rola por dentro (arrastar com o dedo alcança as
                     alternativas); COMPUTADOR/LIVE sem rolagem, tamanho fixo
                     e questão cabendo como aprovado. */}
-                <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain touch-pan-y pr-0.5 lg:overflow-hidden ${conteudoPbClass}`}>
+                <div ref={conteudoQuestaoRef} className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain touch-pan-y [scrollbar-gutter:stable] pr-0.5 lg:overflow-hidden lg:[scrollbar-gutter:auto] ${conteudoPbClass}`}>
                   {/* Topo do cartão: selo da categoria à esquerda, contador à direita */}
                   <div className={`${topoMbClass} flex shrink-0 flex-wrap items-center gap-2`}>
                     <span className="group relative rounded-full bg-[#E61C6E] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white">
@@ -1446,7 +1526,7 @@ function SimuladoPage() {
                     </div>
                   )}
 
-                  <h2 className={`min-h-0 shrink-0 break-words font-extrabold text-foreground lg:shrink ${stmtLeading} ${stmtClass} `}>
+                  <h2 className={`min-h-0 shrink-0 break-words font-extrabold text-foreground ${stmtLeading} ${stmtClass} `}>
                     {q.statement}
                   </h2>
 
@@ -1459,7 +1539,7 @@ function SimuladoPage() {
                   </div>
 
                   {/* Options — botões de vidro bem espaçados */}
-                  <div className={`${optGapClass} flex min-h-0 shrink-0 flex-col lg:flex-1 lg:justify-between`}>
+                  <div ref={opcoesQuestaoRef} className={`${optGapClass} flex min-h-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:justify-between`}>
                     {q.options.map((opt, i) => {
                       const isSel = selected === i;
                       const isCorrect = i === q.correctIndex;
@@ -1478,7 +1558,7 @@ function SimuladoPage() {
                           onClick={() => pick(i)}
                           disabled={selected !== null}
                           aria-pressed={isSel}
-                          className={`flex min-h-[52px] shrink-0 ${densidade >= 3 ? "lg:min-h-0" : "lg:min-h-[52px]"} lg:flex-1 w-full text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
+                          className={`flex min-h-[52px] shrink-0 lg:min-h-0 lg:shrink lg:flex-1 w-full text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
                             state === "correct"
                               ? "border-[#22c55e] bg-[#dcfce7] text-[#052e16]"
                               : state === "wrong"
@@ -1543,7 +1623,7 @@ function SimuladoPage() {
                     disabled={index <= 0}
                     aria-label="Questão anterior"
                     title="Questão anterior"
-                    className="grid min-h-[52px] w-16 shrink-0 place-items-center rounded-xl border border-border bg-background text-foreground transition hover:border-pink-400 disabled:opacity-40"
+                    className={`grid ${telaBaixa ? "min-h-[40px]" : "min-h-[52px]"} w-16 shrink-0 place-items-center rounded-xl border border-border bg-background text-foreground transition hover:border-pink-400 disabled:opacity-40`}
                   >
                     <ChevronLeft className="h-8 w-8" aria-hidden="true" />
                   </button>
@@ -1553,7 +1633,7 @@ function SimuladoPage() {
                     disabled={selected === null}
                     aria-label={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"}
                     title={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"}
-                    className={`grid min-h-[52px] shrink-0 place-items-center rounded-xl bg-pink-600 text-white shadow-sm transition hover:bg-pink-700 disabled:opacity-50 ${index + 1 >= questions.length ? "px-5 text-base font-extrabold" : "w-16"}`}
+                    className={`grid ${telaBaixa ? "min-h-[40px]" : "min-h-[52px]"} shrink-0 place-items-center rounded-xl bg-pink-600 text-white shadow-sm transition hover:bg-pink-700 disabled:opacity-50 ${index + 1 >= questions.length ? "px-5 text-base font-extrabold" : "w-16"}`}
                   >
                     {index + 1 >= questions.length ? "Ver resultado" : <ChevronRight className="h-8 w-8" aria-hidden="true" />}
                   </button>
@@ -1566,7 +1646,7 @@ function SimuladoPage() {
               cartinha. Aluna só abre balão de questão já respondida;
               super admin abre qualquer uma para comentar na live. */}
           {mostrarPainelNumeros && (
-          <aside className="hidden min-w-0 lg:block">
+          <aside className="absolute left-[calc(100%+12px)] top-[5.5rem] hidden h-[calc(100%-7rem)] w-[320px] min-[1870px]:block" aria-label="Grade de questões fora do recorte da live">
             <QuestionNavigation
               questions={questions}
               answers={answers}
@@ -1577,6 +1657,32 @@ function SimuladoPage() {
               showGabaritoHover={isSuperAdmin}
             />
           </aside>
+          )}
+          {mostrarPainelNumeros && (
+          <>
+            <button
+              type="button"
+              onClick={() => setPainelNumerosAberto((v) => !v)}
+              title={painelNumerosAberto ? "Fechar números e gabarito escondido" : "Abrir números e gabarito escondido"}
+              aria-label={painelNumerosAberto ? "Fechar números e gabarito escondido" : "Abrir números e gabarito escondido"}
+              className="fixed right-0 top-1/2 z-50 hidden -translate-y-1/2 rounded-l-xl border border-r-0 border-pink-400/60 bg-card px-1.5 py-3 text-[11px] font-extrabold tracking-widest text-card-foreground shadow-lg lg:block min-[1870px]:hidden [writing-mode:vertical-rl]"
+            >
+              123
+            </button>
+            {painelNumerosAberto && (
+            <aside className="fixed right-8 top-[5.5rem] z-50 h-[calc(100dvh-7rem)] w-[320px] max-w-[85vw] shadow-2xl min-[1870px]:hidden" aria-label="Grade de questões fora do recorte da live">
+              <QuestionNavigation
+                questions={questions}
+                answers={answers}
+                currentIndex={index}
+                currentSelected={selected}
+                marked={marked}
+                onNavigate={goToQuestion}
+                showGabaritoHover={isSuperAdmin}
+              />
+            </aside>
+            )}
+          </>
           )}
         </div>
         {mostrarPainelNumeros && (
