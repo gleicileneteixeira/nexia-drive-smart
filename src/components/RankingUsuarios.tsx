@@ -8,7 +8,8 @@ import { fetchUserPointsRanking, type RankingPeriodo } from "@/lib/ranking.funct
 // acertos da semana (segunda a domingo). Vale igual para aluna e
 // super admin — ninguém fica sem ver, sem corte e mesmo abaixo de 25.
 // Pódio sempre visível: 1º ouro, 2º prata, 3º bronze. Do 4º em diante
-// fica oculto atrás da setinha "Acertos de todo mundo".
+// fica oculto atrás da setinha "Ver todo mundo". Sem palavra de
+// pontuação na tela: só a fração (28/30), medalha e estrelas.
 const MEDALHAS = [
   { rotulo: "ouro", classes: "bg-gradient-to-br from-yellow-200 via-amber-400 to-yellow-600 text-yellow-950 shadow-[0_0_14px_rgba(245,197,66,0.55)] ring-2 ring-yellow-300/70" },
   { rotulo: "prata", classes: "bg-gradient-to-br from-gray-100 via-slate-300 to-slate-500 text-slate-900 shadow-[0_0_12px_rgba(203,213,225,0.5)] ring-2 ring-slate-200/70" },
@@ -19,14 +20,14 @@ const PERIODOS: { id: RankingPeriodo; rotulo: string; descricao: string; vazio: 
   {
     id: "dia",
     rotulo: "Diário",
-    descricao: "Mais acertos hoje — todo mundo aparece, mesmo abaixo de 25. 💖",
-    vazio: "Ainda não há acertos hoje. Faça um simulado para entrar no ranking do dia.",
+    descricao: "Hoje — todo mundo aparece, mesmo abaixo de 25. 💖",
+    vazio: "Ainda não há ninguém hoje. Faça um simulado para entrar no ranking do dia.",
   },
   {
     id: "semana",
     rotulo: "Semanal",
-    descricao: "Soma dos acertos da semana (segunda a domingo) — todo mundo aparece. 💖",
-    vazio: "Ainda não há acertos nesta semana. Faça um simulado para entrar no ranking.",
+    descricao: "Segunda a domingo — todo mundo aparece. 💖",
+    vazio: "Ainda não há ninguém nesta semana. Faça um simulado para entrar no ranking.",
   },
 ];
 
@@ -148,10 +149,10 @@ export function RankingUsuarios() {
                 {periodo === "semana" ? (
                   <>
                     <span className="block whitespace-nowrap text-sm font-bold text-primary">
-                      {entry.totalCorrect.toLocaleString("pt-BR")} acertos na semana
+                      {entry.totalCorrect.toLocaleString("pt-BR")}
                     </span>
                     <span className="block whitespace-nowrap text-[11px] text-muted-foreground">
-                      melhor {entry.bestCorrect}/{entry.bestTotal} · {entry.simulados} simulado{entry.simulados === 1 ? "" : "s"}
+                      {entry.bestCorrect}/{entry.bestTotal}
                     </span>
                     <span className="block whitespace-nowrap text-[10px] leading-none tracking-[0.08em] text-amber-500" aria-label={`${entry.stars} estrela${entry.stars === 1 ? "" : "s"}`}>
                       {"★".repeat(entry.stars)}
@@ -160,7 +161,7 @@ export function RankingUsuarios() {
                 ) : (
                   <>
                     <span className="block whitespace-nowrap text-sm font-bold text-primary">
-                      {entry.bestCorrect}/{entry.bestTotal} acertos
+                      {entry.bestCorrect}/{entry.bestTotal}
                     </span>
                     <span className="block whitespace-nowrap text-[10px] leading-none tracking-[0.08em] text-amber-500" aria-label={`${entry.stars} estrela${entry.stars === 1 ? "" : "s"}`}>
                       {"★".repeat(entry.stars)}
@@ -173,9 +174,9 @@ export function RankingUsuarios() {
         </ol>
         {ranking.length > 3 && (
           <button type="button" onClick={() => setVerTodos((v) => !v)} aria-expanded={verTodos}
-            aria-label={verTodos ? "Mostrar só o top 3" : "Ver acertos de todo mundo"}
+            aria-label={verTodos ? "Mostrar só o top 3" : "Ver todo mundo"}
             className="flex w-full items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold active:scale-95">
-            {verTodos ? "Mostrar só o top 3" : `Acertos de todo mundo (${ranking.length})`}
+            {verTodos ? "Mostrar só o top 3" : `Ver todo mundo (${ranking.length})`}
             <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${verTodos ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
         )}
