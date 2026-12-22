@@ -1539,7 +1539,7 @@ function SimuladoPage() {
           cortaramRef={densidadesQueCortaramRef}
           onAjuste={setAjusteDensidade}
         />
-        <div className={`grid flex-1 min-h-0 gap-2.5 lg:items-stretch ${gradePalcoClass}`}>
+        <div className={`grid flex-1 min-h-0 gap-2.5 lg:gap-5 lg:items-stretch ${gradePalcoClass}`}>
           {/* Coluna da imagem só quando há imagem/placa. Sem imagem no
               desktop, a questão toma o meio inteiro (sem lateral vazia). */}
           {hasVisual && (
@@ -1560,7 +1560,7 @@ function SimuladoPage() {
             </p>
           </aside>
           )}
-          <main className="flex min-w-0 min-h-0 flex-col">
+          <main className="flex min-w-0 max-w-full min-h-0 flex-col lg:pr-1">
             <AnimatePresence mode="wait">
               <motion.div
                 key={index}
@@ -1568,7 +1568,7 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className={`relative h-full min-h-0 rounded-[24px] border border-border bg-card text-card-foreground ${cardPadClass} mt-0 flex flex-col overflow-hidden shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]`}
+                className={`relative h-full w-full max-w-full min-h-0 rounded-[24px] border border-border bg-card text-card-foreground ${cardPadClass} mt-0 flex flex-col overflow-hidden shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]`}
               >
                 {/* ÁREA DE CONTEÚDO (enunciado + imagem + alternativas):
                     CELULAR rola por dentro (arrastar com o dedo alcança as
@@ -1662,7 +1662,7 @@ function SimuladoPage() {
                     </div>
                   )}
 
-                  <h2 className={`min-h-0 shrink-0 break-words [overflow-wrap:anywhere] font-extrabold text-foreground ${stmtLeading} ${stmtClass} `}>
+                  <h2 className={`min-h-0 max-w-full shrink-0 break-words [overflow-wrap:anywhere] font-extrabold text-foreground lg:pr-4 ${stmtLeading} ${stmtClass} `}>
                     {q.statement}
                   </h2>
 
