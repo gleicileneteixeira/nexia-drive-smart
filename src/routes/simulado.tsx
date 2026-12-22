@@ -1215,10 +1215,10 @@ function SimuladoPage() {
   // os respiros e a imagem, nunca uma opcao isolada.
   const stmtClass = ehMaisErradas
     ? ["text-[28px] md:text-[34px] lg:text-[36px]", "text-[22px] md:text-[28px] lg:text-[30px]", "text-[19px] md:text-[23px] lg:text-[25px]", "text-[17px] md:text-[19px] lg:text-[21px]", "text-[14.5px] md:text-[17px] lg:text-[18.5px]", "text-[13.5px] md:text-[15.5px] lg:text-[17px]", "text-[12.5px] md:text-[14.5px] lg:text-[16px]", "text-xs md:text-[13.5px] lg:text-[15px]", "text-[11.5px] md:text-[13px] lg:text-[14px]", "text-[11.5px] md:text-[12.5px] lg:text-[13.5px]", "text-[11.5px] md:text-xs lg:text-[13px]", "text-[11.5px] md:text-xs lg:text-[13px]"][densidade]
-    : ["text-xl md:text-[28px] lg:text-[38px]", "text-[17px] md:text-[22px] lg:text-[30px]", "text-base md:text-[19px] lg:text-[26px]", "text-[14.5px] md:text-[17px] lg:text-[23px]", "text-[13.5px] md:text-[15.5px] lg:text-[21px]", "text-[12.5px] md:text-[14.5px] lg:text-[19px]", "text-xs md:text-[13.5px] lg:text-[17.5px]", "text-[11.5px] md:text-[13px] lg:text-[16px]", "text-[11.5px] md:text-[12.5px] lg:text-[15px]", "text-[11.5px] md:text-[12.5px] lg:text-[14px]", "text-[11.5px] md:text-xs lg:text-[13.5px]", "text-[11.5px] md:text-xs lg:text-[13px]"][densidade];
+    : ["text-xl md:text-[28px] lg:text-[40px]", "text-[17px] md:text-[22px] lg:text-[32px]", "text-base md:text-[19px] lg:text-[28px]", "text-[14.5px] md:text-[17px] lg:text-[25px]", "text-[13.5px] md:text-[15.5px] lg:text-[22px]", "text-[12.5px] md:text-[14.5px] lg:text-[20px]", "text-xs md:text-[13.5px] lg:text-[18.5px]", "text-[11.5px] md:text-[13px] lg:text-[16px]", "text-[11.5px] md:text-[12.5px] lg:text-[15px]", "text-[11.5px] md:text-[12.5px] lg:text-[14px]", "text-[11.5px] md:text-xs lg:text-[13.5px]", "text-[11.5px] md:text-xs lg:text-[13px]"][densidade];
   const optClass = ehMaisErradas
     ? ["text-xl md:text-2xl lg:text-[26px]", "text-lg md:text-xl lg:text-[22px]", "text-base md:text-lg lg:text-[20px]", "text-[15px] md:text-base lg:text-[18px]", "text-sm md:text-[15px] lg:text-[16.5px]", "text-[13px] md:text-sm lg:text-[15.5px]", "text-[12.5px] md:text-[13px] lg:text-[14.5px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]"][densidade]
-    : ["text-[17px] md:text-xl lg:text-[30px]", "text-[15px] md:text-lg lg:text-[27px]", "text-sm md:text-base lg:text-[24px]", "text-sm md:text-[15.5px] lg:text-[22px]", "text-[13.5px] md:text-[14.5px] lg:text-[20px]", "text-[13px] md:text-[13.5px] lg:text-[18.5px]", "text-[12.5px] md:text-[13px] lg:text-[17px]", "text-[12.5px] md:text-[12.5px] lg:text-[16px]", "text-[12.5px] md:text-[12.5px] lg:text-[15px]", "text-xs md:text-[12.5px] lg:text-[14px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13px]"][densidade];
+    : ["text-[17px] md:text-xl lg:text-[32px]", "text-[15px] md:text-lg lg:text-[29px]", "text-sm md:text-base lg:text-[26px]", "text-sm md:text-[15.5px] lg:text-[24px]", "text-[13.5px] md:text-[14.5px] lg:text-[21px]", "text-[13px] md:text-[13.5px] lg:text-[19.5px]", "text-[12.5px] md:text-[13px] lg:text-[18px]", "text-[12.5px] md:text-[12.5px] lg:text-[16px]", "text-[12.5px] md:text-[12.5px] lg:text-[15px]", "text-xs md:text-[12.5px] lg:text-[14px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13px]"][densidade];
   const stmtLeading = densidade >= 6 ? "leading-[1.22]" : densidade >= 4 ? "leading-[1.28]" : densidade >= 2 ? "leading-[1.36]" : "leading-[1.45]";
   const optLeading = densidade >= 6 ? "leading-[1.2]" : densidade >= 4 ? "leading-[1.26]" : densidade >= 2 ? "leading-[1.34]" : "leading-[1.45]";
   const optGapClass = ["mt-3 gap-2 md:mt-6 md:gap-3", "mt-2.5 gap-1.5 md:mt-5 md:gap-2.5", "mt-2.5 gap-1.5 md:mt-4 md:gap-2", "mt-2.5 gap-1.5 md:mt-3 md:gap-1.5", "mt-2 gap-1.5 md:mt-2.5 md:gap-1.5", "mt-1.5 gap-1 md:mt-2 md:gap-1", "mt-1.5 gap-1 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5"][densidade];
@@ -1274,7 +1274,7 @@ function SimuladoPage() {
   // Cartão/topo/ações também compactam nas questões grandes.
   const cardPadClass = densidade >= 6 ? "p-2.5 sm:p-3 lg:p-3" : densidade >= 4 ? "p-3 sm:p-4 lg:p-3.5" : "p-3 sm:p-5 lg:p-3";
   const conteudoPbClass = densidade >= 6 ? "pb-1.5 md:pb-2" : densidade >= 4 ? "pb-2.5 md:pb-3" : "pb-4 md:pb-5 lg:pb-2";
-  const topoMbClass = densidade >= 6 ? "mb-1.5 md:mb-2 lg:mb-1.5" : densidade >= 4 ? "mb-2 md:mb-2.5 lg:mb-2" : "mb-3 md:mb-4 lg:mb-1.5";
+  const topoMbClass = densidade >= 6 ? "mb-1.5 md:mb-2 lg:mb-1" : densidade >= 4 ? "mb-2 md:mb-2.5 lg:mb-1" : "mb-3 md:mb-4 lg:mb-1";
   const acoesClass = densidade >= 6 ? "mt-2 pt-2" : densidade >= 4 ? "mt-2 pt-2 lg:mt-2.5 lg:pt-2.5" : "mt-2 pt-2 lg:mt-2 lg:pt-2";
 
   // Autoajuste medido: ver MedidorDensidadeQuestao (renderizado no JSX
@@ -1473,6 +1473,7 @@ function SimuladoPage() {
               {simModeLabel(mode)} • Primeira habilitação
             </span>
             <span className="ml-auto shrink-0 rounded-full bg-[#E61C6E] px-2.5 py-1.5 lg:py-1 text-xs font-black uppercase tracking-wide text-white shadow-sm sm:px-4 sm:py-2 sm:text-sm lg:text-xs">Questão {Math.min(index + 1, questions.length)} de {questions.length}</span>
+            <button type="button" onClick={toggleMarked} aria-pressed={marcadaAtual} aria-label={marcadaAtual ? "Questão marcada para revisão — tocar para desmarcar" : "Marcar questão para revisão"} title={marcadaAtual ? "Marcada para revisão" : "Marcar para revisão"} className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border transition lg:hidden ${marcadaAtual ? "border-amber-400 bg-amber-400 text-amber-950" : "border-border bg-background text-foreground hover:border-amber-400 hover:text-amber-600"}`}><Flag className={`h-4 w-4 ${marcadaAtual ? "fill-amber-950" : ""}`} aria-hidden="true" /></button>
             <button
               type="button"
               onClick={handleFinishEarly}
@@ -1532,9 +1533,18 @@ function SimuladoPage() {
 
       {!showResult && questions.length > 0 && (
         <div className="fixed left-[300px] top-[10px] z-[90] hidden items-center gap-1.5 rounded-full border border-pink-300/70 bg-pink-500/15 px-2 py-1 shadow-lg backdrop-blur-xl lg:flex" aria-label="Controles do simulado">
+          {/* Informações do simulado moram nesta linha de cima, junto da
+              casinha/lupa — nunca dentro do quadro da questão. */}
+          <span className="hidden max-w-[13rem] truncate px-1 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground xl:block" title={simModeLabel(mode)}>
+            {simModeLabel(mode)}
+          </span>
           <button type="button" onClick={goPrev} disabled={index <= 0} aria-label="Questão anterior" title="Questão anterior" className="grid h-8 w-8 place-items-center rounded-full bg-background/80 text-foreground transition hover:text-pink-600 disabled:opacity-40"><ChevronLeft className="h-5 w-5" /></button>
           <span className="min-w-12 text-center text-sm font-black tabular-nums">{Math.min(index + 1, questions.length)}/{questions.length}</span>
           <button type="button" onClick={next} disabled={selected === null} aria-label={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"} title={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"} className="grid h-8 w-8 place-items-center rounded-full bg-pink-600 text-white transition hover:bg-pink-700 disabled:opacity-50"><ChevronRight className="h-5 w-5" /></button>
+          {/* Revisão é só símbolo, sem escrita ocupando espaço: mora aqui
+              na linha de cima, perto do desligar/finalizar — fora do
+              quadro da questão. */}
+          <button type="button" onClick={toggleMarked} aria-pressed={marcadaAtual} aria-label={marcadaAtual ? "Questão marcada para revisão — tocar para desmarcar" : "Marcar questão para revisão"} title={marcadaAtual ? "Marcada para revisão" : "Marcar para revisão"} className={`grid h-8 w-8 place-items-center rounded-full border transition ${marcadaAtual ? "border-amber-400 bg-amber-400 text-amber-950" : "border-border bg-background/80 text-foreground hover:border-amber-400 hover:text-amber-600"}`}><Flag className={`h-4 w-4 ${marcadaAtual ? "fill-amber-950" : ""}`} aria-hidden="true" /></button>
           <button type="button" onClick={handleFinishEarly} aria-label="Finalizar" title="Finalizar" className="grid h-8 w-8 place-items-center rounded-full border border-pink-400/70 bg-background/80 text-pink-600 transition hover:bg-pink-600 hover:text-white"><Power className="h-4 w-4" /></button>
         </div>
       )}
@@ -1588,7 +1598,7 @@ function SimuladoPage() {
                     e questão cabendo como aprovado. */}
                 <div ref={conteudoQuestaoRef} className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain touch-pan-y [scrollbar-gutter:stable] pr-0.5 lg:overflow-hidden lg:[scrollbar-gutter:auto] ${conteudoPbClass}`}>
                   {/* Topo do cartão: selo da categoria à esquerda, contador à direita */}
-                  <div className={`${topoMbClass} flex shrink-0 flex-wrap items-center gap-2`}>
+                  <div className={`${topoMbClass} flex shrink-0 flex-wrap items-start gap-2`}>
                     <span className={`group relative rounded-full bg-[#E61C6E] lg:hidden font-black uppercase tracking-wide text-white ${densidade >= 8 ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs"}`}>
                       Questão {Math.min(index + 1, questions.length)} de {questions.length}
                       {isSuperAdmin && (
@@ -1599,48 +1609,42 @@ function SimuladoPage() {
                         </span>
                       )}
                     </span>
-                    <span className="min-w-0 truncate text-sm font-bold text-foreground">
-                      {(() => { const m = materialDaQuestao(q); return m ? MATERIAL_ESTUDO_LABELS[m] : "Sem classificação"; })()}
-                    </span>
-                    <span className="hidden min-w-0 truncate text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground lg:block">
-                      {simModeLabel(mode)}
-                    </span>
-                    <span className="ml-auto flex shrink-0 items-center gap-2">
-                      <button type="button" onClick={toggleMarked} aria-pressed={marcadaAtual}
-                        aria-label={marcadaAtual ? "Questão marcada para revisão — tocar para desmarcar" : "Marcar questão para revisão"}
-                        title={marcadaAtual ? "Marcada para revisão" : "Marcar para revisão"}
-                        className={`grid ${densidade >= 8 ? "h-8 w-8" : "h-10 w-10"} shrink-0 place-items-center rounded-full border transition ${marcadaAtual ? "border-amber-400 bg-amber-400 text-amber-950 shadow-sm" : "border-border bg-background text-foreground hover:border-amber-400 hover:text-amber-600"}`}>
-                        <Flag className={`h-5 w-5 ${marcadaAtual ? "fill-amber-950" : ""}`} aria-hidden="true" />
+                    <h2 className={`order-last min-h-0 w-full min-w-0 max-w-full shrink-0 break-words [overflow-wrap:anywhere] font-extrabold text-foreground lg:order-none lg:w-auto lg:flex-1 lg:basis-0 lg:pr-2 ${stmtLeading} ${stmtClass}`}>
+                      {q.statement}
+                    </h2>
+                    {/* Desktop/live: dentro do quadro fica só a categoria/tipo
+                        da questão (e a imagem, quando houver). O nome do modo
+                        — ex.: “Simulado completo (Prova Oficial)” — não entra
+                        aqui: ocupava espaço da pergunta sem ajudar na live. */}
+                    {/* Dentro do quadro: SÓ câmera/vídeo e balãozinho da
+                        resposta comentada — e só DEPOIS de marcar uma
+                        opção (certa ou errada). Antes de marcar, nenhum
+                        dos dois aparece. Revisão/bandeira saiu daqui:
+                        mora na linha de cima, perto do desligar. */}
+                    {selected !== null && !verComoUsuaria && (
+                    <span className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+                      {(isSuperAdmin || videoAtual) && (
+                        <button type="button"
+                          onClick={() => isSuperAdmin ? setVideoAdminAberto((v) => !v) : videoAtual && setVideoAberto({ url: videoAtual, titulo: q.statement })}
+                          aria-label={isSuperAdmin ? (videoAtual ? "Vídeo da questão: substituir ou ver" : "Carregar vídeo da questão") : "Ver resposta em vídeo"}
+                          title={isSuperAdmin ? (videoAtual ? "Vídeo postado — substituir ou ver" : "Carregar vídeo cortado da live") : "Ver resposta em vídeo"}
+                          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border transition ${videoAtual ? "border-emerald-400/70 bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/30 dark:text-emerald-300" : "border-border bg-background text-foreground hover:border-pink-400"}`}>
+                          <Video className="h-5 w-5" aria-hidden="true" />
+                        </button>
+                      )}
+                      <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-pink-400/70 bg-pink-500/15 text-pink-600 transition hover:bg-pink-500/30 dark:text-pink-300">
+                        <MessageCircle className="h-5 w-5 fill-pink-500 text-pink-600 dark:fill-pink-400 dark:text-pink-300" />
                       </button>
-                      {isSuperAdmin && (
-                        <button type="button" onClick={() => setVideoAdminAberto((v) => !v)}
-                          aria-label={videoAtual ? "Vídeo da questão: substituir ou ver" : "Carregar vídeo da questão"}
-                          title={videoAtual ? "Vídeo postado — substituir ou ver" : "Carregar vídeo cortado da live"}
-                          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-extrabold transition ${videoAtual ? "border-emerald-400/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/30 dark:text-emerald-300" : "border-border bg-background text-foreground hover:border-pink-400"}`}>
-                          <Video className="h-4 w-4" /> {videoAtual ? "Vídeo ✓" : "Vídeo"}
-                        </button>
-                      )}
-                      {selected !== null && !verComoUsuaria && videoAtual && (
-                        <button type="button" onClick={() => setVideoAberto({ url: videoAtual, titulo: q.statement })}
-                          aria-label="Ver resposta em vídeo" title="Ver resposta em vídeo"
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-emerald-400/70 bg-emerald-500/15 text-emerald-600 transition hover:bg-emerald-500/30 dark:text-emerald-300">
-                          <Play className="h-5 w-5 fill-emerald-500 text-emerald-600 dark:fill-emerald-400 dark:text-emerald-300" />
-                        </button>
-                      )}
-                      {selected !== null && !verComoUsuaria && (
-                        <button type="button" onClick={() => setExplanationStage("open")} aria-label="Entenda essa questão" title="Entenda essa questão"
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-pink-400/70 bg-pink-500/15 text-pink-600 transition hover:bg-pink-500/30 dark:text-pink-300">
-                          <MessageCircle className="h-5 w-5 fill-pink-500 text-pink-600 dark:fill-pink-400 dark:text-pink-300" />
-                        </button>
-                      )}
                       <button type="button" onClick={handleFinishEarly}
                         className="hidden shrink-0 rounded-xl bg-pink-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-pink-700">
                         Finalizar Simulado
                       </button>
                     </span>
+                    )}
                   </div>
 
-                  {isSuperAdmin && videoAdminAberto && (
+                  {isSuperAdmin && selected !== null && videoAdminAberto && (
                     <div className="mb-4 rounded-2xl border border-pink-300/60 bg-pink-500/5 p-3 text-sm">
                       <p className="font-extrabold">{videoAtual ? "▶ Vídeo postado nesta questão" : "Sem vídeo nesta questão"}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">Corte da live explicando a correta: carrega aqui e a aluna vê o play ao lado da cartinha.</p>
@@ -1674,10 +1678,6 @@ function SimuladoPage() {
                     </div>
                   )}
 
-                  <h2 className={`min-h-0 max-w-full shrink-0 break-words [overflow-wrap:anywhere] font-extrabold text-foreground lg:pr-4 ${stmtLeading} ${stmtClass} `}>
-                    {q.statement}
-                  </h2>
-
                   {/* Imagem da questão: no celular dentro do cartão (referência);
                       no computador na coluna da esquerda, sem duplicar na tela */}
                   <div className={`mt-1.5 flex w-full flex-1 ${imgMobileClass} items-center justify-center overflow-hidden lg:hidden`}>
@@ -1687,7 +1687,18 @@ function SimuladoPage() {
                   </div>
 
                   {/* Options — botões de vidro bem espaçados */}
-                  <div ref={opcoesQuestaoRef} className={`${optGapClass} flex min-h-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:justify-between`}>
+                  <div ref={opcoesQuestaoRef} className={`${optGapClass} relative flex min-h-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:justify-between`}>
+                    {/* Categoria em pílula rosinha transparente SUSPENSA:
+                        flutua no meio, sobre a linha onde começa a
+                        alternativa A, sem ocupar espaço/linha nenhuma.
+                        Fundo transparente (vidro) para não atrapalhar
+                        nenhuma letra que fique atrás dela. */}
+                    <span
+                      title={(() => { const m = materialDaQuestao(q); return m ? MATERIAL_ESTUDO_LABELS[m] : "Sem classificação"; })()}
+                      className="pointer-events-none absolute -top-3 left-1/2 z-20 inline-flex max-w-[70%] -translate-x-1/2 items-center truncate rounded-full border border-pink-300/50 bg-pink-100/40 px-2.5 py-0.5 text-[10px] font-extrabold leading-4 text-pink-700 shadow-sm backdrop-blur-md dark:border-pink-400/40 dark:bg-pink-500/15 dark:text-pink-200 lg:text-[11px]"
+                    >
+                      <span className="truncate">{(() => { const m = materialDaQuestao(q); return m ? MATERIAL_ESTUDO_LABELS[m] : "Sem classificação"; })()}</span>
+                    </span>
                     {q.options.map((opt, i) => {
                       const isSel = selected === i;
                       const isCorrect = i === q.correctIndex;
