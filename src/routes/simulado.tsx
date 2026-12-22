@@ -545,12 +545,13 @@ function MedidorDensidadeQuestao(props: {
   chaveAjuste: string;
   ajusteAtual: number;
   densidade: number;
+  permitirCrescer: boolean;
   conteudoRef: { current: HTMLDivElement | null };
   opcoesRef: { current: HTMLDivElement | null };
   cortaramRef: { current: Set<string> };
   onAjuste: (ajuste: { chave: string; valor: number }) => void;
 }) {
-  const { ativo, medirKey, chaveAjuste, ajusteAtual, densidade, conteudoRef, opcoesRef, cortaramRef, onAjuste } = props;
+  const { ativo, medirKey, chaveAjuste, ajusteAtual, densidade, permitirCrescer, conteudoRef, opcoesRef, cortaramRef, onAjuste } = props;
   useLayoutEffect(() => {
     if (!ativo) return;
     const conteudo = conteudoRef.current;
@@ -574,11 +575,11 @@ function MedidorDensidadeQuestao(props: {
       return soma + Math.max(0, b.clientHeight - conteudoBotao - padding);
     }, 0);
     const candidata = densidade - 1;
-    if (!cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 48
+    if (permitirCrescer && !cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 48
       && !cortaramRef.current.has(`${chaveAjuste}:${candidata}`)) {
       onAjuste({ chave: chaveAjuste, valor: ajusteAtual - 1 });
     }
-  }, [ativo, medirKey, chaveAjuste, ajusteAtual, densidade, conteudoRef, opcoesRef, cortaramRef, onAjuste]);
+  }, [ativo, medirKey, chaveAjuste, ajusteAtual, densidade, permitirCrescer, conteudoRef, opcoesRef, cortaramRef, onAjuste]);
   return null;
 }
 
@@ -606,6 +607,23 @@ function SimuladoPage() {
   const [showGrade, setShowGrade] = useState(false);
   // Gabarito lateral (360px) só na live/super admin, no desktop.
   const [showPicker, setShowPicker] = useState(false);
+  // Tamanhos da letra (pedido dela, 2026-12-22): três A lá em cima,
+  // junto da bandeira/setinhas/finalizar — nada embaixo. Começa no
+  // Normal e a escolha fica lembrada no aparelho. Grande = config
+  // atual exata da live (delimitação fixa, letra máxima, gabarito
+  // 360px); Normal/Médio descem degraus de densidade, confortáveis
+  // para a usuária final, sem gabarito lateral.
+  const [tamanhoLetra, setTamanhoLetra] = useState<"normal" | "medio" | "grande">("normal");
+  useEffect(() => {
+    try {
+      const salvo = window.localStorage.getItem("simulado-tamanho-letra");
+      if (salvo === "normal" || salvo === "medio" || salvo === "grande") setTamanhoLetra(salvo);
+    } catch { /* sem storage: segue no Normal */ }
+  }, []);
+  const trocarTamanhoLetra = (t: "normal" | "medio" | "grande") => {
+    setTamanhoLetra(t);
+    try { window.localStorage.setItem("simulado-tamanho-letra", t); } catch { /* idem */ }
+  };
   const [videosQuestoes, setVideosQuestoes] = useState<Map<string, string>>(new Map());
   const [videoAberto, setVideoAberto] = useState<{ url: string; titulo: string } | null>(null);
   const [videoAdminAberto, setVideoAdminAberto] = useState(false);
@@ -1232,8 +1250,9 @@ function SimuladoPage() {
   // medido abaixo desce degrau até A-D caberem inteiras acima dos
   // comentários — escrita o maior possível sem cortar nada.
   const bonusEscritaLive = desktopOuZoom ? -1 : 0; // desktop/live: letra maior, autoajuste desce se cortar
-  const densidadeEstimada = Math.max(0, Math.min(11, densidadeBase + bonusTela + bonusCelular + bonusEscritaLive));
-  const chaveAjuste = `${q?.id ?? "sem-questao"}:${Math.round(larguraFisica / 40)}x${Math.round(alturaFisica / 40)}:${q?.image_url || q?.placa || questaoQuatroPlacas ? "visual" : "texto"}:${selected === null ? "aberta" : "respondida"}`;
+  const degrausTamanhoLetra = tamanhoLetra === "grande" ? 0 : tamanhoLetra === "medio" ? 2 : 4;
+  const densidadeEstimada = Math.max(0, Math.min(11, densidadeBase + bonusTela + bonusCelular + bonusEscritaLive + degrausTamanhoLetra));
+  const chaveAjuste = `${tamanhoLetra}:${q?.id ?? "sem-questao"}:${Math.round(larguraFisica / 40)}x${Math.round(alturaFisica / 40)}:${q?.image_url || q?.placa || questaoQuatroPlacas ? "visual" : "texto"}:${selected === null ? "aberta" : "respondida"}`;
   const ajusteAtual = ajusteDensidade.chave === chaveAjuste ? ajusteDensidade.valor : 0;
   const densidade = Math.max(0, Math.min(11, densidadeEstimada + ajusteAtual));
   const telaBaixa = desktopOuZoom && alturaFisica < 760;
@@ -1360,6 +1379,28 @@ function SimuladoPage() {
     } finally { setEnviandoVideo(false); }
   }
 
+  const botoesTamanhoLetra = (compacto = false) => (
+    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-pink-300/70 bg-background/80 p-0.5" role="group" aria-label="Tamanho da letra">
+      {([
+        { valor: "normal", rotulo: "Normal", glyph: compacto ? "text-[10px]" : "text-[11px]" },
+        { valor: "medio", rotulo: "Médio", glyph: compacto ? "text-[13px]" : "text-[14px]" },
+        { valor: "grande", rotulo: "Grande", glyph: compacto ? "text-[16px]" : "text-[17px]" },
+      ] as const).map((t) => (
+        <button
+          key={t.valor}
+          type="button"
+          onClick={() => trocarTamanhoLetra(t.valor)}
+          aria-pressed={tamanhoLetra === t.valor}
+          aria-label={`Tamanho ${t.rotulo}`}
+          title={t.rotulo}
+          className={`grid ${compacto ? "h-7 w-7" : "h-8 w-8"} place-items-center rounded-full font-black leading-none transition ${t.glyph} ${tamanhoLetra === t.valor ? "bg-pink-600 text-white shadow-sm" : "text-foreground hover:text-pink-600"}`}
+        >
+          A
+        </button>
+      ))}
+    </span>
+  );
+
   const progress =
     ((Math.min(index, questions.length) + (selected !== null ? 1 : 0)) /
       questions.length) *
@@ -1377,7 +1418,7 @@ function SimuladoPage() {
   const hasVisual = Boolean(q?.image_url || q?.placa || questaoQuatroPlacas);
   // Aluna vê só placa/imagem + questão. Painel de números acertou/errou
   // é só da super admin na live (isSuperAdmin já exclui Ver como Usuária).
-  const mostrarPainelNumeros = isSuperAdmin;
+  const mostrarPainelNumeros = isSuperAdmin && tamanhoLetra === "grande";
   // Desktop (pedido dela): com imagem, placa à esquerda e questão +
   // opções LARGAS à direita; sem imagem, nada de lateral vazia com logo
   // roubando o meio — questão + opções crescem até encostar no gabarito.
@@ -1507,6 +1548,7 @@ function SimuladoPage() {
             </span>
             <span className="ml-auto shrink-0 rounded-full bg-[#E61C6E] px-2.5 py-1.5 lg:py-1 text-xs font-black uppercase tracking-wide text-white shadow-sm sm:px-4 sm:py-2 sm:text-sm lg:text-xs">Questão {Math.min(index + 1, questions.length)} de {questions.length}</span>
             <button type="button" onClick={toggleMarked} aria-pressed={marcadaAtual} aria-label={marcadaAtual ? "Questão marcada para revisão — tocar para desmarcar" : "Marcar questão para revisão"} title={marcadaAtual ? "Marcada para revisão" : "Marcar para revisão"} className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border transition lg:hidden ${marcadaAtual ? "border-amber-400 bg-amber-400 text-amber-950" : "border-border bg-background text-foreground hover:border-amber-400 hover:text-amber-600"}`}><Flag className={`h-4 w-4 ${marcadaAtual ? "fill-amber-950" : ""}`} aria-hidden="true" /></button>
+            <span className="lg:hidden">{botoesTamanhoLetra(true)}</span>
             <button
               type="button"
               onClick={handleFinishEarly}
@@ -1578,6 +1620,7 @@ function SimuladoPage() {
               na linha de cima, perto do desligar/finalizar — fora do
               quadro da questão. */}
           <button type="button" onClick={toggleMarked} aria-pressed={marcadaAtual} aria-label={marcadaAtual ? "Questão marcada para revisão — tocar para desmarcar" : "Marcar questão para revisão"} title={marcadaAtual ? "Marcada para revisão" : "Marcar para revisão"} className={`grid h-8 w-8 place-items-center rounded-full border transition ${marcadaAtual ? "border-amber-400 bg-amber-400 text-amber-950" : "border-border bg-background/80 text-foreground hover:border-amber-400 hover:text-amber-600"}`}><Flag className={`h-4 w-4 ${marcadaAtual ? "fill-amber-950" : ""}`} aria-hidden="true" /></button>
+          {botoesTamanhoLetra()}
           <button type="button" onClick={handleFinishEarly} aria-label="Finalizar" title="Finalizar" className="grid h-8 w-8 place-items-center rounded-full border border-pink-400/70 bg-background/80 text-pink-600 transition hover:bg-pink-600 hover:text-white"><Power className="h-4 w-4" /></button>
         </div>
       )}
@@ -1589,6 +1632,7 @@ function SimuladoPage() {
           chaveAjuste={chaveAjuste}
           ajusteAtual={ajusteAtual}
           densidade={densidade}
+          permitirCrescer={tamanhoLetra === "grande"}
           conteudoRef={conteudoQuestaoRef}
           opcoesRef={opcoesQuestaoRef}
           cortaramRef={densidadesQueCortaramRef}
@@ -1615,7 +1659,7 @@ function SimuladoPage() {
             </p>
           </aside>
           )}
-          <main className="flex min-w-0 max-w-full min-h-0 flex-col lg:pr-1">
+          <main className={`flex min-w-0 max-w-full min-h-0 flex-col lg:pr-1 ${tamanhoLetra === "normal" ? "lg:mx-auto lg:w-full lg:max-w-[880px]" : tamanhoLetra === "medio" ? "lg:mx-auto lg:w-full lg:max-w-[1040px]" : ""}`}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={index}
@@ -1720,7 +1764,7 @@ function SimuladoPage() {
                   </div>
 
                   {/* Options — botões de vidro bem espaçados */}
-                  <div ref={opcoesQuestaoRef} className={`${optGapClass} relative flex min-h-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:justify-between`}>
+                  <div ref={opcoesQuestaoRef} className={`${optGapClass} relative flex min-h-0 shrink-0 flex-col lg:min-h-0 ${tamanhoLetra === "grande" ? "lg:flex-1 lg:justify-between" : "lg:flex-none lg:justify-start"}`}>
                     {/* Categoria em pílula rosinha transparente SUSPENSA:
                         flutua no meio, sobre a linha onde começa a
                         alternativa A, sem ocupar espaço/linha nenhuma.
@@ -1750,7 +1794,7 @@ function SimuladoPage() {
                           onClick={() => pick(i)}
                           disabled={selected !== null}
                           aria-pressed={isSel}
-                          className={`flex ${optMinHClass} shrink-0 lg:min-h-0 lg:shrink lg:flex-1 w-full text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
+                          className={`flex ${optMinHClass} shrink-0 lg:min-h-0 lg:shrink ${tamanhoLetra === "grande" ? "lg:flex-1" : "lg:flex-none"} w-full text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
                             state === "correct"
                               ? "border-[#22c55e] bg-[#dcfce7] text-[#052e16]"
                               : state === "wrong"
