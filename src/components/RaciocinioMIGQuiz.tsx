@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowLeft,
-  ArrowRight,
   RotateCcw,
   Check,
   X,
@@ -181,7 +179,7 @@ export function RaciocinioMIGQuiz({
   }
 
   return (
-    <div className={fullscreen ? "relative flex h-full min-h-0 flex-col gap-2" : "space-y-4"}>
+    <div className={fullscreen ? "relative flex h-full min-h-0 flex-col gap-2" : "space-y-4 sm:space-y-3"}>
       {/* Progress + timer */}
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="font-semibold text-foreground">{q.title}</span>
@@ -241,7 +239,7 @@ export function RaciocinioMIGQuiz({
           exit={{ opacity: 0, x: -48, rotateY: -12 }}
           transition={{ duration: 0.35, ease: "easeInOut" }}
           className={`glass rounded-3xl shadow-card [transform-style:preserve-3d] ${
-            fullscreen ? "flex min-h-0 flex-1 overflow-hidden p-1" : "p-4"
+            fullscreen ? "flex min-h-0 flex-1 overflow-hidden p-1" : "p-4 sm:p-3"
           }`}
           style={{ perspective: 1000 }}
           onClick={fullscreen ? () => setZoomed((z) => !z) : undefined}
@@ -251,68 +249,85 @@ export function RaciocinioMIGQuiz({
         </motion.div>
       </AnimatePresence>
 
-      {/* Options — na janela grande, A–D enfileiradas numa linha só */}
-      <div className={fullscreen ? "grid grid-cols-4 gap-2 sm:gap-3" : "grid grid-cols-2 gap-3"}>
+      {/* Bolinhas A–D seguidas, com voltar antes e seguir depois:
+          uma linha só, para aproveitar o espaço na live */}
+      <div className="flex items-center justify-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={prev}
+          disabled={index === 0}
+          aria-label="Questão anterior"
+          title="Questão anterior"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full glass text-3xl font-black leading-none transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-12 sm:w-12"
+        >
+          ‹
+        </button>
         {OPTIONS.map((opt) => {
           const isSelected = selected === opt;
-          let cls = fullscreen
-            ? "border-2 border-border bg-secondary hover:border-primary/60"
-            : "border-border/30 bg-white/5 hover:bg-white/10 hover:border-primary/40";
-          if (answered) {
-            if (showFeedback) {
-              const isCorrect = q.correctAnswer === opt;
-              if (isCorrect)
-                // Correta em verde SÓLIDO e bem destacado: na live o
-                // verde clarinho (bg-success/20) sumia no recorte.
-                cls =
-                  "border-4 border-[#15803d] bg-[#16a34a] text-white scale-[1.03] z-10 shadow-[0_0_0_4px_rgba(34,197,94,0.45),0_0_32px_rgba(34,197,94,0.85)]";
-              else if (isSelected)
-                cls =
-                  "border-4 border-[#b91c1c] bg-[#dc2626] text-white scale-[1.03] z-10 shadow-[0_0_0_4px_rgba(220,38,38,0.4),0_0_32px_rgba(220,38,38,0.75)]";
-              else cls = "border-border/20 bg-white/5 opacity-60";
-            } else {
-              if (isSelected) cls = "border-primary bg-white/10";
-              else cls = "border-border/20 bg-white/5 opacity-60";
-            }
+          const isCorrect = q.correctAnswer === opt;
+          let cls = "border-2 border-border bg-secondary text-foreground hover:border-primary/60";
+          if (answered && showFeedback) {
+            if (isCorrect)
+              // Correta em verde SÓLIDO e bem destacado para a live enxergar.
+              cls =
+                "border-4 border-[#15803d] bg-[#16a34a] text-white scale-110 z-10 shadow-[0_0_0_4px_rgba(34,197,94,0.45),0_0_32px_rgba(34,197,94,0.85)]";
+            else if (isSelected)
+              cls =
+                "border-4 border-[#b91c1c] bg-[#dc2626] text-white scale-110 z-10 shadow-[0_0_0_4px_rgba(220,38,38,0.4),0_0_32px_rgba(220,38,38,0.75)]";
+            else cls = "border-2 border-border/30 bg-white/5 opacity-50";
+          } else if (answered && isSelected) {
+            cls = "border-2 border-primary bg-white/10";
           }
+          const stateLabel = answered && showFeedback
+            ? isCorrect
+              ? ", resposta correta"
+              : isSelected
+                ? ", sua resposta, errada"
+                : ""
+            : "";
           return (
             <button
               key={opt}
+              type="button"
               onClick={() => setAnswer(opt)}
               disabled={answered}
-              className={`flex items-center gap-2 sm:gap-3 rounded-2xl border transition-all active:scale-95 ${
-                fullscreen ? "justify-center px-2 py-4 sm:px-4" : "px-4 py-4"
+              aria-label={`Alternativa ${opt}${stateLabel}`}
+              title={`Alternativa ${opt}`}
+              className={`relative flex shrink-0 items-center justify-center rounded-full font-display font-black transition-all active:scale-95 ${
+                fullscreen ? "h-16 w-16 text-3xl sm:h-20 sm:w-20" : "h-14 w-14 text-2xl sm:h-16 sm:w-16"
               } ${cls}`}
             >
-              <span
-                className={`shrink-0 rounded-lg flex items-center justify-center font-display font-bold ${
-                  answered && showFeedback && q.correctAnswer === opt
-                    ? "bg-white text-[#15803d]"
-                    : answered && showFeedback && isSelected
-                      ? "bg-white text-[#b91c1c]"
-                      : "bg-black/30"
-                } ${fullscreen ? "w-14 h-14 text-3xl" : "w-8 h-8"}`}
-              >
-                {opt}
-              </span>
-              <span className={`font-bold ${fullscreen ? "text-lg md:text-xl" : "text-sm"}`}>
-                Alternativa {opt}
-              </span>
-              {answered && showFeedback && q.correctAnswer === opt && (
-                <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-[#15803d]">
+              {opt}
+              {answered && showFeedback && isCorrect && (
+                <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#15803d] shadow">
                   <Check className="h-4 w-4" strokeWidth={3.5} aria-hidden="true" />
-                  Correta
                 </span>
               )}
-              {answered && showFeedback && isSelected && q.correctAnswer !== opt && (
-                <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-[#b91c1c]">
+              {answered && showFeedback && isSelected && !isCorrect && (
+                <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#b91c1c] shadow">
                   <X className="h-4 w-4" strokeWidth={3.5} aria-hidden="true" />
-                  Errada
                 </span>
               )}
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => {
+            if (isAdminPreview && isLast) {
+              setFinished(true);
+              onFinishRef.current();
+              return;
+            }
+            next();
+          }}
+          disabled={!answered}
+          aria-label={isLast ? "Ver resultado" : "Próxima questão"}
+          title={isLast ? "Ver resultado" : "Próxima questão"}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full gradient-primary text-3xl font-black leading-none text-primary-foreground shadow-glow transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-12 sm:w-12"
+        >
+          ›
+        </button>
       </div>
 
       {/* Dica da lampadazinha — ensina como achar, sem entregar a letra */}
@@ -362,77 +377,38 @@ export function RaciocinioMIGQuiz({
         </div>
       )}
 
-      {/* Navegação: admin tem input de página e botão Próxima (ritmo da live) */}
-      <div className="flex items-center justify-between gap-3 pt-1">
-        {isAdminPreview ? (
-          <>
-            <button
-              onClick={prev}
-              disabled={index === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl glass text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <ArrowLeft className="h-4 w-4" /> Anterior
-            </button>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Ir p/</span>
-              <input
-                type="number"
-                min={1}
-                max={total}
-                value={pageInput}
-                onChange={(e) => setPageInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && pageInput) goToPage(Number(pageInput));
-                }}
-                onBlur={() => { if (pageInput) goToPage(Number(pageInput)); }}
-                placeholder="#"
-                className="w-14 h-9 rounded-lg border border-border/30 bg-white/5 text-center text-xs font-semibold text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-              <span className="text-xs text-muted-foreground">/ {total}</span>
-            </div>
-            {isLast && answered && (
-              <button
-                onClick={() => { setFinished(true); onFinishRef.current(); }}
-                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl gradient-primary text-primary-foreground text-xs font-semibold shadow-glow active:scale-95 transition-transform"
-              >
-                Ver Resultado
-              </button>
-            )}
-            {!isLast && (
-              <button
-                onClick={next}
-                disabled={!answered}
-                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl gradient-primary text-primary-foreground text-xs font-semibold shadow-glow active:scale-95 transition-transform disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                Próxima <ArrowRight className="h-4 w-4" />
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <button
-              onClick={prev}
-              disabled={index === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl glass text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <ArrowLeft className="h-4 w-4" /> Anterior
-            </button>
-            <button
-              onClick={next}
-              disabled={!answered}
-              className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl gradient-primary text-primary-foreground text-xs font-semibold shadow-glow active:scale-95 transition-transform disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {isLast ? "Ver Resultado" : "Próxima ➔"}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </>
-        )}
-      </div>
+      {/* Admin/live: só o ir-para-página, compacto. Voltar/seguir já
+          estão nas setas ao lado das bolinhas, sem botão grande embaixo. */}
+      {isAdminPreview && (
+        <div className="flex items-center justify-center gap-2">
+          <span className="text-xs text-muted-foreground">Ir p/</span>
+          <input
+            type="number"
+            min={1}
+            max={total}
+            value={pageInput}
+            onChange={(e) => setPageInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && pageInput) goToPage(Number(pageInput));
+            }}
+            onBlur={() => { if (pageInput) goToPage(Number(pageInput)); }}
+            placeholder="#"
+            aria-label="Ir para a questão número"
+            className="h-9 w-14 rounded-lg border border-border/30 bg-white/5 text-center text-xs font-semibold text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+          <span className="text-xs text-muted-foreground">/ {total}</span>
+          {isLast && answered && (
+            <span className="text-xs font-semibold text-muted-foreground">
+              Toque em › para ver o resultado
+            </span>
+          )}
+        </div>
+      )}
 
       {!fullscreen && (
         <p className="text-center text-[10px] text-muted-foreground">
           {isAdminPreview
-            ? "Clique na resposta para ver o gabarito. Ele fica na tela até você clicar em Próxima. A lampadazinha mostra a dica de como achar."
+            ? "Clique na resposta para ver o gabarito. Ele fica na tela até você tocar na seta ›. A lampadazinha mostra a dica de como achar."
             : mode === "treino"
               ? "Não achou? Toca na lampadazinha que a dica te ensina como achar. Ao responder, você vê na hora se acertou e o porquê."
               : "Respondeu, você vê na hora: verde se acertou, vermelho se errou, com a explicação do porquê."}
@@ -478,7 +454,7 @@ function MIGImage({
           ? `h-full w-full min-h-0 object-contain rounded-2xl bg-black/30 transition-transform duration-300 ${
               zoomed ? "scale-[1.7] cursor-zoom-out" : "cursor-zoom-in"
             }`
-          : "w-full max-h-[60vh] object-contain rounded-2xl bg-black/30"
+          : "w-full max-h-[60vh] sm:max-h-[32vh] object-contain rounded-2xl bg-black/30"
       }
     />
   );
