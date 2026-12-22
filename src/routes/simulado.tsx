@@ -60,6 +60,7 @@ import {
   Upload,
   Loader2,
   Video,
+  Power,
 } from "lucide-react";
 import { Placa } from "@/components/Placa";
 import { PlacasHub, type ModoPlacas } from "@/routes/placas";
@@ -1529,6 +1530,14 @@ function SimuladoPage() {
         )}
       </AnimatePresence>
 
+      {!showResult && questions.length > 0 && (
+        <div className="fixed left-[300px] top-[10px] z-[90] hidden items-center gap-1.5 rounded-full border border-pink-300/70 bg-pink-500/15 px-2 py-1 shadow-lg backdrop-blur-xl lg:flex" aria-label="Controles do simulado">
+          <button type="button" onClick={goPrev} disabled={index <= 0} aria-label="Questão anterior" title="Questão anterior" className="grid h-8 w-8 place-items-center rounded-full bg-background/80 text-foreground transition hover:text-pink-600 disabled:opacity-40"><ChevronLeft className="h-5 w-5" /></button>
+          <span className="min-w-12 text-center text-sm font-black tabular-nums">{Math.min(index + 1, questions.length)}/{questions.length}</span>
+          <button type="button" onClick={next} disabled={selected === null} aria-label={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"} title={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"} className="grid h-8 w-8 place-items-center rounded-full bg-pink-600 text-white transition hover:bg-pink-700 disabled:opacity-50"><ChevronRight className="h-5 w-5" /></button>
+          <button type="button" onClick={handleFinishEarly} aria-label="Finalizar" title="Finalizar" className="grid h-8 w-8 place-items-center rounded-full border border-pink-400/70 bg-background/80 text-pink-600 transition hover:bg-pink-600 hover:text-white"><Power className="h-4 w-4" /></button>
+        </div>
+      )}
       {!showResult ? (
         <>
         <MedidorDensidadeQuestao
@@ -1580,7 +1589,7 @@ function SimuladoPage() {
                 <div ref={conteudoQuestaoRef} className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain touch-pan-y [scrollbar-gutter:stable] pr-0.5 lg:overflow-hidden lg:[scrollbar-gutter:auto] ${conteudoPbClass}`}>
                   {/* Topo do cartão: selo da categoria à esquerda, contador à direita */}
                   <div className={`${topoMbClass} flex shrink-0 flex-wrap items-center gap-2`}>
-                    <span className={`group relative rounded-full bg-[#E61C6E] font-black uppercase tracking-wide text-white ${densidade >= 8 ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs"}`}>
+                    <span className={`group relative rounded-full bg-[#E61C6E] lg:hidden font-black uppercase tracking-wide text-white ${densidade >= 8 ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs"}`}>
                       Questão {Math.min(index + 1, questions.length)} de {questions.length}
                       {isSuperAdmin && (
                         <span className="pointer-events-none absolute left-0 top-[calc(100%+8px)] z-40 hidden max-h-64 w-[min(18rem,calc(100vw-4rem))] overflow-hidden rounded-2xl border border-amber-400/50 bg-background p-4 text-left normal-case tracking-normal shadow-2xl group-hover:block">
@@ -1625,7 +1634,7 @@ function SimuladoPage() {
                         </button>
                       )}
                       <button type="button" onClick={handleFinishEarly}
-                        className="hidden shrink-0 rounded-xl bg-pink-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-pink-700 lg:inline-flex">
+                        className="hidden shrink-0 rounded-xl bg-pink-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-pink-700">
                         Finalizar Simulado
                       </button>
                     </span>
@@ -1755,7 +1764,7 @@ function SimuladoPage() {
 
                 {/* Ações da questão — só setinhas ‹ ›, sem Anterior/Próxima
                     escritos; revisão virou ícone no topo do cartão. */}
-                <div className={`${acoesClass} flex items-stretch justify-between gap-2 border-t border-border shrink-0`}>
+                <div className={`${acoesClass} flex items-stretch justify-between gap-2 border-t border-border shrink-0 lg:hidden`}>
                   <button
                     type="button"
                     onClick={goPrev}

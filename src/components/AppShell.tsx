@@ -1291,6 +1291,7 @@ export function AppShell() {
         <button type="button" onClick={() => definirVerComo("admin")} className="fixed bottom-24 right-3 z-[999] rounded-full bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground shadow-2xl">👁 Vendo como Usuária · Voltar para Admin</button>
       )}
         <GlassTabBar
+          compactaSimulado={pathname === "/simulado"}
           items={filtrarTabBarPorAcesso(tabBarItems(activeModule), acesso)}
           activeId={tabBarActiveId}
           onTab={runAction}

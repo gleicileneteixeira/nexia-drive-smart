@@ -24,9 +24,10 @@ export interface GlassTabBarProps {
   items: NavItem[];
   activeId: string | null;
   onTab: (item: NavItem) => void;
+  compactaSimulado?: boolean;
 }
 
-export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
+export function GlassTabBar({ items, activeId, onTab, compactaSimulado = false }: GlassTabBarProps) {
   const activeIndex = items.findIndex((item) => item.id === activeId);
   const activeItem = activeIndex >= 0 ? items[activeIndex] : undefined;
   const ActiveIcon = activeItem?.icon;
@@ -56,9 +57,9 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
   return (
     <nav
       aria-label="Navegação principal"
-      className="fixed bottom-4 left-1/2 z-[80] w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-visible pt-5"
+      className={cn("fixed bottom-4 left-1/2 z-[80] w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-visible pt-5", compactaSimulado && "lg:bottom-2 lg:max-w-md lg:pt-3")}
     >
-      <div className="relative h-[60px] w-full overflow-visible">
+      <div className={cn("relative h-[60px] w-full overflow-visible", compactaSimulado && "lg:h-[44px]")}>
         {/* Cápsula de vidro espelhado */}
         <div
           aria-hidden
@@ -69,6 +70,8 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
             border: "2px solid rgba(255,255,255,0.9)",
             boxShadow:
               "inset 0 2px 0 rgba(255,255,255,0.45), inset 0 -12px 22px rgba(0,0,0,0.35), 0 16px 38px rgba(0,0,0,0.45)",
+            backdropFilter: compactaSimulado ? "blur(14px) saturate(190%)" : undefined,
+            WebkitBackdropFilter: compactaSimulado ? "blur(14px) saturate(190%)" : undefined,
           }}
         >
           <div
@@ -107,6 +110,7 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
                   className={cn(
                     "flex items-center justify-center rounded-full transition-all duration-300",
                     compacto ? "h-7 w-7" : "h-8 w-8",
+                    compactaSimulado && "lg:h-6 lg:w-6",
                     active
                       ? "-translate-y-2 scale-50 opacity-0"
                       : "translate-y-0 scale-100 opacity-100",
@@ -117,7 +121,7 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
                     boxShadow: "0 4px 12px rgba(0,0,0,0.45), inset 0 -3px 6px rgba(0,0,0,0.12)",
                   }}
                 >
-                  <Icon className={cn("saturate-[1.25] drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]", compacto ? "h-[22px] w-[22px]" : "h-[26px] w-[26px]")} />
+                  <Icon className={cn("saturate-[1.25] drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]", compacto ? "h-[22px] w-[22px]" : "h-[26px] w-[26px]", compactaSimulado && "lg:h-[18px] lg:w-[18px]")} />
                 </span>
                 <span
                   className={cn(
@@ -153,6 +157,7 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
             <span
               className={cn(
                 "relative flex h-12 w-12 items-center justify-center rounded-full transition-transform duration-300",
+                compactaSimulado && "lg:h-9 lg:w-9",
                 viajando ? "scale-x-125 scale-y-90" : "scale-100",
               )}
               style={{
@@ -166,7 +171,7 @@ export function GlassTabBar({ items, activeId, onTab }: GlassTabBarProps) {
               }}
             >
               <span className="absolute left-[8px] top-[5px] h-3 w-5 rounded-full bg-white/80 blur-[3px]" />
-              <ActiveIcon className="relative z-10 h-8 w-8 saturate-[1.25] drop-shadow-[0_2px_3px_rgba(0,0,0,0.4)]" />
+              <ActiveIcon className={cn("relative z-10 h-8 w-8", compactaSimulado && "lg:h-6 lg:w-6") + "  saturate-[1.25] drop-shadow-[0_2px_3px_rgba(0,0,0,0.4)]"} />
               {!viajando && (
                 <span className="absolute -right-1.5 -top-1.5 text-[13px] leading-none text-amber-300 motion-safe:animate-ping">
                   ✦
