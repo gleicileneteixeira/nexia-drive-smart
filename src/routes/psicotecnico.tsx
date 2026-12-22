@@ -315,7 +315,7 @@ const TESTS: {
   {
     id: "logico",
     title: "Raciocínio Lógico",
-    desc: "Treino geométrico e Prova Oficial MIG — escolha o nível.",
+    desc: "Prova Oficial MIG — imagens do teste Detran.",
     icon: Shapes,
     accent: "from-primary-glow to-primary",
   },
