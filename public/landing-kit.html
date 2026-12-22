@@ -487,6 +487,9 @@
 
   /* Celular: primeira tela com título, celulares e pílulas visíveis */
   @media (max-width:719px){
+    /* Afasta o topo do canto direito: o botao Acessar conta nao tampa
+       os tres pontinhos do navegador no celular (2026-12-22). */
+    .topbar{padding:22px 68px 10px 18px}
     .hero{padding:42px 0 2px}
     h1{font-size:29px;line-height:1.1}
     .sub{font-size:14px;line-height:1.42;margin:9px auto 8px}
