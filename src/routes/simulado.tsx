@@ -134,6 +134,39 @@ function popularSeguro(valor: unknown): string {
   if (!texto) return "";
   try { return explicacaoPopular(texto); } catch { return texto; }
 }
+// Caixinha do gabarito (pedido dela, 2026-12-22): sem rótulo
+// "Só você · Gabarito escondido" — ela sabe que só ela vê, porque arrasta
+// a tela para o lado na live; se um dia mostrar para as pessoas, esse
+// texto não pode aparecer. Fica só "4/30", a resposta e a explicação
+// em linguagem de professora: simples como para uma criança de 5 anos,
+// sem parecer infantil. Termo técnico continua (a prova cobra ele), com
+// o sinônimo do dia a dia do lado, entre parênteses.
+function explicacaoProfessora(valor: unknown): string {
+  let texto = popularSeguro(valor);
+  if (!texto) return "";
+  for (let i = 0; i < 3; i++) texto = texto
+    // A resposta já aparece em verde logo acima: não repetir "Correta letra D:".
+    .replace(/^(?:✅\s*)?(?:a\s+)?(?:resposta\s+)?correta\s+(?:é\s+)?(?:a\s+)?(?:letra|alternativa)\s*[A-D](?:\s*\([^)]*\))?\s*(?:[:\-–—]|,\s*(?=pois\b))\s*/i, "")
+    .replace(/^(?:✅\s*)?gabarito\s*(?:[:\-–—]\s*)?(?:é\s+)?(?:a\s+)?(?:letra\s*)?[A-D]\s*(?:[:\-–—]\s*)?/i, "")
+    .replace(/^(?:✅\s*)?(?:a\s+)?(?:(?:letra|alternativa)\s*)?[A-D]\s+(?:está\s+correta|é\s+a\s+resposta)\s*(?:[:\-–—]|,\s*(?=pois\b))\s*/i, "")
+    // Juridiquês que não ajuda a entender: "O parágrafo único do art. 35
+    // define deslocamento lateral como..." vira "Na lei (art. 35),
+    // deslocamento lateral é...".
+    .replace(/^(?:o|a)\s+(?:parágrafo\s+único\s+do\s+)?(?:art\.?|artigo)\s*([\dº°]+)\s+define\s+(.+?)\s+como\s+/i, "Na lei (art. $1), $2 é ")
+    .replace(/\bparágrafo\s+único\s+do\s+(art\.?|artigo)\s*/gi, "$1 ")
+    // Sinônimo direto entre parênteses, sem o "quer dizer:" toda vez.
+    .replace(/\(quer dizer:\s*/g, "(")
+    .replace(/\s+/g, " ")
+    .trim();
+  // Termo técnico sem sinônimo na explicação ganha o do dia a dia do lado.
+  const sinonimos: Array<[RegExp, string]> = [
+    [/\bdeslocamento lateral\b(?!\s*\()/i, "deslocamento lateral (mover o veículo para o lado)"],
+  ];
+  for (const [padrao, comSinonimo] of sinonimos) {
+    texto = texto.replace(padrao, comSinonimo);
+  }
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
 function opcoesSeguras(q: Question): string[] {
   return Array.isArray(q?.options) ? q.options.map((o) => textoSeguro(o)) : [];
 }
@@ -1603,9 +1636,9 @@ function SimuladoPage() {
                       Questão {Math.min(index + 1, questions.length)} de {questions.length}
                       {isSuperAdmin && (
                         <span className="pointer-events-none absolute left-0 top-[calc(100%+8px)] z-40 hidden max-h-64 w-[min(18rem,calc(100vw-4rem))] overflow-hidden rounded-2xl border border-amber-400/50 bg-background p-4 text-left normal-case tracking-normal shadow-2xl group-hover:block">
-                          <span className="block text-xs font-bold uppercase tracking-wide text-amber-500">🔒 Só você — gabarito escondido · questão {index + 1}</span>
+                          <span className="block text-xs font-bold uppercase tracking-wide text-amber-500">{index + 1}/{questions.length}</span>
                           <span className="mt-1 block break-words text-sm font-bold text-success [overflow-wrap:anywhere]">{LETTERS[q.correctIndex]}) {q.options[q.correctIndex]}</span>
-                          <span className="mt-2 block break-words text-sm font-medium leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">{popularSeguro(q.tip) || popularSeguro(q.explanation) || "Sem explicação cadastrada nesta questão."}</span>
+                          <span className="mt-2 block break-words text-sm font-medium leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">{explicacaoProfessora(q.tip) || explicacaoProfessora(q.explanation) || "Sem explicação cadastrada nesta questão."}</span>
                         </span>
                       )}
                     </span>
@@ -2049,8 +2082,8 @@ function QuestionNavigation({
         {questaoBalao && balao !== null ? (
           <>
             <div className="flex min-w-0 shrink-0 items-start justify-between gap-2">
-              <p className="min-w-0 break-words text-xs font-black uppercase tracking-wide text-pink-600 [overflow-wrap:anywhere] dark:text-pink-300">🔒 Só você · Gabarito escondido · Questão {balao + 1}</p>
-              <button type="button" onClick={() => setBalao(null)} aria-label="Fechar gabarito comentado" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-background"><X className="h-4 w-4" /></button>
+              <p className="min-w-0 break-words text-xs font-black uppercase tracking-wide text-pink-600 [overflow-wrap:anywhere] dark:text-pink-300">{balao + 1}/{questions.length}</p>
+              <button type="button" onClick={() => setBalao(null)} aria-label="Fechar explicação" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-background"><X className="h-4 w-4" /></button>
             </div>
             <div className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain break-words pr-1 [overflow-wrap:anywhere]">
               <BalaoSeguro rotulo="resposta comentada">
@@ -2060,7 +2093,7 @@ function QuestionNavigation({
                   <p className="mt-1.5 text-sm font-black text-amber-600 dark:text-amber-300">⚠️ Gabarito não cadastrado nesta questão.</p>
                 )}
                 {(textoSeguro(questaoBalao.tip) || explicacaoDaQuestao(questaoBalao)) ? (
-                  <TextoPopular texto={textoSeguro(questaoBalao.tip) || explicacaoDaQuestao(questaoBalao)} className="mt-2 text-sm font-medium leading-relaxed text-foreground" />
+                  <TextoPopular texto={explicacaoProfessora(textoSeguro(questaoBalao.tip) || explicacaoDaQuestao(questaoBalao))} className="mt-2 text-sm font-medium leading-relaxed text-foreground" />
                 ) : (
                   <p className="mt-2 rounded-xl bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground">Esta questão ainda não tem explicação cadastrada — por isso o balão veio vazio, sem erro.</p>
                 )}
@@ -2072,9 +2105,9 @@ function QuestionNavigation({
         ) : compacto ? (
           // Desktop/live: sem clique, caixinha limpa e sem escrita.
           // Gabarito/dica só aparecem quando ela clica num número.
-          <span className="sr-only">Clique num número para ver o gabarito e a dica.</span>
+          <span className="sr-only">Clique num número para ver a resposta e a explicação.</span>
         ) : (
-          <p className="text-xs font-semibold text-muted-foreground">🔒 Comentário escondido, só seu: clique num número para espiar aqui o gabarito e a dica. A aluna e a live não veem este painel — o comentário público abre dentro da pergunta, depois de responder.</p>
+          <p className="text-xs font-semibold text-muted-foreground">Clique num número para ver aqui a resposta e a explicação.</p>
         )}
       </div>
 
