@@ -12,16 +12,14 @@ export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
         transition={{ type: "spring", stiffness: 200, damping: 12 }}
         className={`${dims} aspect-square rounded-xl gradient-primary flex items-center justify-center shadow-glow`}
       >
-        <span className="text-lg leading-none" aria-hidden="true">
-          🚗
-        </span>
+        <img src="/icons/icon.svg" alt="" aria-hidden="true" className="h-full w-full object-contain" />
       </motion.div>
       <div className="hidden sm:flex flex-col leading-tight">
         <span className={`font-display font-bold whitespace-nowrap ${text}`}>
-          CNH <span className="gradient-text uppercase tracking-wide">Fora da Caixinha</span>
+          Minha Primeira <span className="gradient-text">Habilitação</span>
         </span>
         <span className="hidden xl:block text-[10px] uppercase tracking-widest text-muted-foreground whitespace-nowrap">
-          DETRAN · As que realmente caem
+          CNH Fora da Caixinha
         </span>
       </div>
     </div>

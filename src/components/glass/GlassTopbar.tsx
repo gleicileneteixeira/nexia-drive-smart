@@ -68,9 +68,9 @@ export function GlassTopbar({
           to={logoHref}
           onClick={onLogoClick}
           className="w-9 h-9 shrink-0 flex items-center justify-center"
-          aria-label="CNH Fora da Caixinha — início"
+          aria-label="Minha Primeira Habilitação — CNH Fora da Caixinha — início"
         >
-          <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-full w-full object-contain drop-shadow-[0_0_8px_rgba(236,72,153,0.55)]" />
+          <img src="/icons/icon.svg" alt="" aria-hidden="true" className="h-full w-full object-contain drop-shadow-[0_0_8px_rgba(236,72,153,0.55)]" />
         </Link>
 
         {/* Categoria atual, escrita com setinha, colada na logo */}

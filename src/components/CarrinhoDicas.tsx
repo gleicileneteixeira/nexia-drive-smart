@@ -403,27 +403,44 @@ const CORES_TIPO: Record<DicaCarrinho["tipo"], string> = {
   regra: "bg-emerald-500/15 text-emerald-600 border-emerald-500/30",
 };
 
-// Buzina "bi-bi": dois toques curtos, volume baixinho.
-// Criada na hora do clique (gesto da pessoa), sem arquivo de som.
+// Buzina "bi-bi": dois toques curtos, fortes e claros, sem estourar.
+// Criada só na hora do toque/clique da pessoa, sem arquivo de som.
+// Fundamental 740 Hz (ganho 0,30) + harmônico 1480 Hz (0,09),
+// com compressor/limitador: pico medido ~0,34 (-9,3 dBFS).
 function tocarBibi() {
   try {
     const Ctx = window.AudioContext || (window as any).webkitAudioContext;
     if (!Ctx) return;
     const ctx = new Ctx();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.knee.value = 18;
+    comp.ratio.value = 8;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.12;
+    comp.connect(ctx.destination);
     const bi = (inicio: number) => {
-      const osc = ctx.createOscillator();
-      const ganho = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.value = 660;
-      ganho.gain.setValueAtTime(0.0001, ctx.currentTime + inicio);
-      ganho.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + inicio + 0.02);
-      ganho.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + inicio + 0.14);
-      osc.connect(ganho).connect(ctx.destination);
-      osc.start(ctx.currentTime + inicio);
-      osc.stop(ctx.currentTime + inicio + 0.16);
+      const t = ctx.currentTime + inicio;
+      const partes: Array<[number, number, OscillatorType]> = [
+        [740, 0.3, "triangle"],
+        [1480, 0.09, "sine"],
+      ];
+      for (const [freq, vol, tipo] of partes) {
+        const osc = ctx.createOscillator();
+        const ganho = ctx.createGain();
+        osc.type = tipo;
+        osc.frequency.value = freq;
+        ganho.gain.setValueAtTime(0.0001, t);
+        ganho.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+        ganho.gain.setValueAtTime(vol, t + 0.105);
+        ganho.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+        osc.connect(ganho).connect(comp);
+        osc.start(t);
+        osc.stop(t + 0.19);
+      }
     };
     bi(0);
-    bi(0.2);
+    bi(0.22);
     window.setTimeout(() => ctx.close().catch(() => {}), 700);
   } catch {
     // Sem som, a animação continua igual.

@@ -1,39 +1,27 @@
 {
   "background_color": "#0d0a1f",
-  "description": "Simulado com mais de 2.000 questões oficiais, as mais cobradas na prova teórica do Detran.",
+  "description": "Entenda a prova. Passe de primeira. Simulado com mais de 2.000 questões, psicotécnico e prova teórica da primeira habilitação.",
   "display": "standalone",
   "icons": [
     {
-      "src": "https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "/icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "maskable"
-    },
-    {
-      "src": "https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/icon-1024.png",
-      "sizes": "1024x1024",
-      "type": "image/png",
-      "purpose": "any"
     }
   ],
   "id": "/",
   "lang": "pt-BR",
-  "name": "Minha Primeira Habilitação — CNH Fora da Caixinha",
+  "name": "Kit Minha Primeira Habilitação — CNH Fora da Caixinha",
   "orientation": "portrait",
   "scope": "/",
-  "short_name": "CNH Fora da Caixinha",
+  "short_name": "Minha Primeira Habilitação",
   "start_url": "/?source=pwa",
   "theme_color": "#17102e"
 }
