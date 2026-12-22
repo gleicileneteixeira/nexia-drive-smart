@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { useVerComoUsuaria } from "@/lib/ver-como";
@@ -521,6 +521,7 @@ function SimuladoPage() {
   const [resumed, setResumed] = useState(false);
   const [marked, setMarked] = useState<number[]>([]);
   const [showGrade, setShowGrade] = useState(false);
+  // Gabarito lateral mínimo (204px) só na live/super admin, no desktop.
   const [showPicker, setShowPicker] = useState(false);
   const [videosQuestoes, setVideosQuestoes] = useState<Map<string, string>>(new Map());
   const [videoAberto, setVideoAberto] = useState<{ url: string; titulo: string } | null>(null);
@@ -536,12 +537,25 @@ function SimuladoPage() {
   // Tela menor/zoom: a altura útil em px CSS cai e a questão precisa
   // descer degraus de densidade, senão a alternativa D corta embaixo
   // (live/comentários). Atualiza ao redimensionar/dar zoom.
-  const [viewport, setViewport] = useState({ w: 1280, h: 800, dpr: 1 });
+  const [viewport, setViewport] = useState({ w: 1280, h: 800, dpr: 1, mouse: true });
+  // Autoajuste medido na caixa real (não só estimativa por caracteres):
+  // zoom 90% sobra altura em px CSS e a escrita pode crescer; zoom 100%
+  // ou tela menor aperta e ela desce degrau até A–D caberem inteiras.
+  const conteudoQuestaoRef = useRef<HTMLDivElement | null>(null);
+  const opcoesQuestaoRef = useRef<HTMLDivElement | null>(null);
+  const densidadesQueCortaramRef = useRef<Set<string>>(new Set());
+  const [ajusteDensidade, setAjusteDensidade] = useState<{ chave: string; valor: number }>({ chave: "", valor: 0 });
   useEffect(() => {
-    const medir = () => setViewport({ w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 });
+    const medir = () => setViewport({ w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1, mouse: window.matchMedia("(hover: hover) and (pointer: fine)").matches });
     medir();
     window.addEventListener("resize", medir);
-    return () => window.removeEventListener("resize", medir);
+    window.addEventListener("orientationchange", medir);
+    window.visualViewport?.addEventListener("resize", medir);
+    return () => {
+      window.removeEventListener("resize", medir);
+      window.removeEventListener("orientationchange", medir);
+      window.visualViewport?.removeEventListener("resize", medir);
+    };
   }, []);
   // Total de simulados finalizados (exibido no resultado)
   const [concluidos, setConcluidos] = useState(0);
@@ -1112,26 +1126,52 @@ function SimuladoPage() {
   // a mesma altura real, a densidade nao relaxa no zoom.
   const larguraFisica = viewport.w * viewport.dpr;
   const alturaFisica = viewport.h * viewport.dpr;
-  const bonusTela = viewport.w >= 1024
+  const desktopOuZoom = viewport.w >= 1024 || (viewport.mouse && viewport.w >= 768);
+  const bonusTela = desktopOuZoom
     ? (alturaFisica < 560 ? 4 : alturaFisica < 640 ? 3 : alturaFisica < 720 ? 2 : alturaFisica < 820 ? 1 : 0)
       + (alturaFisica < 900 ? 1 : 0)
       + (larguraFisica < 1180 ? 1 : 0)
+      // Zoom alto derruba a largura CSS abaixo do lg: a placa volta
+      // para dentro do cartao e come altura — desce mais um degrau
+      // para A-D continuarem inteiras sem rolagem.
+      + (viewport.w < 1024 ? 1 : 0)
     : 0;
-  const densidade = Math.min(9, densidadeBase + bonusTela);
-  const telaBaixa = viewport.w >= 1024 && alturaFisica < 760;
-  // Curta mantém fonte grande (live); longa desce degrau a degrau até o
-  // mínimo legível (enunciado 12/13,5px, alternativa 11,5/12px).
+  // Celular com placa/imagem (referencia dela): placa grande E A-D
+  // cabendo na tela sem espremer. Desce 1-2 degraus so no celular
+  // (fonte/padding menores, alternativa continua >=52px de toque);
+  // rolagem interna so aparece na questao longa de verdade.
+  const temVisualCelular = Boolean(q?.image_url || q?.placa || questaoQuatroPlacas);
+  const bonusCelular = !desktopOuZoom && viewport.w < 1024 && temVisualCelular
+    ? (viewport.h < 740 ? 2 : 1)
+    : 0;
+  // Escrita grande é prioridade na live: super admin no desktop começa
+  // um degrau maior (fonte/espaço). Se a D ameaçar cortar, o autoajuste
+  // medido abaixo desce degrau até A-D caberem inteiras acima dos
+  // comentários — escrita o maior possível sem cortar nada.
+  const bonusEscritaLive = isSuperAdmin && desktopOuZoom ? -1 : 0;
+  const densidadeEstimada = Math.max(0, Math.min(11, densidadeBase + bonusTela + bonusCelular + bonusEscritaLive));
+  const chaveAjuste = `${q?.id ?? "sem-questao"}:${Math.round(larguraFisica / 40)}x${Math.round(alturaFisica / 40)}:${q?.image_url || q?.placa || questaoQuatroPlacas ? "visual" : "texto"}:${selected === null ? "aberta" : "respondida"}`;
+  const ajusteAtual = ajusteDensidade.chave === chaveAjuste ? ajusteDensidade.valor : 0;
+  const densidade = Math.max(0, Math.min(11, densidadeEstimada + ajusteAtual));
+  const telaBaixa = desktopOuZoom && alturaFisica < 760;
+  // Enunciado um pouco menor (cerca de 8-10%) para sobrar altura para
+  // as opcoes. A-D usam UMA unica classe (optClass) em qualquer
+  // situacao - desktop, celular, live e zoom: nenhuma alternativa
+  // encolhe sozinha, todas ficam legiveis e no mesmo tamanho entre si.
+  // Piso legivel das opcoes: 12px no celular e 12,5px no computador,
+  // mesmo na densidade maxima; quem cede espaco antes e o enunciado,
+  // os respiros e a imagem, nunca uma opcao isolada.
   const stmtClass = ehMaisErradas
-    ? ["text-3xl md:text-4xl", "text-2xl md:text-3xl", "text-xl md:text-2xl", "text-lg md:text-xl", "text-[15px] md:text-lg", "text-sm md:text-base", "text-[13px] md:text-[15px]", "text-[12.5px] md:text-sm", "text-xs md:text-[13px]", "text-xs md:text-xs"][densidade]
-    : ["text-2xl md:text-3xl", "text-xl md:text-2xl", "text-lg md:text-xl", "text-[15px] md:text-lg", "text-sm md:text-base", "text-[13px] md:text-[15px]", "text-[12.5px] md:text-sm", "text-xs md:text-[13.5px]", "text-xs md:text-[12.5px]", "text-xs md:text-xs"][densidade];
+    ? ["text-[28px] md:text-[34px]", "text-[22px] md:text-[28px]", "text-[19px] md:text-[23px]", "text-[17px] md:text-[19px]", "text-[14.5px] md:text-[17px]", "text-[13.5px] md:text-[15.5px]", "text-[12.5px] md:text-[14.5px]", "text-xs md:text-[13.5px]", "text-[11.5px] md:text-[13px]", "text-[11.5px] md:text-[12.5px]", "text-[11.5px] md:text-xs", "text-[11.5px] md:text-xs"][densidade]
+    : ["text-xl md:text-[28px]", "text-[17px] md:text-[22px]", "text-base md:text-[19px]", "text-[14.5px] md:text-[17px]", "text-[13.5px] md:text-[15.5px]", "text-[12.5px] md:text-[14.5px]", "text-xs md:text-[13.5px]", "text-[11.5px] md:text-[13px]", "text-[11.5px] md:text-[12.5px]", "text-[11.5px] md:text-[12.5px]", "text-[11.5px] md:text-xs", "text-[11.5px] md:text-xs"][densidade];
   const optClass = ehMaisErradas
-    ? ["text-xl md:text-2xl", "text-lg md:text-xl", "text-base md:text-lg", "text-[15px] md:text-base", "text-sm md:text-[15px]", "text-[13px] md:text-sm", "text-[12.5px] md:text-[13px]", "text-xs md:text-[12.5px]", "text-[11.5px] md:text-xs", "text-[11px] md:text-[11.5px]"][densidade]
-    : ["text-lg md:text-xl", "text-base md:text-lg", "text-[15px] md:text-base", "text-sm md:text-[15px]", "text-[13px] md:text-sm", "text-[12.5px] md:text-[13px]", "text-xs md:text-[12.5px]", "text-[11.5px] md:text-xs", "text-[11px] md:text-[11.5px]", "text-[11px] md:text-[11px]"][densidade];
+    ? ["text-xl md:text-2xl", "text-lg md:text-xl", "text-base md:text-lg", "text-[15px] md:text-base", "text-sm md:text-[15px]", "text-[13px] md:text-sm", "text-[12.5px] md:text-[13px]", "text-[12.5px] md:text-[12.5px]", "text-[12.5px] md:text-[12.5px]", "text-xs md:text-[12.5px]", "text-xs md:text-[12.5px]", "text-xs md:text-[12.5px]"][densidade]
+    : ["text-[17px] md:text-xl", "text-[15px] md:text-lg", "text-sm md:text-base", "text-sm md:text-[15.5px]", "text-[13.5px] md:text-[14.5px]", "text-[13px] md:text-[13.5px]", "text-[12.5px] md:text-[13px]", "text-[12.5px] md:text-[12.5px]", "text-[12.5px] md:text-[12.5px]", "text-xs md:text-[12.5px]", "text-xs md:text-[12.5px]", "text-xs md:text-[12.5px]"][densidade];
   const stmtLeading = densidade >= 6 ? "leading-[1.22]" : densidade >= 4 ? "leading-[1.28]" : densidade >= 2 ? "leading-[1.36]" : "leading-[1.45]";
   const optLeading = densidade >= 6 ? "leading-[1.2]" : densidade >= 4 ? "leading-[1.26]" : densidade >= 2 ? "leading-[1.34]" : "leading-[1.45]";
-  const optGapClass = ["mt-4 gap-2.5 md:mt-6 md:gap-3", "mt-3.5 gap-2 md:mt-5 md:gap-2.5", "mt-3 gap-2 md:mt-4 md:gap-2", "mt-2.5 gap-1.5 md:mt-3 md:gap-1.5", "mt-2 gap-1.5 md:mt-2.5 md:gap-1.5", "mt-1.5 gap-1 md:mt-2 md:gap-1", "mt-1.5 gap-1 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-1 md:gap-0.5"][densidade];
-  const optPadClass = ["px-4 py-3 md:px-[18px] md:py-3.5", "px-4 py-2.5 md:px-[18px] md:py-3", "px-3.5 py-2 md:px-4 md:py-2.5", "px-3 py-1.5 md:px-3.5 md:py-2", "px-3 py-1 md:px-3.5 md:py-1.5", "px-2.5 py-1 md:px-3 md:py-1", "px-2.5 py-0.5 md:px-3 md:py-1", "px-2 py-0.5 md:px-2.5 md:py-0.5", "px-2 py-0.5 md:px-2.5 md:py-0.5", "px-2 py-0 md:px-2.5 md:py-0.5"][densidade];
-  const optMinHClass = densidade >= 3 ? "min-h-0" : "min-h-[52px]";
+  const optGapClass = ["mt-3 gap-2 md:mt-6 md:gap-3", "mt-2.5 gap-1.5 md:mt-5 md:gap-2.5", "mt-2.5 gap-1.5 md:mt-4 md:gap-2", "mt-2.5 gap-1.5 md:mt-3 md:gap-1.5", "mt-2 gap-1.5 md:mt-2.5 md:gap-1.5", "mt-1.5 gap-1 md:mt-2 md:gap-1", "mt-1.5 gap-1 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5"][densidade];
+  const optPadClass = ["px-4 py-3 md:px-[18px] md:py-3.5", "px-4 py-2.5 md:px-[18px] md:py-3", "px-3.5 py-2 md:px-4 md:py-2.5", "px-3 py-1.5 md:px-3.5 md:py-2", "px-3 py-1 md:px-3.5 md:py-1.5", "px-2.5 py-1 md:px-3 md:py-1", "px-2.5 py-0.5 md:px-3 md:py-1", "px-2 py-0.5 md:px-2.5 md:py-0.5", "px-2 py-0.5 md:px-2.5 md:py-0.5", "px-2 py-0 md:px-2.5 md:py-0.5", "px-2 py-0 md:px-2 md:py-0.5", "px-1.5 py-0 md:px-2 md:py-0"][densidade];
+  const optMinHClass = densidade >= 8 ? "min-h-[40px]" : densidade >= 5 ? "min-h-[44px]" : "min-h-[48px]";
   const letraClass = densidade >= 6
     ? "w-6 h-6 md:w-7 md:h-7 text-[11px] md:text-xs"
     : densidade >= 4
@@ -1139,13 +1179,88 @@ function SimuladoPage() {
       : densidade >= 2
         ? "w-8 h-8 md:w-9 md:h-9 text-sm"
         : "w-9 h-9 md:w-10 md:h-10 text-sm md:text-base";
-  // No celular, questão longa ganha espaço da imagem (palco continua fixo).
-  const imgMobileClass = ["h-[168px]", "h-[152px]", "h-[132px]", "h-[112px]", "h-[96px]", "h-[80px]", "h-[68px]", "h-[56px]", "h-[48px]", "h-[44px]"][densidade];
+  // No celular, a imagem aproveita a largura útil da tela (altura pela
+  // largura, não fixa pequena): questão longa reduz um pouco, mas sem
+  // virar selinho no meio com sobra dos lados. A rolagem interna do
+  // cartão alcança A–D inteiras, então imagem maior não corta a D.
+  // Altura tambem limitada pela altura da tela (dvh): em celular baixo
+  // a placa continua grande, mas nao empurra a D para fora; em celular
+  // alto ela cresce pela largura. Questao longa reduz e rola por dentro.
+  // Flexivel: placa/imagem o maior possivel (teto por largura/altura da
+  // tela), encolhendo ate o minimo para A-D caberem sem rolar; so a
+  // questao longa passa do minimo e usa a rolagem interna.
+  const imgMobileClass = [
+    "min-h-[128px] max-h-[min(64vw,34dvh,288px)]", "min-h-[124px] max-h-[min(62vw,33dvh,280px)]", "min-h-[120px] max-h-[min(58vw,31dvh,264px)]",
+    "min-h-[116px] max-h-[min(54vw,29dvh,248px)]", "min-h-[112px] max-h-[min(50vw,27dvh,232px)]", "min-h-[108px] max-h-[min(46vw,25dvh,216px)]",
+    "min-h-[100px] max-h-[min(43vw,23dvh,204px)]", "min-h-[94px] max-h-[min(40vw,22dvh,196px)]", "min-h-[88px] max-h-[min(38vw,21dvh,188px)]",
+    "min-h-[84px] max-h-[min(36vw,20dvh,180px)]", "min-h-[80px] max-h-[min(34vw,19dvh,172px)]", "min-h-[76px] max-h-[min(32vw,18dvh,164px)]",
+  ][densidade];
+  // Placa/imagem quadrada com teto pela MESMA caixa do celular: sem
+  // isto, em questao longa (densidade alta) a placa continuava com
+  // 32dvh e o overflow-hidden cortava a parte de baixo dela. No
+  // desktop o teto e pela altura da tela (zoom/tela baixa): a placa
+  // encolhe inteira, nunca corta.
+  const tetoVisualClass = [
+    "w-[min(60vw,32dvh,272px)]", "w-[min(58vw,31dvh,264px)]", "w-[min(54vw,29dvh,248px)]",
+    "w-[min(50vw,27dvh,232px)]", "w-[min(46vw,25dvh,216px)]", "w-[min(42vw,23dvh,200px)]",
+    "w-[min(39vw,21dvh,188px)]", "w-[min(36vw,20dvh,180px)]", "w-[min(34vw,19dvh,172px)]",
+    "w-[min(32vw,18dvh,164px)]", "w-[min(30vw,17dvh,156px)]", "w-[min(28vw,16dvh,148px)]",
+  ][densidade];
+  const tetoVisualDesktopClass = "lg:w-[min(100%,18rem,calc(100dvh-14rem))]";
+  // Placa SVG tem tamanho fixo em px: encolhe com a densidade/tela.
+  const tamanhoPlacaSvg = Math.round(Math.max(104, Math.min(
+    230, viewport.h * 0.36, viewport.w * 0.6,
+    [256, 248, 232, 216, 200, 184, 172, 164, 156, 148, 140, 132][densidade] - 32,
+  )));
+  // Imagem dentro da alternativa tambem encolhe na densidade alta,
+  // senao ela sozinha estoura o botao e corta a D.
+  const optImgClass = densidade >= 6
+    ? "[&_img]:max-h-10 md:[&_img]:max-h-12"
+    : densidade >= 4
+      ? "[&_img]:max-h-12 md:[&_img]:max-h-14"
+      : "";
   // Cartão/topo/ações também compactam nas questões grandes.
-  const cardPadClass = densidade >= 6 ? "p-2.5 sm:p-3" : densidade >= 4 ? "p-3 sm:p-4" : "p-4 sm:p-5";
+  const cardPadClass = densidade >= 6 ? "p-2.5 sm:p-3" : densidade >= 4 ? "p-3 sm:p-4" : "p-3 sm:p-5";
   const conteudoPbClass = densidade >= 6 ? "pb-1.5 md:pb-2" : densidade >= 4 ? "pb-2.5 md:pb-3" : "pb-4 md:pb-5";
   const topoMbClass = densidade >= 6 ? "mb-1.5 md:mb-2" : densidade >= 4 ? "mb-2 md:mb-2.5" : "mb-3 md:mb-4";
-  const acoesClass = densidade >= 6 ? "mt-2 pt-2" : densidade >= 4 ? "mt-2.5 pt-2.5" : "mt-4 pt-3.5";
+  const acoesClass = densidade >= 6 ? "mt-2 pt-2" : densidade >= 4 ? "mt-2 pt-2 lg:mt-2.5 lg:pt-2.5" : "mt-2 pt-2 lg:mt-4 lg:pt-3.5";
+
+  // Mede o conteúdo já desenhado no computador/live. Se qualquer
+  // alternativa estourar a própria caixa ou a D passar do limite do
+  // conteúdo, desce um degrau. Se sobrar bastante altura (zoom 90%),
+  // sobe um degrau para a escrita ficar maior e legível. Densidade que
+  // já cortou nesta questão/tela não é tentada de novo (sem oscilar).
+  useLayoutEffect(() => {
+    if (!q || showResult || !desktopOuZoom) return;
+    const conteudo = conteudoQuestaoRef.current;
+    const opcoes = opcoesQuestaoRef.current;
+    if (!conteudo || !opcoes) return;
+    const botoes = Array.from(opcoes.querySelectorAll<HTMLButtonElement>("button"));
+    if (botoes.length === 0) return;
+    const limite = conteudo.getBoundingClientRect().bottom;
+    const cortou = conteudo.scrollHeight > conteudo.clientHeight + 2
+      || conteudo.scrollWidth > conteudo.clientWidth + 2
+      || botoes.some((b) => b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 2 || b.getBoundingClientRect().bottom > limite + 2);
+    if (cortou && densidade < 11) {
+      densidadesQueCortaramRef.current.add(`${chaveAjuste}:${densidade}`);
+      setAjusteDensidade({ chave: chaveAjuste, valor: ajusteAtual + 1 });
+      return;
+    }
+    // Sobra de verdade: scrollHeight nunca e menor que clientHeight,
+    // entao medir pelo conteudo (letra/texto/imagem) + padding. Sem
+    // isto a escrita nunca crescia no zoom 90% mesmo sobrando tela.
+    const sobraNosBotoes = botoes.reduce((soma, b) => {
+      const estilo = window.getComputedStyle(b);
+      const padding = parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom);
+      const conteudoBotao = Math.max(0, ...Array.from(b.children).map((c) => c.getBoundingClientRect().height));
+      return soma + Math.max(0, b.clientHeight - conteudoBotao - padding);
+    }, 0);
+    const candidata = densidade - 1;
+    if (!cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 72
+      && !densidadesQueCortaramRef.current.has(`${chaveAjuste}:${candidata}`)) {
+      setAjusteDensidade({ chave: chaveAjuste, valor: ajusteAtual - 1 });
+    }
+  }, [q?.id, index, selected, showResult, viewport.w, viewport.h, viewport.dpr, desktopOuZoom, chaveAjuste, ajusteAtual, densidade]);
 
   const videoAtual = q ? normalizarVideoQuestao(videosQuestoes.get(q.id) ?? q.video_url) : null;
   async function gravarVideoQuestao(url: string | null, fonte?: "upload" | "link") {
@@ -1212,10 +1327,36 @@ function SimuladoPage() {
   // Aluna vê só placa/imagem + questão. Painel de números acertou/errou
   // é só da super admin na live (isSuperAdmin já exclui Ver como Usuária).
   const mostrarPainelNumeros = isSuperAdmin;
+  // Desktop (pedido dela): com imagem, placa à esquerda e questão +
+  // opções LARGAS à direita; sem imagem, nada de lateral vazia com logo
+  // roubando o meio — questão + opções crescem até encostar no gabarito.
+  // O gabarito é uma coluna lateral MÍNIMA (204px), só na live/super
+  // admin. Usuária (e Ver como Usuária) não tem coluna de gabarito:
+  // questão ocupa toda a largura que sobra.
+  const gabaritoLateralMinimo = mostrarPainelNumeros;
+  // Questão longa na live: a IMAGEM encolhe (28% -> 24% -> 20%) para a
+  // escrita ficar bem visível e larga, em vez de encolher a fonte.
+  // 4 placas não encolhem: ali a imagem É a alternativa.
+  const colunaImagemLiveClass = questaoQuatroPlacas || densidade <= 3
+    ? "lg:grid-cols-[minmax(260px,28%)_minmax(0,1fr)_204px]"
+    : densidade <= 6
+      ? "lg:grid-cols-[minmax(230px,24%)_minmax(0,1fr)_204px]"
+      : "lg:grid-cols-[minmax(200px,20%)_minmax(0,1fr)_204px]";
+  const gradePalcoClass = hasVisual
+    ? gabaritoLateralMinimo
+      ? colunaImagemLiveClass
+      : densidade <= 3
+        ? "lg:grid-cols-[minmax(280px,30%)_minmax(0,1fr)]"
+        : densidade <= 6
+          ? "lg:grid-cols-[minmax(240px,26%)_minmax(0,1fr)]"
+          : "lg:grid-cols-[minmax(210px,22%)_minmax(0,1fr)]"
+    : gabaritoLateralMinimo
+      ? "lg:grid-cols-[minmax(0,1fr)_204px]"
+      : "lg:grid-cols-[minmax(0,1fr)]";
   const visualQuestao = questaoQuatroPlacas && q ? (
     // 4 placas A-D na lateral (computador) / 2x2 compacto (celular):
     // clicar na placa seleciona a alternativa; nome só depois de responder.
-    <div className="grid h-full max-h-full w-full max-w-[300px] grid-cols-2 gap-2 lg:max-w-[440px] lg:gap-3">
+    <div className={`grid max-h-full grid-cols-2 gap-2 lg:gap-3 ${tetoVisualClass} lg:w-[min(100%,calc(100dvh-15rem))] lg:max-w-full`}>
       {q.options.map((rotulo, i) => {
         const img = q.option_images?.[i];
         const tarja = q.option_tarjas?.[i];
@@ -1255,34 +1396,34 @@ function SimuladoPage() {
       <img
         src={q.image_url}
         alt="cena da questão"
-        className="aspect-[4/3] max-h-full w-full max-w-[420px] rounded-2xl border border-border object-contain lg:max-w-none"
+        className="h-full max-h-full w-full max-w-full rounded-2xl border border-border object-contain"
       />
     ) : ehPlacaSemNome(q.image_url) ? (
       // 1 placa turística/serviço: grande, tarja cobrindo o nome.
-      <span className="block aspect-square max-h-full w-40 max-w-[55vw] rounded-2xl bg-white p-2 lg:w-72">
+      <span className={`block aspect-square max-h-full max-w-full rounded-2xl bg-white p-2 ${tetoVisualClass} ${tetoVisualDesktopClass}`}>
         <ImagemPlacaSemNome src={q.image_url} alt="placa de atrativo turístico" preencher />
       </span>
     ) : (
       // 1 placa: grande na lateral, escala dinâmica sem cortar.
-      <span className="block max-h-full w-40 max-w-[55vw] rounded-2xl bg-white p-2 lg:w-72">
+      <span className={`block aspect-square max-h-full max-w-full rounded-2xl bg-white p-2 ${tetoVisualClass} ${tetoVisualDesktopClass}`}>
         <PlacaAlternativaImagem src={q.image_url} alt="placa da questão" />
       </span>
     )
   ) : q?.placa ? (
-    <Placa id={q.placa} size={230} />
+    <Placa id={q.placa} size={tamanhoPlacaSvg} />
   ) : null;
 
   return (
     <div
-      className={`relative mx-auto w-full max-w-[1180px] overflow-x-clip lg:overflow-visible bg-background text-foreground px-2 md:px-3 pt-2 pb-4 ${telaBaixa ? "md:pt-2 md:pb-3 lg:pb-3" : "md:pt-6 md:pb-10 lg:pb-10"} ${mostrarPainelNumeros ? "lg:pb-[15dvh]" : ""} flex flex-col ${
+      className={`relative mx-auto w-full max-w-[min(97vw,1540px)] overflow-x-clip lg:overflow-visible bg-background text-foreground px-2 md:px-3 pt-2 pb-4 ${telaBaixa ? "md:pt-2 md:pb-3 lg:pb-3" : "md:pt-6 md:pb-10 lg:pb-10"} ${mostrarPainelNumeros ? "lg:pb-[clamp(72px,12dvh,140px)]" : ""} flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
-          : telaBaixa ? "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1rem)]" : "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-3.5rem)] lg:max-h-[860px]"
+          : telaBaixa ? "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1rem)]" : "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1.5rem)]"
       }`}
     >
       {/* Topo igual à referência: marca, selo do simulado, tempo,
           progresso e Finalizar — funções de sempre, só o visual mudou */}
-      <div className={`flex flex-wrap items-center gap-2 sm:gap-3 rounded-2xl border border-border bg-card px-3 ${telaBaixa ? "py-1.5" : "py-2.5"} text-card-foreground shadow-sm shrink-0`}>
+      <div className={`flex flex-nowrap items-center gap-2 sm:gap-3 rounded-2xl border border-border bg-card px-2.5 sm:px-3 ${telaBaixa ? "py-1.5" : "py-1.5 lg:py-2.5"} text-card-foreground shadow-sm shrink-0`}>
         <button
           onClick={() => navigate({ to: "/app" })}
           aria-label="Voltar"
@@ -1292,29 +1433,29 @@ function SimuladoPage() {
         </button>
         <span className="flex items-center gap-2 min-w-0">
           <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" />
-          <span className="leading-none">
+          <span className="hidden leading-none sm:block">
             <span className="block text-[15px] font-black tracking-tight">Kit CNH</span>
             <span className="block text-[11px] font-semibold text-muted-foreground">Fora da Caixinha</span>
           </span>
         </span>
         {!showResult && questions.length > 0 && (
           <>
-            <span className="hidden md:inline-flex max-w-[16rem] truncate rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">
+            <span className="hidden lg:inline-flex max-w-[16rem] truncate rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">
               {simModeLabel(mode)} • Primeira habilitação
             </span>
-            <span className="ml-auto rounded-full bg-[#E61C6E] px-4 py-2 text-sm font-black uppercase tracking-wide text-white shadow-sm">Questão {Math.min(index + 1, questions.length)} de {questions.length}</span>
+            <span className="ml-auto shrink-0 rounded-full bg-[#E61C6E] px-2.5 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm sm:px-4 sm:py-2 sm:text-sm">Questão {Math.min(index + 1, questions.length)} de {questions.length}</span>
             <button
               type="button"
               onClick={handleFinishEarly}
-              className="rounded-xl bg-pink-600 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-pink-700 sm:px-4 sm:text-sm"
+              className="shrink-0 rounded-xl bg-pink-600 px-2.5 py-2 text-[11px] font-extrabold text-white shadow-sm transition hover:bg-pink-700 sm:px-4 sm:text-sm"
             >
               Finalizar Simulado
             </button>
           </>
         )}
       </div>
-      {!showResult && questions.length > 0 && (
-        <div className="flex items-center gap-3 px-1 py-2 lg:hidden" aria-hidden="true">
+      {!showResult && questions.length > 0 && !desktopOuZoom && (
+        <div className="hidden items-center gap-3 px-1 py-1.5 min-[800px]:flex lg:hidden" aria-hidden="true">
           <span className="flex flex-1 items-center justify-between">
             {questions.map((_, i) => (
               <span
@@ -1362,18 +1503,17 @@ function SimuladoPage() {
 
       {!showResult ? (
         <>
-        <div className="grid flex-1 min-h-0 gap-2.5 lg:items-stretch lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)]">
-          {/* Coluna da imagem SEMPRE reservada: questão só escrita ocupa o
-              mesmo tamanho da questão com placa/imagem. */}
-          <aside className="hidden min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-3 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
+        <div className={`grid flex-1 min-h-0 gap-2.5 lg:items-stretch ${gradePalcoClass}`}>
+          {/* Coluna da imagem só quando há imagem/placa. Sem imagem no
+              desktop, a questão toma o meio inteiro (sem lateral vazia). */}
+          {hasVisual && (
+          <aside className="hidden min-h-0 min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-3 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
             <div className="flex flex-1 min-h-0 items-center justify-center overflow-hidden">
-              {hasVisual ? visualQuestao : (
-                <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="w-40 max-w-[60%] object-contain opacity-25" />
-              )}
+              {visualQuestao}
             </div>
-            <p className="mt-3 text-center text-xs font-semibold text-muted-foreground">
-              {hasVisual ? `Imagem da questão ${Math.min(index + 1, questions.length)}` : "Questão de leitura"}
-              {hasVisual && q.image_url && (
+            <p className="mt-3 text-center text-xs font-semibold text-muted-foreground [@media(max-height:640px)]:hidden">
+              {`Imagem da questão ${Math.min(index + 1, questions.length)}`}
+              {q.image_url && (
                 <>
                   {" · "}
                   <a href={q.image_url} target="_blank" rel="noreferrer" className="font-bold text-pink-600 underline underline-offset-2 dark:text-pink-300">
@@ -1383,6 +1523,7 @@ function SimuladoPage() {
               )}
             </p>
           </aside>
+          )}
           <main className="flex min-w-0 min-h-0 flex-col">
             <AnimatePresence mode="wait">
               <motion.div
@@ -1397,10 +1538,10 @@ function SimuladoPage() {
                     CELULAR rola por dentro (arrastar com o dedo alcança as
                     alternativas); COMPUTADOR/LIVE sem rolagem, tamanho fixo
                     e questão cabendo como aprovado. */}
-                <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain touch-pan-y pr-0.5 lg:overflow-hidden ${conteudoPbClass}`}>
+                <div ref={conteudoQuestaoRef} className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain touch-pan-y [scrollbar-gutter:stable] pr-0.5 lg:overflow-hidden lg:[scrollbar-gutter:auto] ${conteudoPbClass}`}>
                   {/* Topo do cartão: selo da categoria à esquerda, contador à direita */}
                   <div className={`${topoMbClass} flex shrink-0 flex-wrap items-center gap-2`}>
-                    <span className="group relative rounded-full bg-[#E61C6E] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white">
+                    <span className={`group relative rounded-full bg-[#E61C6E] font-black uppercase tracking-wide text-white ${densidade >= 8 ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs"}`}>
                       Questão {Math.min(index + 1, questions.length)} de {questions.length}
                       {isSuperAdmin && (
                         <span className="pointer-events-none absolute left-0 top-[calc(100%+8px)] z-40 hidden max-h-64 w-[min(18rem,calc(100vw-4rem))] overflow-hidden rounded-2xl border border-amber-400/50 bg-background p-4 text-left normal-case tracking-normal shadow-2xl group-hover:block">
@@ -1417,7 +1558,7 @@ function SimuladoPage() {
                       <button type="button" onClick={toggleMarked} aria-pressed={marcadaAtual}
                         aria-label={marcadaAtual ? "Questão marcada para revisão — tocar para desmarcar" : "Marcar questão para revisão"}
                         title={marcadaAtual ? "Marcada para revisão" : "Marcar para revisão"}
-                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border transition ${marcadaAtual ? "border-amber-400 bg-amber-400 text-amber-950 shadow-sm" : "border-border bg-background text-foreground hover:border-amber-400 hover:text-amber-600"}`}>
+                        className={`grid ${densidade >= 8 ? "h-8 w-8" : "h-10 w-10"} shrink-0 place-items-center rounded-full border transition ${marcadaAtual ? "border-amber-400 bg-amber-400 text-amber-950 shadow-sm" : "border-border bg-background text-foreground hover:border-amber-400 hover:text-amber-600"}`}>
                         <Flag className={`h-5 w-5 ${marcadaAtual ? "fill-amber-950" : ""}`} aria-hidden="true" />
                       </button>
                       {isSuperAdmin && (
@@ -1478,20 +1619,20 @@ function SimuladoPage() {
                     </div>
                   )}
 
-                  <h2 className={`min-h-0 shrink-0 break-words font-extrabold text-foreground ${stmtLeading} ${stmtClass} `}>
+                  <h2 className={`min-h-0 shrink-0 break-words [overflow-wrap:anywhere] font-extrabold text-foreground ${stmtLeading} ${stmtClass} `}>
                     {q.statement}
                   </h2>
 
                   {/* Imagem da questão: no celular dentro do cartão (referência);
                       no computador na coluna da esquerda, sem duplicar na tela */}
-                  <div className={`mt-2 flex ${imgMobileClass} shrink-0 items-center justify-center overflow-hidden lg:hidden`}>
+                  <div className={`mt-1.5 flex w-full flex-1 ${imgMobileClass} items-center justify-center overflow-hidden lg:hidden`}>
                     {hasVisual ? visualQuestao : (
                       <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-24 object-contain opacity-25" />
                     )}
                   </div>
 
                   {/* Options — botões de vidro bem espaçados */}
-                  <div className={`${optGapClass} flex min-h-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:justify-between`}>
+                  <div ref={opcoesQuestaoRef} className={`${optGapClass} flex min-h-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:justify-between`}>
                     {q.options.map((opt, i) => {
                       const isSel = selected === i;
                       const isCorrect = i === q.correctIndex;
@@ -1510,7 +1651,7 @@ function SimuladoPage() {
                           onClick={() => pick(i)}
                           disabled={selected !== null}
                           aria-pressed={isSel}
-                          className={`flex min-h-[52px] shrink-0 lg:min-h-0 lg:shrink lg:flex-1 w-full text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
+                          className={`flex ${optMinHClass} shrink-0 lg:min-h-0 lg:shrink lg:flex-1 w-full text-left ${optPadClass} rounded-[16px] border-[1.5px] transition-colors duration-150 flex items-center ${densidade >= 6 ? "gap-2" : densidade >= 4 ? "gap-2.5" : "gap-3 md:gap-3.5"} shadow-none ${
                             state === "correct"
                               ? "border-[#22c55e] bg-[#dcfce7] text-[#052e16]"
                               : state === "wrong"
@@ -1533,7 +1674,7 @@ function SimuladoPage() {
                           >
                             {LETTERS[i]}
                           </div>
-                          <span className={`min-w-0 flex-1 break-words font-bold ${optLeading} ${optClass}`}>
+                          <span className={`min-w-0 flex-1 break-words [overflow-wrap:anywhere] font-bold ${optLeading} ${optClass} ${optImgClass}`}>
                             {!questaoQuatroPlacas && q.option_images?.[i] && <OptionImage src={q.option_images[i]!} />}
                             {questaoQuatroPlacas && !reveal ? `Placa ${LETTERS[i]}` : opt}
                           </span>
@@ -1575,7 +1716,7 @@ function SimuladoPage() {
                     disabled={index <= 0}
                     aria-label="Questão anterior"
                     title="Questão anterior"
-                    className={`grid ${telaBaixa ? "min-h-[40px]" : "min-h-[52px]"} w-16 shrink-0 place-items-center rounded-xl border border-border bg-background text-foreground transition hover:border-pink-400 disabled:opacity-40`}
+                    className={`grid ${telaBaixa ? "min-h-[40px]" : "min-h-[44px] lg:min-h-[52px]"} w-16 shrink-0 place-items-center rounded-xl border border-border bg-background text-foreground transition hover:border-pink-400 disabled:opacity-40`}
                   >
                     <ChevronLeft className="h-8 w-8" aria-hidden="true" />
                   </button>
@@ -1585,7 +1726,7 @@ function SimuladoPage() {
                     disabled={selected === null}
                     aria-label={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"}
                     title={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"}
-                    className={`grid ${telaBaixa ? "min-h-[40px]" : "min-h-[52px]"} shrink-0 place-items-center rounded-xl bg-pink-600 text-white shadow-sm transition hover:bg-pink-700 disabled:opacity-50 ${index + 1 >= questions.length ? "px-5 text-base font-extrabold" : "w-16"}`}
+                    className={`grid ${telaBaixa ? "min-h-[40px]" : "min-h-[44px] lg:min-h-[52px]"} shrink-0 place-items-center rounded-xl bg-pink-600 text-white shadow-sm transition hover:bg-pink-700 disabled:opacity-50 ${index + 1 >= questions.length ? "px-5 text-base font-extrabold" : "w-16"}`}
                   >
                     {index + 1 >= questions.length ? "Ver resultado" : <ChevronRight className="h-8 w-8" aria-hidden="true" />}
                   </button>
@@ -1593,12 +1734,11 @@ function SimuladoPage() {
               </motion.div>
             </AnimatePresence>
           </main>
-          {/* Gabarito lateral restaurado (computador/live): mapa clicável +
-              balão da resposta comentada, sem tirar o visual novo nem a
-              cartinha. Aluna só abre balão de questão já respondida;
-              super admin abre qualquer uma para comentar na live. */}
-          {mostrarPainelNumeros && (
-          <aside className="absolute left-[calc(100%+12px)] top-[5.5rem] hidden h-[calc(100%-7rem)] w-[320px] min-[1870px]:block" aria-label="Grade de questões fora do recorte da live">
+          {/* Gabarito lateral MÍNIMO (204px), só live/super admin, com
+              ou sem imagem: questão + opções crescem até encostar nele.
+              Usuária não renderiza esta coluna. */}
+          {gabaritoLateralMinimo && (
+          <aside className="hidden min-h-0 min-w-0 lg:block" aria-label="Gabarito lateral da live">
             <QuestionNavigation
               questions={questions}
               answers={answers}
@@ -1607,17 +1747,18 @@ function SimuladoPage() {
               marked={marked}
               onNavigate={goToQuestion}
               showGabaritoHover={isSuperAdmin}
+              compacto
             />
           </aside>
           )}
         </div>
-        {mostrarPainelNumeros && (
-        <div className="mt-3 lg:hidden">
+        {mostrarPainelNumeros && !desktopOuZoom && (
+        <div className="mt-2 shrink-0 lg:hidden">
           <button
             type="button"
             onClick={() => setShowGrade((v) => !v)}
             aria-expanded={showGrade}
-            className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-left text-sm font-bold text-card-foreground shadow-sm"
+            className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-2 text-left text-xs font-bold text-card-foreground shadow-sm"
           >
             <span>
               Ver grade de questões ({Math.min(index + 1, questions.length)}/{questions.length} · {respondidas} respondidas, {marked.length} revisão)
@@ -1749,6 +1890,7 @@ function QuestionNavigation({
   marked = [],
   onNavigate,
   showGabaritoHover = false,
+  compacto = false,
 }: {
   questions: Question[];
   answers: (number | null)[];
@@ -1758,6 +1900,8 @@ function QuestionNavigation({
   onNavigate: (target: number) => void;
   /** Só super admin (live): passar o mouse mostra gabarito + explicação simples. */
   showGabaritoHover?: boolean;
+  /** Coluna lateral mínima da live (204px): números menores, sem roubar a questão. */
+  compacto?: boolean;
 }) {
   const respondidas = questions.filter((_, i) => answers[i] !== null && answers[i] !== undefined).length;
   const [balao, setBalao] = useState<number | null>(null);
@@ -1768,10 +1912,10 @@ function QuestionNavigation({
   // rola a tela da live (onNavigate fica para as setinhas).
   void onNavigate;
   return (
-    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-[24px] border border-border bg-card p-3.5 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
+    <section className={`flex h-full min-h-0 flex-col overflow-hidden rounded-[24px] border border-border bg-card text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] ${compacto ? "p-2.5" : "p-3.5"}`}>
       <div className="shrink-0">
-        <p className="mb-3 text-sm font-black">Painel de Navegação ({questions.length} Questões)</p>
-        <div className="grid grid-cols-6 gap-2">
+        <p className={compacto ? "mb-2 text-xs font-black" : "mb-3 text-sm font-black"}>{compacto ? `Gabarito · ${questions.length}` : `Painel de Navegação (${questions.length} Questões)`}</p>
+        <div className={compacto ? "grid grid-cols-5 gap-1.5" : "grid grid-cols-6 gap-2"}>
           {questions.map((question, questionIndex) => {
             const isCurrent = questionIndex === currentIndex;
             const answer = answers[questionIndex];
@@ -1802,7 +1946,7 @@ function QuestionNavigation({
                 onClick={() => setBalao((atual) => (atual === questionIndex ? null : podeVerBalao(questionIndex) ? questionIndex : null))}
                 aria-label={`Questão ${questionIndex + 1}: ${status}${isMarked ? ", marcada para revisão" : ""}`}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`relative aspect-square min-h-10 w-full rounded-[10px] border text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
+                className={`relative aspect-square w-full rounded-[10px] border font-bold transition ${compacto ? "min-h-8 text-xs" : "min-h-10 text-sm"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
               >
                 {questionIndex + 1}
                 {isMarked && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-400" aria-hidden="true" />}
@@ -1818,7 +1962,7 @@ function QuestionNavigation({
           rodapé, não vaza do palco e não arrasta a tela da live). A
           caixinha é curta e a rolagem é só dentro dela. */}
       <div
-        className="mt-3 flex min-h-[132px] max-h-[300px] flex-1 flex-col overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-card p-3.5 text-left"
+        className={`flex flex-1 flex-col overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-card text-left ${compacto ? "mt-2 min-h-[96px] p-2.5" : "mt-3 min-h-[132px] max-h-[300px] p-3.5"}`}
         role={questaoBalao && balao !== null ? "dialog" : undefined}
         aria-label={questaoBalao && balao !== null ? `Resposta comentada da questão ${balao + 1}` : undefined}
       >
@@ -1828,7 +1972,7 @@ function QuestionNavigation({
               <p className="text-xs font-black uppercase tracking-wide text-pink-600 dark:text-pink-300">🔒 Só você · Gabarito escondido · Questão {balao + 1}</p>
               <button type="button" onClick={() => setBalao(null)} aria-label="Fechar gabarito comentado" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-background"><X className="h-4 w-4" /></button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+            <div className="min-h-0 flex-1 overflow-hidden pr-1">
               <BalaoSeguro rotulo="resposta comentada">
                 {indiceCorretoSeguro(questaoBalao) >= 0 ? (
                   <p className="mt-1.5 text-sm font-black text-success">✅ {LETTERS[indiceCorretoSeguro(questaoBalao)]}) {opcoesSeguras(questaoBalao)[indiceCorretoSeguro(questaoBalao)]}</p>
@@ -1850,17 +1994,19 @@ function QuestionNavigation({
         )}
       </div>
 
-      <div className="mt-4 flex shrink-0 flex-wrap gap-x-3 gap-y-1.5 border-t border-border pt-3 text-xs font-semibold text-muted-foreground">
+      <div className={`flex shrink-0 flex-wrap gap-x-3 gap-y-1.5 border-t border-border font-semibold text-muted-foreground ${compacto ? "mt-2 pt-2 text-[11px]" : "mt-4 pt-3 text-xs"}`}>
         <span>✓ {respondidas} Respondidas</span>
         <span>⚑ {marked.length} Revisão</span>
         <span>◷ {Math.max(0, questions.length - respondidas)} Pendentes</span>
       </div>
+      {!compacto && (
       <div className="mt-2 flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#22c55e]" /> Acertou</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#e11d48]" /> Errou</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-pink-600" /> Atual</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Revisão</span>
       </div>
+      )}
     </section>
   );
 }
