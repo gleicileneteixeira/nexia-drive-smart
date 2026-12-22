@@ -131,7 +131,7 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
     );
     if (entErr) {
       if (/user_entitlements|relation|schema cache/i.test(entErr.message)) {
-        throw new Error("A tabela de pacotes ainda não existe no banco — cole o SQL da oferta no Supabase antes de conceder sorteio.");
+        throw new Error(`Tabela de liberações (user_entitlements) existe, mas o servidor não conseguiu gravar nela: ${entErr.message}. Confira permissões/GRANT no Supabase.`);
       }
       throw new Error(entErr.message);
     }
