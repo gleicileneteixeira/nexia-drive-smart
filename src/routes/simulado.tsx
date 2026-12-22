@@ -1214,10 +1214,10 @@ function SimuladoPage() {
   // os respiros e a imagem, nunca uma opcao isolada.
   const stmtClass = ehMaisErradas
     ? ["text-[28px] md:text-[34px] lg:text-[36px]", "text-[22px] md:text-[28px] lg:text-[30px]", "text-[19px] md:text-[23px] lg:text-[25px]", "text-[17px] md:text-[19px] lg:text-[21px]", "text-[14.5px] md:text-[17px] lg:text-[18.5px]", "text-[13.5px] md:text-[15.5px] lg:text-[17px]", "text-[12.5px] md:text-[14.5px] lg:text-[16px]", "text-xs md:text-[13.5px] lg:text-[15px]", "text-[11.5px] md:text-[13px] lg:text-[14px]", "text-[11.5px] md:text-[12.5px] lg:text-[13.5px]", "text-[11.5px] md:text-xs lg:text-[13px]", "text-[11.5px] md:text-xs lg:text-[13px]"][densidade]
-    : ["text-xl md:text-[28px] lg:text-[31px]", "text-[17px] md:text-[22px] lg:text-[24px]", "text-base md:text-[19px] lg:text-[21px]", "text-[14.5px] md:text-[17px] lg:text-[18.5px]", "text-[13.5px] md:text-[15.5px] lg:text-[17px]", "text-[12.5px] md:text-[14.5px] lg:text-[16px]", "text-xs md:text-[13.5px] lg:text-[15px]", "text-[11.5px] md:text-[13px] lg:text-[14px]", "text-[11.5px] md:text-[12.5px] lg:text-[13.5px]", "text-[11.5px] md:text-[12.5px] lg:text-[13.5px]", "text-[11.5px] md:text-xs lg:text-[13px]", "text-[11.5px] md:text-xs lg:text-[13px]"][densidade];
+    : ["text-xl md:text-[28px] lg:text-[38px]", "text-[17px] md:text-[22px] lg:text-[30px]", "text-base md:text-[19px] lg:text-[26px]", "text-[14.5px] md:text-[17px] lg:text-[23px]", "text-[13.5px] md:text-[15.5px] lg:text-[21px]", "text-[12.5px] md:text-[14.5px] lg:text-[19px]", "text-xs md:text-[13.5px] lg:text-[17.5px]", "text-[11.5px] md:text-[13px] lg:text-[16px]", "text-[11.5px] md:text-[12.5px] lg:text-[15px]", "text-[11.5px] md:text-[12.5px] lg:text-[14px]", "text-[11.5px] md:text-xs lg:text-[13.5px]", "text-[11.5px] md:text-xs lg:text-[13px]"][densidade];
   const optClass = ehMaisErradas
     ? ["text-xl md:text-2xl lg:text-[26px]", "text-lg md:text-xl lg:text-[22px]", "text-base md:text-lg lg:text-[20px]", "text-[15px] md:text-base lg:text-[18px]", "text-sm md:text-[15px] lg:text-[16.5px]", "text-[13px] md:text-sm lg:text-[15.5px]", "text-[12.5px] md:text-[13px] lg:text-[14.5px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]"][densidade]
-    : ["text-[17px] md:text-xl lg:text-[22px]", "text-[15px] md:text-lg lg:text-[20px]", "text-sm md:text-base lg:text-[18px]", "text-sm md:text-[15.5px] lg:text-[17px]", "text-[13.5px] md:text-[14.5px] lg:text-[16px]", "text-[13px] md:text-[13.5px] lg:text-[15px]", "text-[12.5px] md:text-[13px] lg:text-[14.5px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]"][densidade];
+    : ["text-[17px] md:text-xl lg:text-[30px]", "text-[15px] md:text-lg lg:text-[27px]", "text-sm md:text-base lg:text-[24px]", "text-sm md:text-[15.5px] lg:text-[22px]", "text-[13.5px] md:text-[14.5px] lg:text-[20px]", "text-[13px] md:text-[13.5px] lg:text-[18.5px]", "text-[12.5px] md:text-[13px] lg:text-[17px]", "text-[12.5px] md:text-[12.5px] lg:text-[16px]", "text-[12.5px] md:text-[12.5px] lg:text-[15px]", "text-xs md:text-[12.5px] lg:text-[14px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13px]"][densidade];
   const stmtLeading = densidade >= 6 ? "leading-[1.22]" : densidade >= 4 ? "leading-[1.28]" : densidade >= 2 ? "leading-[1.36]" : "leading-[1.45]";
   const optLeading = densidade >= 6 ? "leading-[1.2]" : densidade >= 4 ? "leading-[1.26]" : densidade >= 2 ? "leading-[1.34]" : "leading-[1.45]";
   const optGapClass = ["mt-3 gap-2 md:mt-6 md:gap-3", "mt-2.5 gap-1.5 md:mt-5 md:gap-2.5", "mt-2.5 gap-1.5 md:mt-4 md:gap-2", "mt-2.5 gap-1.5 md:mt-3 md:gap-1.5", "mt-2 gap-1.5 md:mt-2.5 md:gap-1.5", "mt-1.5 gap-1 md:mt-2 md:gap-1", "mt-1.5 gap-1 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5"][densidade];
@@ -1271,10 +1271,10 @@ function SimuladoPage() {
       ? "[&_img]:max-h-12 md:[&_img]:max-h-14"
       : "";
   // Cartão/topo/ações também compactam nas questões grandes.
-  const cardPadClass = densidade >= 6 ? "p-2.5 sm:p-3 lg:p-3" : densidade >= 4 ? "p-3 sm:p-4 lg:p-3.5" : "p-3 sm:p-5 lg:p-4";
-  const conteudoPbClass = densidade >= 6 ? "pb-1.5 md:pb-2" : densidade >= 4 ? "pb-2.5 md:pb-3" : "pb-4 md:pb-5";
-  const topoMbClass = densidade >= 6 ? "mb-1.5 md:mb-2 lg:mb-1.5" : densidade >= 4 ? "mb-2 md:mb-2.5 lg:mb-2" : "mb-3 md:mb-4 lg:mb-2.5";
-  const acoesClass = densidade >= 6 ? "mt-2 pt-2" : densidade >= 4 ? "mt-2 pt-2 lg:mt-2.5 lg:pt-2.5" : "mt-2 pt-2 lg:mt-4 lg:pt-3.5";
+  const cardPadClass = densidade >= 6 ? "p-2.5 sm:p-3 lg:p-3" : densidade >= 4 ? "p-3 sm:p-4 lg:p-3.5" : "p-3 sm:p-5 lg:p-3";
+  const conteudoPbClass = densidade >= 6 ? "pb-1.5 md:pb-2" : densidade >= 4 ? "pb-2.5 md:pb-3" : "pb-4 md:pb-5 lg:pb-2";
+  const topoMbClass = densidade >= 6 ? "mb-1.5 md:mb-2 lg:mb-1.5" : densidade >= 4 ? "mb-2 md:mb-2.5 lg:mb-2" : "mb-3 md:mb-4 lg:mb-1.5";
+  const acoesClass = densidade >= 6 ? "mt-2 pt-2" : densidade >= 4 ? "mt-2 pt-2 lg:mt-2.5 lg:pt-2.5" : "mt-2 pt-2 lg:mt-2 lg:pt-2";
 
   // Autoajuste medido: ver MedidorDensidadeQuestao (renderizado no JSX
   // da questão). Hook aqui, depois dos retornos condicionais, derrubava
@@ -1439,7 +1439,7 @@ function SimuladoPage() {
 
   return (
     <div
-      className={`relative mx-auto w-full max-w-[min(97vw,1540px)] overflow-x-clip lg:overflow-visible bg-background text-foreground px-2 md:px-3 pt-2 pb-4 ${telaBaixa ? "md:pt-2 md:pb-3 lg:pt-1.5 lg:pb-2" : "md:pt-6 md:pb-10 lg:pt-2 lg:pb-3"} ${mostrarPainelNumeros ? "lg:pb-[clamp(72px,12dvh,140px)]" : ""} flex flex-col ${
+      className={`relative mx-auto w-full max-w-[min(97vw,1540px)] overflow-x-clip lg:overflow-visible bg-background text-foreground px-2 md:px-3 pt-2 pb-4 ${telaBaixa ? "md:pt-2 md:pb-3 lg:pt-1.5 lg:pb-2" : "md:pt-6 md:pb-10 lg:pt-2 lg:pb-3"} ${mostrarPainelNumeros ? "lg:pb-[clamp(48px,9dvh,96px)]" : ""} flex flex-col ${
         showResult
           ? "min-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:min-h-[calc(100dvh-3.5rem)]"
           : telaBaixa ? "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1rem)]" : "h-[calc(100dvh-8.5rem)] overflow-hidden lg:h-[calc(100dvh-1.5rem)]"
@@ -1585,8 +1585,8 @@ function SimuladoPage() {
                       {isSuperAdmin && (
                         <span className="pointer-events-none absolute left-0 top-[calc(100%+8px)] z-40 hidden max-h-64 w-[min(18rem,calc(100vw-4rem))] overflow-hidden rounded-2xl border border-amber-400/50 bg-background p-4 text-left normal-case tracking-normal shadow-2xl group-hover:block">
                           <span className="block text-xs font-bold uppercase tracking-wide text-amber-500">🔒 Só você — gabarito escondido · questão {index + 1}</span>
-                          <span className="mt-1 block text-sm font-bold text-success">{LETTERS[q.correctIndex]}) {q.options[q.correctIndex]}</span>
-                          <span className="mt-2 block text-sm font-medium leading-relaxed text-foreground/90">{popularSeguro(q.tip) || popularSeguro(q.explanation) || "Sem explicação cadastrada nesta questão."}</span>
+                          <span className="mt-1 block break-words text-sm font-bold text-success [overflow-wrap:anywhere]">{LETTERS[q.correctIndex]}) {q.options[q.correctIndex]}</span>
+                          <span className="mt-2 block break-words text-sm font-medium leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">{popularSeguro(q.tip) || popularSeguro(q.explanation) || "Sem explicação cadastrada nesta questão."}</span>
                         </span>
                       )}
                     </span>
@@ -2022,17 +2022,17 @@ function QuestionNavigation({
           rodapé, não vaza do palco e não arrasta a tela da live). A
           caixinha é curta e a rolagem é só dentro dela. */}
       <div
-        className={`flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-card text-left ${compacto ? "mt-2 p-3" : "mt-3 min-h-[132px] max-h-[300px] p-3.5"}`}
+        className={`flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-card text-left [overflow-wrap:anywhere] ${compacto ? "mt-2 p-3" : "mt-3 min-h-[132px] max-h-[300px] p-3.5"}`}
         role={questaoBalao && balao !== null ? "dialog" : undefined}
         aria-label={questaoBalao && balao !== null ? `Resposta comentada da questão ${balao + 1}` : undefined}
       >
         {questaoBalao && balao !== null ? (
           <>
-            <div className="flex shrink-0 items-start justify-between gap-2">
-              <p className="text-xs font-black uppercase tracking-wide text-pink-600 dark:text-pink-300">🔒 Só você · Gabarito escondido · Questão {balao + 1}</p>
+            <div className="flex min-w-0 shrink-0 items-start justify-between gap-2">
+              <p className="min-w-0 break-words text-xs font-black uppercase tracking-wide text-pink-600 [overflow-wrap:anywhere] dark:text-pink-300">🔒 Só você · Gabarito escondido · Questão {balao + 1}</p>
               <button type="button" onClick={() => setBalao(null)} aria-label="Fechar gabarito comentado" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-background"><X className="h-4 w-4" /></button>
             </div>
-            <div className="min-h-0 flex-1 overflow-hidden pr-1">
+            <div className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain break-words pr-1 [overflow-wrap:anywhere]">
               <BalaoSeguro rotulo="resposta comentada">
                 {indiceCorretoSeguro(questaoBalao) >= 0 ? (
                   <p className="mt-1.5 text-sm font-black text-success">✅ {LETTERS[indiceCorretoSeguro(questaoBalao)]}) {opcoesSeguras(questaoBalao)[indiceCorretoSeguro(questaoBalao)]}</p>
@@ -2160,7 +2160,7 @@ function TextoPopular({ texto, className }: { texto: string | null | undefined; 
   let paragrafos: string[] = [];
   try { paragrafos = paragrafosPopulares(textoSeguro(texto)); } catch { paragrafos = textoSeguro(texto) ? [textoSeguro(texto)] : []; }
   return (
-    <div className={className}>
+    <div className={`min-w-0 max-w-full break-words [overflow-wrap:anywhere] ${className ?? ""}`}>
       {paragrafos.map((paragrafo, i) => (
         <p key={i} className={i > 0 ? "mt-2" : undefined}>{paragrafo}</p>
       ))}
@@ -2170,7 +2170,7 @@ function TextoPopular({ texto, className }: { texto: string | null | undefined; 
 
 function PensaAssim({ q }: { q: Question }) {
   return (
-    <div className="mt-3 rounded-xl border border-border/60 bg-background/40 p-3">
+    <div className="mt-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-border/60 bg-background/40 p-3 break-words [overflow-wrap:anywhere]">
       <p className={`text-[11px] uppercase tracking-widest font-bold mb-1 text-primary`}>
         🚗 Agora que entendemos, imagina o seguinte
       </p>
@@ -2197,7 +2197,7 @@ function DetailedFeedback({
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`p-3 md:p-4 rounded-2xl border ${
+      className={`min-w-0 max-w-full overflow-hidden break-words p-3 [overflow-wrap:anywhere] md:p-4 rounded-2xl border ${
         correct
           ? "border-success/30 bg-success/5"
           : "border-destructive/30 bg-destructive/5"
@@ -2254,7 +2254,7 @@ function DetailedFeedback({
         </p>
       )}
 
-      <div className="mt-3 rounded-xl border border-pink-accent/30 bg-pink-accent/10 p-3">
+      <div className="mt-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-pink-accent/30 bg-pink-accent/10 p-3 break-words [overflow-wrap:anywhere]">
         <p className="text-[11px] uppercase tracking-widest text-pink-accent font-bold flex items-center gap-1.5 mb-1">
           <Brain className="h-3.5 w-3.5" /> Macete Fora da Caixinha
         </p>
