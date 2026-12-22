@@ -11,7 +11,7 @@ export const Route = createFileRoute("/")({
   component: LandingPage,
   head: () => ({
     meta: [
-      { title: "Kit CNH Fora da Caixinha — Garanta sua aprovação de primeira nas provas" },
+      { title: "Kit Minha Primeira Habilitação — CNH Fora da Caixinha" },
       {
         name: "description",
         content:
@@ -64,7 +64,7 @@ function aplicarTextos(doc: Document, t: LandingTextos) {
   if (!achouAno && doc.body && !doc.querySelector("[data-landing-ano]")) {
     const rodape = doc.createElement("p");
     rodape.setAttribute("data-landing-ano", "1");
-    rodape.textContent = `CNH Fora da Caixinha · ${t.landing_ano}`;
+    rodape.textContent = `Kit Minha Primeira Habilitação — CNH Fora da Caixinha · ${t.landing_ano}`;
     rodape.style.cssText = "text-align:center;font-size:12px;opacity:.65;padding:18px 0 28px;";
     doc.body.appendChild(rodape);
   }
@@ -114,8 +114,8 @@ function LandingPage() {
   return (
     <iframe
       ref={frameRef}
-      src="/landing-kit.html?v=20261220-0256"
-      title="Kit CNH Fora da Caixinha"
+      src="/landing-kit.html?v=20261222-identidade"
+      title="Kit Minha Primeira Habilitação — CNH Fora da Caixinha"
       className="fixed inset-0 z-50 h-dvh w-full border-0 bg-[#fff7fb]"
       onLoad={aoCarregar}
     />

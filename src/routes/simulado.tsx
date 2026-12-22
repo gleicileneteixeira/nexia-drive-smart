@@ -1494,7 +1494,7 @@ function SimuladoPage() {
           <ArrowLeft className="h-4 w-4" />
         </button>
         <span className="flex items-center gap-2 min-w-0 lg:hidden">
-          <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" />
+          <img src="/icons/icon.svg" alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" />
           <span className="hidden leading-none sm:block">
             <span className="block text-[15px] font-black tracking-tight">Kit CNH</span>
             <span className="block text-[11px] font-semibold text-muted-foreground">Fora da Caixinha</span>
@@ -1715,7 +1715,7 @@ function SimuladoPage() {
                       no computador na coluna da esquerda, sem duplicar na tela */}
                   <div className={`mt-1.5 flex w-full flex-1 ${imgMobileClass} items-center justify-center overflow-hidden lg:hidden`}>
                     {hasVisual ? visualQuestao : (
-                      <img src="https://pub-1731db1b52e84fc39536d65b347a9b0d.r2.dev/images/logo/logo.png" alt="" aria-hidden="true" className="h-24 object-contain opacity-25" />
+                      <img src="/icons/icon.svg" alt="" aria-hidden="true" className="h-24 object-contain opacity-25" />
                     )}
                   </div>
 
