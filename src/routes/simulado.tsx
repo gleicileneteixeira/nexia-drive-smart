@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent as ReactTouchEvent } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { useVerComoUsuaria } from "@/lib/ver-como";
@@ -607,20 +607,25 @@ function SimuladoPage() {
   const [showGrade, setShowGrade] = useState(false);
   // Gabarito lateral (360px) só na live/super admin, no desktop.
   const [showPicker, setShowPicker] = useState(false);
-  // Tamanhos da letra (pedido dela, 2026-12-22): três A lá em cima,
-  // junto da bandeira/setinhas/finalizar — nada embaixo. Começa no
-  // Normal e a escolha fica lembrada no aparelho. Grande = config
-  // atual exata da live (delimitação fixa, letra máxima, gabarito
-  // 360px); Normal/Médio descem degraus de densidade, confortáveis
-  // para a usuária final, sem gabarito lateral.
-  const [tamanhoLetra, setTamanhoLetra] = useState<"normal" | "medio" | "grande">("normal");
+  // Tamanhos da letra (pedido dela, 2026-12-22): só DOIS A lá em
+  // cima, junto da bandeira/setinhas/finalizar — nada embaixo.
+  // Médio saiu (print dela: cartão esticado com branco estranho).
+  // Começa no Normal e a escolha fica lembrada no aparelho.
+  // Grande = config atual exata da live, INTOCADO (delimitação
+  // fixa, letra máxima, gabarito 360px, cartão ocupando o palco).
+  // Normal = tamanho confortável para a usuária final, sem
+  // gabarito, cartão com altura do conteúdo e centralizado na
+  // vertical do palco — sem espaço branco sobrando embaixo.
+  const [tamanhoLetra, setTamanhoLetra] = useState<"normal" | "grande">("normal");
   useEffect(() => {
     try {
       const salvo = window.localStorage.getItem("simulado-tamanho-letra");
-      if (salvo === "normal" || salvo === "medio" || salvo === "grande") setTamanhoLetra(salvo);
+      // "medio" antigo cai no Normal (opção não existe mais).
+      if (salvo === "grande") setTamanhoLetra("grande");
+      else if (salvo === "medio") window.localStorage.setItem("simulado-tamanho-letra", "normal");
     } catch { /* sem storage: segue no Normal */ }
   }, []);
-  const trocarTamanhoLetra = (t: "normal" | "medio" | "grande") => {
+  const trocarTamanhoLetra = (t: "normal" | "grande") => {
     setTamanhoLetra(t);
     try { window.localStorage.setItem("simulado-tamanho-letra", t); } catch { /* idem */ }
   };
@@ -643,6 +648,8 @@ function SimuladoPage() {
   // zoom 90% sobra altura em px CSS e a escrita pode crescer; zoom 100%
   // ou tela menor aperta e ela desce degrau até A–D caberem inteiras.
   const conteudoQuestaoRef = useRef<HTMLDivElement | null>(null);
+  const toqueDeslizeRef = useRef<{ x: number; y: number; quando: number } | null>(null);
+  const suprimirCliqueAteRef = useRef(0);
   const opcoesQuestaoRef = useRef<HTMLDivElement | null>(null);
   const densidadesQueCortaramRef = useRef<Set<string>>(new Set());
   const [ajusteDensidade, setAjusteDensidade] = useState<{ chave: string; valor: number }>({ chave: "", valor: 0 });
@@ -1164,6 +1171,53 @@ function SimuladoPage() {
     setSelected(newAnswers[target] ?? null);
   }
 
+  // Setinhas do teclado e deslize do dedo: ←/deslizar p/ direita volta,
+  // →/deslizar p/ esquerda avança (só depois de responder, igual ao
+  // botão ›). Vale p/ teórico, prática e todos os modos desta tela.
+  // Digitando (busca, campo, texto editável) ou com Ctrl/Alt/Cmd: nada.
+  useEffect(() => {
+    if (showResult || questions.length === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || t.closest('[role="textbox"]'))) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      if (e.key === "ArrowLeft" && index > 0) { e.preventDefault(); goPrev(); }
+      if (e.key === "ArrowRight" && selected !== null) { e.preventDefault(); next(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showResult, questions.length, index, selected, answers]);
+
+  // Deslize horizontal no celular: só bem de lado (>=64px e o dobro do
+  // vertical) p/ não brigar com a rolagem da questão; o clique que o
+  // dedo soltaria na alternativa é suprimido p/ não responder sem querer.
+  const deslizeInicio = (e: ReactTouchEvent) => {
+    if (e.touches.length !== 1) { toqueDeslizeRef.current = null; return; }
+    const t = e.target as HTMLElement | null;
+    if (t && t.closest('input, textarea, select, [contenteditable="true"], [data-sem-deslize]')) { toqueDeslizeRef.current = null; return; }
+    const toque = e.touches[0];
+    toqueDeslizeRef.current = { x: toque.clientX, y: toque.clientY, quando: Date.now() };
+  };
+  const deslizeFim = (e: ReactTouchEvent) => {
+    const inicio = toqueDeslizeRef.current;
+    toqueDeslizeRef.current = null;
+    if (!inicio || e.changedTouches.length !== 1 || showResult) return;
+    const toque = e.changedTouches[0];
+    const dx = toque.clientX - inicio.x;
+    const dy = toque.clientY - inicio.y;
+    if (Date.now() - inicio.quando > 700) return;
+    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    suprimirCliqueAteRef.current = Date.now() + 350;
+    if (dx < 0 && selected !== null) next();
+    if (dx > 0 && index > 0) goPrev();
+  };
+  const cliqueAposDeslize = (e: ReactTouchEvent | { preventDefault: () => void; stopPropagation: () => void }) => {
+    if (Date.now() < suprimirCliqueAteRef.current) { e.preventDefault(); e.stopPropagation(); }
+  };
+
   const score = answers.reduce<number>(
     (acc, a, i) => acc + (a !== null && a !== undefined && a === questions[i]?.correctIndex ? 1 : 0),
     0,
@@ -1250,7 +1304,9 @@ function SimuladoPage() {
   // medido abaixo desce degrau até A-D caberem inteiras acima dos
   // comentários — escrita o maior possível sem cortar nada.
   const bonusEscritaLive = desktopOuZoom ? -1 : 0; // desktop/live: letra maior, autoajuste desce se cortar
-  const degrausTamanhoLetra = tamanhoLetra === "grande" ? 0 : tamanhoLetra === "medio" ? 2 : 4;
+  // Normal herda o degrau confortável que era do Médio (+2):
+  // letra de tamanho normal, visual bom, sem virar a live.
+  const degrausTamanhoLetra = tamanhoLetra === "grande" ? 0 : 2;
   const densidadeEstimada = Math.max(0, Math.min(11, densidadeBase + bonusTela + bonusCelular + bonusEscritaLive + degrausTamanhoLetra));
   const chaveAjuste = `${tamanhoLetra}:${q?.id ?? "sem-questao"}:${Math.round(larguraFisica / 40)}x${Math.round(alturaFisica / 40)}:${q?.image_url || q?.placa || questaoQuatroPlacas ? "visual" : "texto"}:${selected === null ? "aberta" : "respondida"}`;
   const ajusteAtual = ajusteDensidade.chave === chaveAjuste ? ajusteDensidade.valor : 0;
@@ -1382,8 +1438,7 @@ function SimuladoPage() {
   const botoesTamanhoLetra = (compacto = false) => (
     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-pink-300/70 bg-background/80 p-0.5" role="group" aria-label="Tamanho da letra">
       {([
-        { valor: "normal", rotulo: "Normal", glyph: compacto ? "text-[10px]" : "text-[11px]" },
-        { valor: "medio", rotulo: "Médio", glyph: compacto ? "text-[13px]" : "text-[14px]" },
+        { valor: "normal", rotulo: "Normal", glyph: compacto ? "text-[12px]" : "text-[13px]" },
         { valor: "grande", rotulo: "Grande", glyph: compacto ? "text-[16px]" : "text-[17px]" },
       ] as const).map((t) => (
         <button
@@ -1441,7 +1496,12 @@ function SimuladoPage() {
     : densidade <= 6
       ? "lg:grid-cols-[minmax(230px,24%)_minmax(0,1fr)_360px]"
       : "lg:grid-cols-[minmax(200px,20%)_minmax(0,1fr)_360px]";
-  const gradePalcoClass = hasVisual
+  // Normal (referências dela): uma coluna só — enunciado no topo,
+  // placa no meio inline, A-D empilhadas em lista limpa.
+  // Grande: palco da live exatamente como está.
+  const gradePalcoClass = tamanhoLetra === "normal"
+    ? "lg:grid-cols-[minmax(0,1fr)]"
+    : hasVisual
     ? gabaritoLateralMinimo
       ? colunaImagemLiveClass
       : densidade <= 3
@@ -1613,9 +1673,9 @@ function SimuladoPage() {
           <span className="hidden max-w-[13rem] truncate px-1 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground xl:block" title={simModeLabel(mode)}>
             {simModeLabel(mode)}
           </span>
-          <button type="button" onClick={goPrev} disabled={index <= 0} aria-label="Questão anterior" title="Questão anterior" className="grid h-8 w-8 place-items-center rounded-full bg-background/80 text-foreground transition hover:text-pink-600 disabled:opacity-40"><ChevronLeft className="h-5 w-5" /></button>
+          <button type="button" onClick={goPrev} disabled={index <= 0} aria-label="Questão anterior" title="Questão anterior (seta ← do teclado)" className="grid h-8 w-8 place-items-center rounded-full bg-background/80 text-foreground transition hover:text-pink-600 disabled:opacity-40"><ChevronLeft className="h-5 w-5" /></button>
           <span className="min-w-12 text-center text-sm font-black tabular-nums">{Math.min(index + 1, questions.length)}/{questions.length}</span>
-          <button type="button" onClick={next} disabled={selected === null} aria-label={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"} title={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"} className="grid h-8 w-8 place-items-center rounded-full bg-pink-600 text-white transition hover:bg-pink-700 disabled:opacity-50"><ChevronRight className="h-5 w-5" /></button>
+          <button type="button" onClick={next} disabled={selected === null} aria-label={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"} title={index + 1 >= questions.length ? "Ver resultado (seta → do teclado)" : "Próxima questão (seta → do teclado)"} className="grid h-8 w-8 place-items-center rounded-full bg-pink-600 text-white transition hover:bg-pink-700 disabled:opacity-50"><ChevronRight className="h-5 w-5" /></button>
           {/* Revisão é só símbolo, sem escrita ocupando espaço: mora aqui
               na linha de cima, perto do desligar/finalizar — fora do
               quadro da questão. */}
@@ -1638,10 +1698,10 @@ function SimuladoPage() {
           cortaramRef={densidadesQueCortaramRef}
           onAjuste={setAjusteDensidade}
         />
-        <div className={`grid flex-1 min-h-0 gap-2.5 lg:gap-5 lg:items-stretch ${gradePalcoClass}`}>
+        <div className={`grid flex-1 min-h-0 gap-2.5 lg:gap-5 ${tamanhoLetra === "grande" ? "lg:items-stretch" : "items-center"} ${gradePalcoClass}`}>
           {/* Coluna da imagem só quando há imagem/placa. Sem imagem no
               desktop, a questão toma o meio inteiro (sem lateral vazia). */}
-          {hasVisual && (
+          {hasVisual && tamanhoLetra === "grande" && (
           <aside className="relative hidden min-h-0 min-w-0 lg:flex lg:flex-col rounded-[24px] border border-border bg-card p-3 text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]">
             {/* Imagem no MEIO vertical da coluna (pedido dela): legenda
                 absoluta embaixo para nao empurrar a imagem para cima. */}
@@ -1661,7 +1721,7 @@ function SimuladoPage() {
             </p>
           </aside>
           )}
-          <main className={`flex min-w-0 max-w-full min-h-0 flex-col lg:pr-1 ${tamanhoLetra === "normal" ? "lg:mx-auto lg:w-full lg:max-w-[880px]" : tamanhoLetra === "medio" ? "lg:mx-auto lg:w-full lg:max-w-[1040px]" : ""}`}>
+          <main onTouchStart={deslizeInicio} onTouchEnd={deslizeFim} onTouchCancel={() => { toqueDeslizeRef.current = null; }} onClickCapture={cliqueAposDeslize} className={`flex min-w-0 max-w-full min-h-0 flex-col lg:pr-1 ${tamanhoLetra === "normal" ? "mx-auto w-full max-w-[880px] max-h-full" : ""}`}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={index}
@@ -1669,7 +1729,9 @@ function SimuladoPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.25 }}
-                className={`relative h-full w-full max-w-full min-h-0 rounded-[24px] border border-border bg-card text-card-foreground ${cardPadClass} mt-0 flex flex-col overflow-hidden shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]`}
+                className={tamanhoLetra === "grande"
+                  ? `relative h-full w-full max-w-full min-h-0 rounded-[24px] border border-border bg-card text-card-foreground ${cardPadClass} mt-0 flex flex-col overflow-hidden shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)]`
+                  : `relative h-auto max-h-full w-full max-w-full min-h-0 text-foreground mt-0 flex flex-col overflow-hidden px-1 py-2 sm:px-2 lg:px-2 lg:py-2`}
               >
                 {/* ÁREA DE CONTEÚDO (enunciado + imagem + alternativas):
                     CELULAR rola por dentro (arrastar com o dedo alcança as
@@ -1759,11 +1821,15 @@ function SimuladoPage() {
 
                   {/* Imagem da questão: no celular dentro do cartão (referência);
                       no computador na coluna da esquerda, sem duplicar na tela */}
-                  <div className={`mt-1.5 flex w-full flex-1 ${imgMobileClass} items-center justify-center overflow-hidden lg:hidden`}>
+                  {(hasVisual || tamanhoLetra === "grande") && (
+                  <div className={tamanhoLetra === "grande"
+                    ? `mt-1.5 flex w-full flex-1 ${imgMobileClass} items-center justify-center overflow-hidden lg:hidden`
+                    : `my-4 flex w-full flex-none ${imgMobileClass} items-center justify-center overflow-hidden lg:my-5 lg:h-[min(38dvh,420px)] lg:min-h-0`}>
                     {hasVisual ? visualQuestao : (
                       <img src="/icons/icon.svg" alt="" aria-hidden="true" className="h-24 object-contain opacity-25" />
                     )}
                   </div>
+                  )}
 
                   {/* Options — botões de vidro bem espaçados */}
                   <div ref={opcoesQuestaoRef} className={`${optGapClass} relative flex min-h-0 shrink-0 flex-col lg:min-h-0 ${tamanhoLetra === "grande" ? "lg:flex-1 lg:justify-between" : "lg:flex-none lg:justify-start"}`}>
@@ -1860,7 +1926,7 @@ function SimuladoPage() {
                     onClick={goPrev}
                     disabled={index <= 0}
                     aria-label="Questão anterior"
-                    title="Questão anterior"
+                    title="Questão anterior (seta ← do teclado)"
                     className={`grid ${telaBaixa ? "min-h-[40px]" : "min-h-[44px] lg:min-h-[52px]"} w-16 shrink-0 place-items-center rounded-xl border border-border bg-background text-foreground transition hover:border-pink-400 disabled:opacity-40`}
                   >
                     <ChevronLeft className="h-8 w-8" aria-hidden="true" />
@@ -1870,7 +1936,7 @@ function SimuladoPage() {
                     onClick={next}
                     disabled={selected === null}
                     aria-label={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"}
-                    title={index + 1 >= questions.length ? "Ver resultado" : "Próxima questão"}
+                    title={index + 1 >= questions.length ? "Ver resultado (seta → do teclado)" : "Próxima questão (seta → do teclado)"}
                     className={`grid ${telaBaixa ? "min-h-[40px]" : "min-h-[44px] lg:min-h-[52px]"} shrink-0 place-items-center rounded-xl bg-pink-600 text-white shadow-sm transition hover:bg-pink-700 disabled:opacity-50 ${index + 1 >= questions.length ? "px-5 text-base font-extrabold" : "w-16"}`}
                   >
                     {index + 1 >= questions.length ? "Ver resultado" : <ChevronRight className="h-8 w-8" aria-hidden="true" />}

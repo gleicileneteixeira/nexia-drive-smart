@@ -65,7 +65,7 @@ export function RaciocinioLogicoView({ onBack }: { onBack: () => void }) {
   }, [selectedLevel]);
 
   return (
-    <div className="mx-auto max-w-3xl px-1">
+    <div className={selectedLevel === 2 ? "mx-auto w-full max-w-none px-1" : "mx-auto max-w-3xl px-1"}>
       {selectedLevel === null ? (
         <div className="flex items-start justify-between gap-3 mb-5 flex-wrap">
           <div>
@@ -90,33 +90,43 @@ export function RaciocinioLogicoView({ onBack }: { onBack: () => void }) {
             <ArrowLeft className="h-4 w-4" /> Voltar
           </button>
         </div>
-      ) : (
-        <button
-          onClick={() => {
-            speech.stop();
-            clearMigSessions();
-            setSelectedLevel(null);
-          }}
-          className="inline-flex items-center gap-2 px-3 py-2 mb-3 rounded-lg glass text-xs font-medium hover:bg-accent/30 transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" /> Níveis
-        </button>
-      )}
+      ) : null}
 
-      <div className="flex justify-end mb-3">
+      {/* Topo compacto numa linha só: voltar/níveis + áudio em ícone,
+          para a imagem da questão ganhar altura (pedido dela 2026-12-22). */}
+      {selectedLevel !== 2 && (
+      <div className="flex items-center justify-between mb-2">
+        {selectedLevel !== null ? (
+          <button
+            onClick={() => {
+              speech.stop();
+              clearMigSessions();
+              setSelectedLevel(null);
+            }}
+            title="Voltar"
+            aria-label="Voltar"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg glass hover:bg-accent/30 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+        ) : (
+          <span />
+        )}
         <button
           onClick={() => speech.setEnabled((v) => !v)}
           aria-pressed={speech.enabled}
-          className="px-3 py-2 rounded-xl glass text-xs flex items-center gap-2"
+          title={speech.enabled ? "Áudio ligado — tocar para fechar" : "Áudio fechado — tocar para abrir"}
+          aria-label={speech.enabled ? "Áudio ligado — tocar para fechar" : "Áudio fechado — tocar para abrir"}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg glass hover:bg-accent/30 transition-colors"
         >
           {speech.enabled ? (
             <Volume2 className="h-4 w-4 text-primary" />
           ) : (
             <VolumeX className="h-4 w-4 text-muted-foreground" />
           )}
-          {speech.enabled ? "Áudio ligado" : "Áudio fechado — tocar para abrir"}
         </button>
       </div>
+      )}
 
       <AnimatePresence mode="wait">
         {selectedLevel === null && (
@@ -186,6 +196,27 @@ export function RaciocinioLogicoView({ onBack }: { onBack: () => void }) {
             exit={{ opacity: 0, y: -8 }}
           >
             <RaciocinioMIGQuiz
+              headerStart={
+                <button
+                  onClick={() => { speech.stop(); clearMigSessions(); setSelectedLevel(null); }}
+                  title="Voltar"
+                  aria-label="Voltar"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full glass bg-background/70 backdrop-blur hover:bg-accent/30 transition-colors"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+              }
+              headerEnd={
+                <button
+                  onClick={() => speech.setEnabled((v) => !v)}
+                  aria-pressed={speech.enabled}
+                  title={speech.enabled ? "Áudio ligado — tocar para fechar" : "Áudio fechado — tocar para abrir"}
+                  aria-label={speech.enabled ? "Áudio ligado — tocar para fechar" : "Áudio fechado — tocar para abrir"}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full glass bg-background/70 backdrop-blur hover:bg-accent/30 transition-colors"
+                >
+                  {speech.enabled ? <Volume2 className="h-4 w-4 text-primary" /> : <VolumeX className="h-4 w-4 text-muted-foreground" />}
+                </button>
+              }
               isAdminPreview={isSuper}
               mode="prova"
               questions={MIG_OFFICIAL}
