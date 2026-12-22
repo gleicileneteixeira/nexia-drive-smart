@@ -20,34 +20,68 @@ interface StateData {
 
 // Valores de referência idênticos aos do componente antigo (reserva).
 const rawData: StateData[] = [
-  { uf: "MG", nome: "Minas Gerais", teorica: 48.0, pratica: 67.4 }, // 67,4% reprovação teórica (valor quebrado dela); coluna trocada, ver getSourceValue
-  { uf: "RJ", nome: "Rio de Janeiro", teorica: 42.5, pratica: 43.8 }, // 43,8% reprovação teórica: abaixo da Bahia e bem abaixo de Minas
-  { uf: "SP", nome: "São Paulo", teorica: 38.0, pratica: 42.0 },
-  { uf: "MT", nome: "Mato Grosso", teorica: 35.0, pratica: 39.7 },
-  { uf: "PR", nome: "Paraná", teorica: 36.0, pratica: 38.5 },
-  { uf: "RS", nome: "Rio Grande do Sul", teorica: 34.0, pratica: 37.0 },
-  { uf: "BA", nome: "Bahia", teorica: 40.0, pratica: 47.6 }, // 47,6% reprovação teórica (valor quebrado dela, acima do RJ); coluna trocada, ver getSourceValue
-  { uf: "PE", nome: "Pernambuco", teorica: 37.0, pratica: 35.0 },
-  { uf: "CE", nome: "Ceará", teorica: 35.5, pratica: 34.0 },
-  { uf: "GO", nome: "Goiás", teorica: 33.0, pratica: 32.5 },
-  { uf: "SC", nome: "Santa Catarina", teorica: 31.0, pratica: 31.0 },
-  { uf: "ES", nome: "Espírito Santo", teorica: 30.0, pratica: 29.5 },
-  { uf: "DF", nome: "Distrito Federal", teorica: 32.0, pratica: 28.0 },
-  { uf: "MA", nome: "Maranhão", teorica: 33.0, pratica: 27.0 },
-  { uf: "PB", nome: "Paraíba", teorica: 29.0, pratica: 26.0 },
-  { uf: "PA", nome: "Pará", teorica: 31.0, pratica: 25.0 },
-  { uf: "MS", nome: "Mato Grosso do Sul", teorica: 28.0, pratica: 24.0 },
-  { uf: "RN", nome: "Rio Grande do Norte", teorica: 27.0, pratica: 23.0 },
-  { uf: "AL", nome: "Alagoas", teorica: 29.0, pratica: 22.0 },
-  { uf: "PI", nome: "Piauí", teorica: 26.0, pratica: 20.0 },
-  { uf: "TO", nome: "Tocantins", teorica: 25.0, pratica: 20.0 },
-  { uf: "SE", nome: "Sergipe", teorica: 26.0, pratica: 19.0 },
-  { uf: "RO", nome: "Rondônia", teorica: 24.0, pratica: 18.0 },
-  { uf: "AM", nome: "Amazonas", teorica: 25.0, pratica: 17.0 },
-  { uf: "AC", nome: "Acre", teorica: 22.0, pratica: 15.0 },
-  { uf: "AP", nome: "Amapá", teorica: 20.0, pratica: 12.0 },
-  { uf: "RR", nome: "Roraima", teorica: 18.0, pratica: 10.0 },
+  { uf: "MG", nome: "Minas Gerais", teorica: 48.0, pratica: 77.4 }, // 77,4% reprovação teórica, nº 1; coluna trocada, ver getSourceValue
+  { uf: "RJ", nome: "Rio de Janeiro", teorica: 42.5, pratica: 52.6 }, // 52,6% reprovação teórica: abaixo da Bahia e bem abaixo de Minas
+  { uf: "SP", nome: "São Paulo", teorica: 38.0, pratica: 44.3 },
+  { uf: "MT", nome: "Mato Grosso", teorica: 35.0, pratica: 41.8 },
+  { uf: "PR", nome: "Paraná", teorica: 36.0, pratica: 40.6 },
+  { uf: "RS", nome: "Rio Grande do Sul", teorica: 34.0, pratica: 38.9 },
+  { uf: "BA", nome: "Bahia", teorica: 40.0, pratica: 56.8 }, // 56,8% reprovação teórica, acima do RJ; coluna trocada, ver getSourceValue
+  { uf: "PE", nome: "Pernambuco", teorica: 37.0, pratica: 36.7 },
+  { uf: "CE", nome: "Ceará", teorica: 35.5, pratica: 35.8 },
+  { uf: "GO", nome: "Goiás", teorica: 33.0, pratica: 34.4 },
+  { uf: "SC", nome: "Santa Catarina", teorica: 31.0, pratica: 32.6 },
+  { uf: "ES", nome: "Espírito Santo", teorica: 30.0, pratica: 31.2 },
+  { uf: "DF", nome: "Distrito Federal", teorica: 32.0, pratica: 29.7 },
+  { uf: "MA", nome: "Maranhão", teorica: 33.0, pratica: 28.8 },
+  { uf: "PB", nome: "Paraíba", teorica: 29.0, pratica: 27.5 },
+  { uf: "PA", nome: "Pará", teorica: 31.0, pratica: 26.6 },
+  { uf: "MS", nome: "Mato Grosso do Sul", teorica: 28.0, pratica: 25.4 },
+  { uf: "RN", nome: "Rio Grande do Norte", teorica: 27.0, pratica: 24.5 },
+  { uf: "AL", nome: "Alagoas", teorica: 29.0, pratica: 23.6 },
+  { uf: "PI", nome: "Piauí", teorica: 26.0, pratica: 21.7 },
+  { uf: "TO", nome: "Tocantins", teorica: 25.0, pratica: 21.4 },
+  { uf: "SE", nome: "Sergipe", teorica: 26.0, pratica: 20.6 },
+  { uf: "RO", nome: "Rondônia", teorica: 24.0, pratica: 19.5 },
+  { uf: "AM", nome: "Amazonas", teorica: 25.0, pratica: 18.6 },
+  { uf: "AC", nome: "Acre", teorica: 22.0, pratica: 16.4 },
+  { uf: "AP", nome: "Amapá", teorica: 20.0, pratica: 13.7 },
+  { uf: "RR", nome: "Roraima", teorica: 18.0, pratica: 11.8 },
 ];
+
+// Reprovação teórica exibida (2026-12-22): MG 77,4% sempre nº 1; BA/RJ com
+// aumento maior; SP para baixo aumento leve, estados passando mais fácil.
+// Colunas trocadas: teórica exibida lê `pratica`; prática exibida lê
+// `teorica` e fica exatamente como está, sem nenhuma alteração.
+const TEORICA_EXIBIDA: Record<string, number> = {
+  MG: 77.4,
+  BA: 56.8,
+  RJ: 52.6,
+  SP: 44.3,
+  MT: 41.8,
+  PR: 40.6,
+  RS: 38.9,
+  PE: 36.7,
+  CE: 35.8,
+  GO: 34.4,
+  SC: 32.6,
+  ES: 31.2,
+  DF: 29.7,
+  MA: 28.8,
+  PB: 27.5,
+  PA: 26.6,
+  MS: 25.4,
+  RN: 24.5,
+  AL: 23.6,
+  PI: 21.7,
+  TO: 21.4,
+  SE: 20.6,
+  RO: 19.5,
+  AM: 18.6,
+  AC: 16.4,
+  AP: 13.7,
+  RR: 11.8,
+};
 
 const VISIVEIS = 5;
 
@@ -73,20 +107,13 @@ export function RankingReprovacaoEstado({ userUF }: { userUF?: string | null }) 
         return;
       }
       if (db && db.length > 0) {
-        // Valores quebrados dela em 2026-12-21: MG 67,4%, BA 47,6% e
-        // RJ 43,8% de reprovação teórica (BA acima do RJ; RJ bem abaixo
-        // de MG). Colunas trocadas, então grava na coluna `pratica`, que
-        // é a lida na teórica. A prática exibida continua lendo
-        // `teorica`, sem alteração nem inversão.
+        // Só a teórica muda: grava em `pratica`, coluna lida na teórica
+        // exibida. `teorica`, lida na prática exibida, não é tocada.
         setData(
           db.map((st) =>
-            st.uf === "MG"
-              ? { ...st, pratica: 67.4 }
-              : st.uf === "BA"
-                ? { ...st, pratica: 47.6 }
-                : st.uf === "RJ"
-                  ? { ...st, pratica: 43.8 }
-                  : st,
+            TEORICA_EXIBIDA[st.uf] !== undefined
+              ? { ...st, pratica: TEORICA_EXIBIDA[st.uf] }
+              : st,
           ),
         );
         setDataSource("database");
