@@ -848,6 +848,26 @@ function SimuladoPage() {
     if (search.placas) navigate({ to: "/simulado", search: {}, replace: true });
   };
   const autoStartedRef = useRef(false);
+  // Navegação por teclado (setinhas): o useEffect PRECISA ficar antes
+  // dos retornos antecipados (carregando/picker), senão o número de
+  // hooks muda ao entrar nas questões e o React derruba a página
+  // (erro #310, 2026-12-22). goPrev/next são definidos mais abaixo,
+  // então o efeito chama os handlers atuais via ref.
+  const navTecladoRef = useRef<{ goPrev: () => void; next: () => void } | null>(null);
+  useEffect(() => {
+    if (showResult || questions.length === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || t.closest('[role="textbox"]'))) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      if (e.key === "ArrowLeft" && index > 0) { e.preventDefault(); navTecladoRef.current?.goPrev(); }
+      if (e.key === "ArrowRight" && selected !== null) { e.preventDefault(); navTecladoRef.current?.next(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showResult, questions.length, index, selected, answers]);
   useEffect(() => {
     if (!hydrated || authLoading || autoStartedRef.current) return;
     const wanted: SimMode | null =
@@ -1171,25 +1191,7 @@ function SimuladoPage() {
     setSelected(newAnswers[target] ?? null);
   }
 
-  // Setinhas do teclado e deslize do dedo: ←/deslizar p/ direita volta,
-  // →/deslizar p/ esquerda avança (só depois de responder, igual ao
-  // botão ›). Vale p/ teórico, prática e todos os modos desta tela.
-  // Digitando (busca, campo, texto editável) ou com Ctrl/Alt/Cmd: nada.
-  useEffect(() => {
-    if (showResult || questions.length === 0) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || t.closest('[role="textbox"]'))) return;
-      if (document.querySelector('[role="dialog"]')) return;
-      if (e.key === "ArrowLeft" && index > 0) { e.preventDefault(); goPrev(); }
-      if (e.key === "ArrowRight" && selected !== null) { e.preventDefault(); next(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showResult, questions.length, index, selected, answers]);
+  navTecladoRef.current = { goPrev, next };
 
   // Deslize horizontal no celular: só bem de lado (>=64px e o dobro do
   // vertical) p/ não brigar com a rolagem da questão; o clique que o
