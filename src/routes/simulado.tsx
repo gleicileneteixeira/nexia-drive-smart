@@ -570,7 +570,7 @@ function SimuladoPage() {
   const [resumed, setResumed] = useState(false);
   const [marked, setMarked] = useState<number[]>([]);
   const [showGrade, setShowGrade] = useState(false);
-  // Gabarito lateral (320px) só na live/super admin, no desktop.
+  // Gabarito lateral (360px) só na live/super admin, no desktop.
   const [showPicker, setShowPicker] = useState(false);
   const [videosQuestoes, setVideosQuestoes] = useState<Map<string, string>>(new Map());
   const [videoAberto, setVideoAberto] = useState<{ url: string; titulo: string } | null>(null);
@@ -1203,19 +1203,21 @@ function SimuladoPage() {
   const ajusteAtual = ajusteDensidade.chave === chaveAjuste ? ajusteDensidade.valor : 0;
   const densidade = Math.max(0, Math.min(11, densidadeEstimada + ajusteAtual));
   const telaBaixa = desktopOuZoom && alturaFisica < 760;
-  // Enunciado um pouco menor (cerca de 8-10%) para sobrar altura para
-  // as opcoes. A-D usam UMA unica classe (optClass) em qualquer
+  // Desktop (lg): enunciado e alternativas um degrau maiores, usando
+  // o espaço ganho do topo compacto/gabarito; celular e md intactos.
+  // Se a D ameaçar cortar, o autoajuste medido desce a densidade.
+  // Enunciado um pouco menor que as opções para sobrar altura para elas. A-D usam UMA unica classe (optClass) em qualquer
   // situacao - desktop, celular, live e zoom: nenhuma alternativa
   // encolhe sozinha, todas ficam legiveis e no mesmo tamanho entre si.
   // Piso legivel das opcoes: 12px no celular e 12,5px no computador,
   // mesmo na densidade maxima; quem cede espaco antes e o enunciado,
   // os respiros e a imagem, nunca uma opcao isolada.
   const stmtClass = ehMaisErradas
-    ? ["text-[28px] md:text-[34px]", "text-[22px] md:text-[28px]", "text-[19px] md:text-[23px]", "text-[17px] md:text-[19px]", "text-[14.5px] md:text-[17px]", "text-[13.5px] md:text-[15.5px]", "text-[12.5px] md:text-[14.5px]", "text-xs md:text-[13.5px]", "text-[11.5px] md:text-[13px]", "text-[11.5px] md:text-[12.5px]", "text-[11.5px] md:text-xs", "text-[11.5px] md:text-xs"][densidade]
-    : ["text-xl md:text-[28px]", "text-[17px] md:text-[22px]", "text-base md:text-[19px]", "text-[14.5px] md:text-[17px]", "text-[13.5px] md:text-[15.5px]", "text-[12.5px] md:text-[14.5px]", "text-xs md:text-[13.5px]", "text-[11.5px] md:text-[13px]", "text-[11.5px] md:text-[12.5px]", "text-[11.5px] md:text-[12.5px]", "text-[11.5px] md:text-xs", "text-[11.5px] md:text-xs"][densidade];
+    ? ["text-[28px] md:text-[34px] lg:text-[36px]", "text-[22px] md:text-[28px] lg:text-[30px]", "text-[19px] md:text-[23px] lg:text-[25px]", "text-[17px] md:text-[19px] lg:text-[21px]", "text-[14.5px] md:text-[17px] lg:text-[18.5px]", "text-[13.5px] md:text-[15.5px] lg:text-[17px]", "text-[12.5px] md:text-[14.5px] lg:text-[16px]", "text-xs md:text-[13.5px] lg:text-[15px]", "text-[11.5px] md:text-[13px] lg:text-[14px]", "text-[11.5px] md:text-[12.5px] lg:text-[13.5px]", "text-[11.5px] md:text-xs lg:text-[13px]", "text-[11.5px] md:text-xs lg:text-[13px]"][densidade]
+    : ["text-xl md:text-[28px] lg:text-[31px]", "text-[17px] md:text-[22px] lg:text-[24px]", "text-base md:text-[19px] lg:text-[21px]", "text-[14.5px] md:text-[17px] lg:text-[18.5px]", "text-[13.5px] md:text-[15.5px] lg:text-[17px]", "text-[12.5px] md:text-[14.5px] lg:text-[16px]", "text-xs md:text-[13.5px] lg:text-[15px]", "text-[11.5px] md:text-[13px] lg:text-[14px]", "text-[11.5px] md:text-[12.5px] lg:text-[13.5px]", "text-[11.5px] md:text-[12.5px] lg:text-[13.5px]", "text-[11.5px] md:text-xs lg:text-[13px]", "text-[11.5px] md:text-xs lg:text-[13px]"][densidade];
   const optClass = ehMaisErradas
-    ? ["text-xl md:text-2xl", "text-lg md:text-xl", "text-base md:text-lg", "text-[15px] md:text-base", "text-sm md:text-[15px]", "text-[13px] md:text-sm", "text-[12.5px] md:text-[13px]", "text-[12.5px] md:text-[12.5px]", "text-[12.5px] md:text-[12.5px]", "text-xs md:text-[12.5px]", "text-xs md:text-[12.5px]", "text-xs md:text-[12.5px]"][densidade]
-    : ["text-[17px] md:text-xl", "text-[15px] md:text-lg", "text-sm md:text-base", "text-sm md:text-[15.5px]", "text-[13.5px] md:text-[14.5px]", "text-[13px] md:text-[13.5px]", "text-[12.5px] md:text-[13px]", "text-[12.5px] md:text-[12.5px]", "text-[12.5px] md:text-[12.5px]", "text-xs md:text-[12.5px]", "text-xs md:text-[12.5px]", "text-xs md:text-[12.5px]"][densidade];
+    ? ["text-xl md:text-2xl lg:text-[26px]", "text-lg md:text-xl lg:text-[22px]", "text-base md:text-lg lg:text-[20px]", "text-[15px] md:text-base lg:text-[18px]", "text-sm md:text-[15px] lg:text-[16.5px]", "text-[13px] md:text-sm lg:text-[15.5px]", "text-[12.5px] md:text-[13px] lg:text-[14.5px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]"][densidade]
+    : ["text-[17px] md:text-xl lg:text-[22px]", "text-[15px] md:text-lg lg:text-[20px]", "text-sm md:text-base lg:text-[18px]", "text-sm md:text-[15.5px] lg:text-[17px]", "text-[13.5px] md:text-[14.5px] lg:text-[16px]", "text-[13px] md:text-[13.5px] lg:text-[15px]", "text-[12.5px] md:text-[13px] lg:text-[14.5px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-[12.5px] md:text-[12.5px] lg:text-[14px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13.5px]"][densidade];
   const stmtLeading = densidade >= 6 ? "leading-[1.22]" : densidade >= 4 ? "leading-[1.28]" : densidade >= 2 ? "leading-[1.36]" : "leading-[1.45]";
   const optLeading = densidade >= 6 ? "leading-[1.2]" : densidade >= 4 ? "leading-[1.26]" : densidade >= 2 ? "leading-[1.34]" : "leading-[1.45]";
   const optGapClass = ["mt-3 gap-2 md:mt-6 md:gap-3", "mt-2.5 gap-1.5 md:mt-5 md:gap-2.5", "mt-2.5 gap-1.5 md:mt-4 md:gap-2", "mt-2.5 gap-1.5 md:mt-3 md:gap-1.5", "mt-2 gap-1.5 md:mt-2.5 md:gap-1.5", "mt-1.5 gap-1 md:mt-2 md:gap-1", "mt-1.5 gap-1 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5"][densidade];
@@ -1345,24 +1347,25 @@ function SimuladoPage() {
   // Desktop (pedido dela): com imagem, placa à esquerda e questão +
   // opções LARGAS à direita; sem imagem, nada de lateral vazia com logo
   // roubando o meio — questão + opções crescem até encostar no gabarito.
-  // O gabarito é uma coluna lateral de 320px (era 204px, depois
-  // 240px, e ela confirmou em 2026-12-22 que quer o tamanho do print
-  // que vem pedindo há tempo: botões grandes e comentário respirando), só na live/super admin. Alargar o
+  // O gabarito é uma coluna lateral de 360px (era 204px, depois
+  // 240px e 320px; em 2026-12-22 ela pediu só um pouquinho maior
+  // que 320px, perto dos 363px do print, mantendo linhas juntinhas),
+  // só na live/super admin. Alargar o
   // gabarito empurra a pergunta para a esquerda, para dentro do
   // recorte da live. Usuária (e Ver como Usuária) não tem coluna de
   // gabarito: questão ocupa toda a largura que sobra.
   const gabaritoLateralMinimo = mostrarPainelNumeros;
   // Cartão da questão (decisão dela, versão desktop/live): NÃO cresce
   // para baixo nem para a direita — a borda direita fica fixa junto do
-  // gabarito de 320px. Questão longa na live: a IMAGEM da esquerda
+  // gabarito de 360px. Questão longa na live: a IMAGEM da esquerda
   // encolhe (28% -> 24% -> 20%) antes da letra e o cartão só ganha
   // largura para a ESQUERDA, para a escrita ficar visível e larga.
   // 4 placas não encolhem: ali a imagem É a alternativa.
   const colunaImagemLiveClass = questaoQuatroPlacas || densidade <= 3
-    ? "lg:grid-cols-[minmax(260px,28%)_minmax(0,1fr)_320px]"
+    ? "lg:grid-cols-[minmax(260px,28%)_minmax(0,1fr)_360px]"
     : densidade <= 6
-      ? "lg:grid-cols-[minmax(230px,24%)_minmax(0,1fr)_320px]"
-      : "lg:grid-cols-[minmax(200px,20%)_minmax(0,1fr)_320px]";
+      ? "lg:grid-cols-[minmax(230px,24%)_minmax(0,1fr)_360px]"
+      : "lg:grid-cols-[minmax(200px,20%)_minmax(0,1fr)_360px]";
   const gradePalcoClass = hasVisual
     ? gabaritoLateralMinimo
       ? colunaImagemLiveClass
@@ -1372,7 +1375,7 @@ function SimuladoPage() {
           ? "lg:grid-cols-[minmax(240px,26%)_minmax(0,1fr)]"
           : "lg:grid-cols-[minmax(210px,22%)_minmax(0,1fr)]"
     : gabaritoLateralMinimo
-      ? "lg:grid-cols-[minmax(0,1fr)_320px]"
+      ? "lg:grid-cols-[minmax(0,1fr)_360px]"
       : "lg:grid-cols-[minmax(0,1fr)]";
   const visualQuestao = questaoQuatroPlacas && q ? (
     // 4 placas A-D na lateral (computador) / 2x2 compacto (celular):
@@ -1777,7 +1780,7 @@ function SimuladoPage() {
               </motion.div>
             </AnimatePresence>
           </main>
-          {/* Gabarito lateral de 320px, só live/super admin, com
+          {/* Gabarito lateral de 360px, só live/super admin, com
               ou sem imagem: questão + opções crescem até encostar nele.
               Usuária não renderiza esta coluna. */}
           {gabaritoLateralMinimo && (
@@ -1943,7 +1946,7 @@ function QuestionNavigation({
   onNavigate: (target: number) => void;
   /** Só super admin (live): passar o mouse mostra gabarito + explicação simples. */
   showGabaritoHover?: boolean;
-  /** Coluna lateral da live (320px): botões grandes e comentário respirando, no tamanho do print dela. */
+  /** Coluna lateral da live (360px): linhas juntas, respiro mínimo entre botões, sem esticar para preencher a altura; espaço ganho vai para o comentário. */
   compacto?: boolean;
 }) {
   const respondidas = questions.filter((_, i) => answers[i] !== null && answers[i] !== undefined).length;
@@ -1951,14 +1954,28 @@ function QuestionNavigation({
   const respostaDe = (i: number) => (i === currentIndex && currentSelected !== null ? currentSelected : answers[i]);
   const podeVerBalao = (i: number) => showGabaritoHover || (respostaDe(i) !== null && respostaDe(i) !== undefined);
   const questaoBalao = balao !== null && podeVerBalao(balao) ? questions[balao] : null;
-  // Clicar no número abre SÓ o popupzinho: não navega, não arrasta nem
-  // rola a tela da live (onNavigate fica para as setinhas).
-  void onNavigate;
+  // 1 clique no número: mostra resposta/dica no quadradinho embaixo,
+  // sem sair da questão atual. 2 cliques no MESMO número (até 400ms):
+  // volta para aquela questão, mantendo a dica aberta. Cliques em
+  // números diferentes nunca viram navegação.
+  const ultimoCliqueRef = useRef<{ indice: number; quando: number } | null>(null);
+  const clicarNumero = (questionIndex: number) => {
+    const agora = Date.now();
+    const ultimo = ultimoCliqueRef.current;
+    if (ultimo && ultimo.indice === questionIndex && agora - ultimo.quando <= 400) {
+      ultimoCliqueRef.current = null;
+      if (podeVerBalao(questionIndex)) setBalao(questionIndex);
+      onNavigate(questionIndex);
+      return;
+    }
+    ultimoCliqueRef.current = { indice: questionIndex, quando: agora };
+    setBalao(podeVerBalao(questionIndex) ? questionIndex : null);
+  };
   return (
-    <section className={`flex h-full min-h-0 flex-col overflow-hidden rounded-[24px] border border-border bg-card text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] ${compacto ? "p-3.5" : "p-3.5"}`}>
+    <section className={`flex h-full min-h-0 flex-col overflow-hidden rounded-[24px] border border-border bg-card text-card-foreground shadow-[0_18px_40px_-24px_rgba(15,23,42,0.35)] ${compacto ? "p-3" : "p-3.5"}`}>
       <div className="shrink-0">
-        <p className={compacto ? "mb-3 text-sm font-black" : "mb-3 text-sm font-black"}>{compacto ? `Gabarito · ${questions.length}` : `Painel de Navegação (${questions.length} Questões)`}</p>
-        <div className={compacto ? "grid grid-cols-5 gap-2" : "grid grid-cols-6 gap-2"}>
+        <p className={compacto ? "mb-2 text-sm font-black" : "mb-3 text-sm font-black"}>{compacto ? `Gabarito · ${questions.length}` : `Painel de Navegação (${questions.length} Questões)`}</p>
+        <div className={compacto ? "grid auto-rows-[44px] grid-cols-5 gap-1" : "grid grid-cols-6 gap-2"}>
           {questions.map((question, questionIndex) => {
             const isCurrent = questionIndex === currentIndex;
             const answer = answers[questionIndex];
@@ -1986,10 +2003,10 @@ function QuestionNavigation({
               <button
                 key={question.id}
                 type="button"
-                onClick={() => setBalao((atual) => (atual === questionIndex ? null : podeVerBalao(questionIndex) ? questionIndex : null))}
-                aria-label={`Questão ${questionIndex + 1}: ${status}${isMarked ? ", marcada para revisão" : ""}`}
+                onClick={() => clicarNumero(questionIndex)}
+                aria-label={`Questão ${questionIndex + 1}: ${status}${isMarked ? ", marcada para revisão" : ""}. Um clique mostra a dica, dois cliques voltam para esta questão`}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`relative aspect-square w-full rounded-[10px] border font-bold transition ${compacto ? "min-h-11 text-sm" : "min-h-10 text-sm"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
+                className={`relative w-full rounded-[10px] border font-bold transition ${compacto ? "h-11 text-base" : "aspect-square min-h-10 text-sm"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusClass}`}
               >
                 {questionIndex + 1}
                 {isMarked && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-400" aria-hidden="true" />}
@@ -2005,7 +2022,7 @@ function QuestionNavigation({
           rodapé, não vaza do palco e não arrasta a tela da live). A
           caixinha é curta e a rolagem é só dentro dela. */}
       <div
-        className={`flex flex-1 flex-col overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-card text-left ${compacto ? "mt-3 min-h-[132px] p-3.5" : "mt-3 min-h-[132px] max-h-[300px] p-3.5"}`}
+        className={`flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-card text-left ${compacto ? "mt-2 p-3" : "mt-3 min-h-[132px] max-h-[300px] p-3.5"}`}
         role={questaoBalao && balao !== null ? "dialog" : undefined}
         aria-label={questaoBalao && balao !== null ? `Resposta comentada da questão ${balao + 1}` : undefined}
       >
@@ -2032,12 +2049,16 @@ function QuestionNavigation({
               </BalaoSeguro>
             </div>
           </>
+        ) : compacto ? (
+          // Desktop/live: sem clique, caixinha limpa e sem escrita.
+          // Gabarito/dica só aparecem quando ela clica num número.
+          <span className="sr-only">Clique num número para ver o gabarito e a dica.</span>
         ) : (
           <p className="text-xs font-semibold text-muted-foreground">🔒 Comentário escondido, só seu: clique num número para espiar aqui o gabarito e a dica. A aluna e a live não veem este painel — o comentário público abre dentro da pergunta, depois de responder.</p>
         )}
       </div>
 
-      <div className={`flex shrink-0 flex-wrap gap-x-3 gap-y-1.5 border-t border-border font-semibold text-muted-foreground ${compacto ? "mt-3 pt-3 text-xs" : "mt-4 pt-3 text-xs"}`}>
+      <div className={`flex shrink-0 flex-wrap gap-x-3 gap-y-1 border-t border-border font-semibold text-muted-foreground ${compacto ? "mt-2 pt-2 text-xs" : "mt-4 pt-3 text-xs"}`}>
         <span>✓ {respondidas} Respondidas</span>
         <span>⚑ {marked.length} Revisão</span>
         <span>◷ {Math.max(0, questions.length - respondidas)} Pendentes</span>
