@@ -1512,7 +1512,7 @@ function FeedPost({
     (isVideo && !videoInline) || isHeyzine ? item.url : undefined;
 
   return (
-    <article id={`post-${item.id}`} className="relative rounded-[24px] md:rounded-[28px] overflow-hidden bg-black text-white shadow-2xl scroll-mt-3">
+    <article id={`post-${item.id}`} className="relative rounded-[24px] md:rounded-[28px] overflow-hidden bg-black text-white shadow-2xl scroll-mt-20">
       {/* Cabeçalho do post */}
       <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-3 px-4 pt-4 md:px-6 pointer-events-none [&_button]:pointer-events-auto">
         <div className="flex items-center gap-2 min-w-0">
@@ -1696,7 +1696,7 @@ function FeedPost({
           que ela "sumia". Cápsula discreta, legível claro/escuro, sem
           cobrir a legenda (que fica embaixo da mídia). Super admin ganha
           os 3 pontinhos: fixar, ocultar/privado, excluir. */}
-      <div className="absolute right-2.5 bottom-28 z-30 opacity-100 pointer-events-auto flex flex-col items-center gap-1 px-1.5 py-2.5 rounded-[28px] bg-rose-950/70 backdrop-blur-xl border-2 border-white/70 shadow-[0_12px_36px_rgba(0,0,0,.55)]">
+      <div className="absolute right-2.5 bottom-28 z-40 opacity-100 pointer-events-auto flex flex-col items-center gap-1 px-1.5 py-2.5 rounded-[28px] bg-rose-950/70 backdrop-blur-xl border-2 border-white/70 shadow-[0_12px_36px_rgba(0,0,0,.55)]">
         {isSuper && (
           <div className="relative">
             <button
