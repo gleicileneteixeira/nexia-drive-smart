@@ -137,17 +137,18 @@ function popularSeguro(valor: unknown): string {
 // Caixinha do gabarito (pedido dela, 2026-12-22): sem rótulo
 // "Só você · Gabarito escondido" — ela sabe que só ela vê, porque arrasta
 // a tela para o lado na live; se um dia mostrar para as pessoas, esse
-// texto não pode aparecer. Fica só "Questão X", a resposta e a explicação
+// texto não pode aparecer. Fica só "4/30", a resposta e a explicação
 // em linguagem de professora: simples como para uma criança de 5 anos,
 // sem parecer infantil. Termo técnico continua (a prova cobra ele), com
 // o sinônimo do dia a dia do lado, entre parênteses.
 function explicacaoProfessora(valor: unknown): string {
   let texto = popularSeguro(valor);
   if (!texto) return "";
-  texto = texto
+  for (let i = 0; i < 3; i++) texto = texto
     // A resposta já aparece em verde logo acima: não repetir "Correta letra D:".
-    .replace(/^(?:✅\s*)?(?:a\s+)?(?:resposta\s+)?(?:correta|gabarito)(?:\s+é\s+a)?(?:\s+letra)?\s*[A-D]\s*[:\-–—]\s*/i, "")
-    .replace(/^(?:✅\s*)?letra\s*[A-D]\s+(?:está\s+)?correta\s*[:\-–—]?\s*/i, "")
+    .replace(/^(?:✅\s*)?(?:a\s+)?(?:resposta\s+)?correta\s+(?:é\s+)?(?:a\s+)?(?:letra|alternativa)\s*[A-D](?:\s*\([^)]*\))?\s*(?:[:\-–—]|,\s*(?=pois\b))\s*/i, "")
+    .replace(/^(?:✅\s*)?gabarito\s*(?:[:\-–—]\s*)?(?:é\s+)?(?:a\s+)?(?:letra\s*)?[A-D]\s*(?:[:\-–—]\s*)?/i, "")
+    .replace(/^(?:✅\s*)?(?:a\s+)?(?:(?:letra|alternativa)\s*)?[A-D]\s+(?:está\s+correta|é\s+a\s+resposta)\s*(?:[:\-–—]|,\s*(?=pois\b))\s*/i, "")
     // Juridiquês que não ajuda a entender: "O parágrafo único do art. 35
     // define deslocamento lateral como..." vira "Na lei (art. 35),
     // deslocamento lateral é...".
@@ -1635,7 +1636,7 @@ function SimuladoPage() {
                       Questão {Math.min(index + 1, questions.length)} de {questions.length}
                       {isSuperAdmin && (
                         <span className="pointer-events-none absolute left-0 top-[calc(100%+8px)] z-40 hidden max-h-64 w-[min(18rem,calc(100vw-4rem))] overflow-hidden rounded-2xl border border-amber-400/50 bg-background p-4 text-left normal-case tracking-normal shadow-2xl group-hover:block">
-                          <span className="block text-xs font-bold uppercase tracking-wide text-amber-500">Questão {index + 1}</span>
+                          <span className="block text-xs font-bold uppercase tracking-wide text-amber-500">{index + 1}/{questions.length}</span>
                           <span className="mt-1 block break-words text-sm font-bold text-success [overflow-wrap:anywhere]">{LETTERS[q.correctIndex]}) {q.options[q.correctIndex]}</span>
                           <span className="mt-2 block break-words text-sm font-medium leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">{explicacaoProfessora(q.tip) || explicacaoProfessora(q.explanation) || "Sem explicação cadastrada nesta questão."}</span>
                         </span>
@@ -2081,7 +2082,7 @@ function QuestionNavigation({
         {questaoBalao && balao !== null ? (
           <>
             <div className="flex min-w-0 shrink-0 items-start justify-between gap-2">
-              <p className="min-w-0 break-words text-xs font-black uppercase tracking-wide text-pink-600 [overflow-wrap:anywhere] dark:text-pink-300">Questão {balao + 1}</p>
+              <p className="min-w-0 break-words text-xs font-black uppercase tracking-wide text-pink-600 [overflow-wrap:anywhere] dark:text-pink-300">{balao + 1}/{questions.length}</p>
               <button type="button" onClick={() => setBalao(null)} aria-label="Fechar explicação" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-background"><X className="h-4 w-4" /></button>
             </div>
             <div className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain break-words pr-1 [overflow-wrap:anywhere]">
