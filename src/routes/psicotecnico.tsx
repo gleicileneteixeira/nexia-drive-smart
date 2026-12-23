@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { GateAcesso } from "@/components/GateAcesso";
 import { triggerRatingPrompt } from "@/components/RatingPrompt";
-import { useEffect, useRef, useState, useCallback, useMemo, Fragment } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo, Fragment, type TouchEvent as ReactTouchEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { fetchLibraryItems } from "@/lib/library";
@@ -24,6 +24,7 @@ import {
   Pause,
 } from "lucide-react";
 import memoriaImg from "@/assets/psico-memoria.png";
+import { rotasExplicacaoAudio } from "@/assets/rotasExplicacaoAudio";
 import { isValidAnswer } from "@/utils/textMatcher";
 import { COMPLETE_MEMORY_ELEMENTS } from "@/data/psicotecnico";
 import { RaciocinioLogicoView } from "@/components/RaciocinioLogicoView";
@@ -315,7 +316,7 @@ const TESTS: {
   {
     id: "logico",
     title: "Raciocínio Lógico",
-    desc: "Treino geométrico e Prova Oficial MIG — escolha o nível.",
+    desc: "Prova Oficial MIG — imagens do teste Detran.",
     icon: Shapes,
     accent: "from-primary-glow to-primary",
   },
@@ -742,17 +743,29 @@ class SoundSynth {
 
 const synth = new SoundSynth();
 
-// Section-based target symbols (~20 rows per section)
+// Teste Rotas: a MESMA folha nos tres niveis, muda so a funcao.
+// Nivel 1 - Atencao Concentrada: UMA imagem, do inicio ate o fim da folha.
+// Nivel 2 - Atencao Dividida: DUAS imagens ao mesmo tempo, ate o fim.
+// Nivel 3 - Atencao Alternada: UMA imagem, mas no meio ela TROCA - aparece
+//   um novo simbolo circulado dentro da rota, abandona o anterior e marca
+//   so os identicos ao novo circulado dali para frente.
+// Secoes de ~20 voltas existem so para a troca do nivel 3; nos niveis 1 e 2
+// o alvo e o mesmo em todas as secoes (sem novo circulado no meio).
 const SECTION_SIZE = 20;
 const SECTION_SYMBOLS: Record<number, SymbolId[][]> = {
-  1: [["star_5"], ["circle_filled"]],
+  1: [["star_5"], ["star_5"], ["star_5"]],
   2: [
     ["star_5", "circle_empty"],
-    ["square_dot", "triangle_down"],
+    ["star_5", "circle_empty"],
+    ["star_5", "circle_empty"],
   ],
-  3: [
-    ["star_5", "circle_filled", "square_dot"],
-  ],
+  3: [["star_5"], ["circle_filled"], ["square_dot"]],
+};
+
+const ROTAS_NIVEIS: Record<1 | 2 | 3, { nome: string; resumo: string }> = {
+  1: { nome: "Atenção Concentrada", resumo: "Uma imagem só, do início até o fim da folha." },
+  2: { nome: "Atenção Dividida", resumo: "Duas imagens ao mesmo tempo, até o fim da folha." },
+  3: { nome: "Atenção Alternada", resumo: "Uma imagem, mas no meio troca: novo circulado, abandona a anterior." },
 };
 
 interface SymbolCell {
@@ -775,6 +788,8 @@ interface HistoryItem {
   hits: number;
   errors: number;
   missed: number;
+  omissions?: number;
+  grossScore?: number;
   precision: number;
   reactionTime: number;
   score: number;
@@ -789,6 +804,47 @@ function levelSecondsLabel(lv: 1 | 2 | 3): string {
   return LEVEL_SECONDS[lv] >= 300 ? "5 minutos (300 segundos)" : `${LEVEL_SECONDS[lv]} segundos`;
 }
 
+
+// Folha de Respostas - ROTA C: exemplo, treino e gabarito.
+// O simbolo circulado no inicio da rota e o alvo das tres etapas.
+const ROTAS_ALVO = "⊥";
+// Folha ROTA A dela: quando aparece um novo simbolo CIRCULADO durante o
+// caminho, abandona o anterior e marca o novo, identico ao circulado.
+// No exemplo, a troca e na 3a volta: o circulado passa a ser a estrela.
+const ROTAS_EXEMPLO_NOVO_ALVO = "★";
+const ROTAS_EXEMPLO_LINHA_TROCA = 2;
+const ROTAS_EXEMPLO: string[][] = [
+  ["◉","⊥","╳","★","✳","☾","A","3","♆","b","★","☺","🐱","✦","☾","⊥","✳","★","✚","1"],
+  ["△","⊥","★","✳","♆","b","★","1","6","⊥","✚","★","✂","★","4","⊥","F","⊥"],
+  ["⊃","★","⊥","☺","✚","♆","7","⊙","⊥","☾","⊥","4","⊙","⊥","☾","⊥"],
+];
+const ROTAS_TREINO: string[][] = [
+  ["△","★","⊥","⊚","Ω","✚","⊥","H","~","⊥","⊃","✦","♪","⊥","★","⊃","Ω","⊥","★","✦","⊥"],
+  ["⊥","⊢","Ω","☾","‡","♪","✂","⊥","Ω","☾","✂","Φ","🐱","★","☎","⊥","♟","☾","⌘","◎","☎"],
+  ["☎","Φ","⊥","⊣","♪","✦","♆","⊃","☎","★","✦","⊥","⚑","Φ","✂","Ω","★","⊥","✦","⊃","⊥"],
+  ["★","♪","Φ","★"],
+];
+
+// Curva da minhoca: liga o fim de uma volta ao comeco da volta de baixo,
+// na mesma cor da faixa, para a rota ser uma faixa so (nao linhas soltas).
+function CurvaRota({ lado }: { lado: "direita" | "esquerda" }) {
+  const direita = lado === "direita";
+  return (
+    <>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 60 60"
+        preserveAspectRatio="none"
+        className={`pointer-events-none absolute top-1/2 z-0 h-[56px] w-[56px] overflow-visible sm:h-[68px] sm:w-[68px] ${direita ? "right-[-28px] sm:right-[-34px]" : "left-[-28px] sm:left-[-34px]"}`}
+      >
+        <path d={direita ? "M 30 0 A 30 30 0 0 1 30 60" : "M 30 0 A 30 30 0 0 0 30 60"} fill="none" stroke="#7dd3fc" strokeWidth="46" />
+        <path d={direita ? "M 30 0 A 30 30 0 0 1 30 60" : "M 30 0 A 30 30 0 0 0 30 60"} fill="none" stroke="#bae6fd" strokeWidth="44" />
+      </svg>
+      <span aria-hidden="true" className={`pointer-events-none absolute top-[calc(50%+18px)] z-20 -translate-y-1/2 text-[11px] font-black leading-none text-sky-700 sm:top-[calc(50%+21px)] ${direita ? "right-[-34px] sm:right-[-40px]" : "left-[-34px] sm:left-[-40px]"}`}>▼</span>
+    </>
+  );
+}
+
 function Atencao({
   speech,
   onDone,
@@ -796,7 +852,7 @@ function Atencao({
   speech: ReturnType<typeof useSpeech>;
   onDone: (r: { correct: number; total: number }) => void;
 }) {
-  const [phase, setPhase] = useState<"mode_select" | "intro" | "get_ready" | "playing" | "result">(
+  const [phase, setPhase] = useState<"mode_select" | "explicacao" | "intro" | "get_ready" | "playing" | "result">(
     "mode_select",
   );
   const [level, setLevel] = useState<1 | 2 | 3>(1);
@@ -809,6 +865,13 @@ function Atencao({
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [score, setScore] = useState(0);
+  const [focusCell, setFocusCell] = useState({ row: 0, col: 0 });
+  const [etapaExplicacao, setEtapaExplicacao] = useState<1 | 2 | 3>(1);
+  const [treinoMarcados, setTreinoMarcados] = useState<Record<string, boolean>>({});
+  const [audioExplicacaoAberto, setAudioExplicacaoAberto] = useState(false);
+  const audioExplicacaoRef = useRef<HTMLAudioElement | null>(null);
+  const toqueDeslizeRef = useRef<{ x: number; y: number; quando: number } | null>(null);
+  const suprimirCliqueAteRef = useRef(0);
 
   // Game loops / timing
   const [readyCountdown, setReadyCountdown] = useState(3);
@@ -860,14 +923,15 @@ function Atencao({
     }
   }, []);
 
-  // Speak initial intro messages
   useEffect(() => {
-    if (phase === "intro") {
-      speech.speak(
-        `Nível ${level}. Encontre os símbolos solicitados no topo e clique neles na grade contínua. Quando o alvo mudar, um marcador aparecerá dentro da sequência indicando o novo símbolo. Continue de onde parou.`,
-      );
+    if (phase !== "explicacao") {
+      audioExplicacaoRef.current?.pause();
+      setAudioExplicacaoAberto(false);
     }
-  }, [phase, level, speech]);
+  }, [phase]);
+
+  // Explicação só no início (fase "explicacao", com áudio fechado).
+  // Na folha de teste não há explicação, lupa, popup nem "Ache ?".
 
   // Setup ready countdown
   useEffect(() => {
@@ -939,29 +1003,20 @@ function Atencao({
   const computeSnakePath = useCallback(
     (positions: Array<{ y: number; h: number }>, width: number) => {
       if (positions.length === 0 || width === 0) return "";
-      const pad = 14;
+      const centers = positions.map((pos) => pos.y + pos.h / 2);
+      const band = positions[0].h;
+      const maxDy = Math.max(band, ...centers.slice(1).map((cy, i) => cy - centers[i]));
+      const pad = Math.ceil(maxDy / 2 + band / 2 + 4);
       const left = pad;
-      const right = width - pad;
-      const cx = 12;
-      let d = "";
-
-      positions.forEach((pos, i) => {
-        const cy = pos.y + pos.h / 2;
-        if (i === 0) {
-          d += `M ${left} ${cy}`;
-        }
-        if (i % 2 === 0) {
-          d += ` H ${right}`;
-        } else {
-          d += ` H ${left}`;
-        }
-        if (i < positions.length - 1) {
-          const nextCy = positions[i + 1].y + positions[i + 1].h / 2;
-          if (i % 2 === 0) {
-            d += ` C ${right + cx} ${cy}, ${right + cx} ${nextCy}, ${right} ${nextCy}`;
-          } else {
-            d += ` C ${left - cx} ${cy}, ${left - cx} ${nextCy}, ${left} ${nextCy}`;
-          }
+      const right = Math.max(left + 1, width - pad);
+      let d = `M ${left} ${centers[0]}`;
+      centers.forEach((cy, i) => {
+        d += i % 2 === 0 ? ` H ${right}` : ` H ${left}`;
+        if (i < centers.length - 1) {
+          const r = (centers[i + 1] - cy) / 2;
+          d += i % 2 === 0
+            ? ` A ${r} ${r} 0 0 1 ${right} ${centers[i + 1]}`
+            : ` A ${r} ${r} 0 0 0 ${left} ${centers[i + 1]}`;
         }
       });
       return d;
@@ -979,66 +1034,25 @@ function Atencao({
       numCols: number,
     ) => {
       if (positions.length === 0 || width === 0 || stopRow < 0) return "";
-      const pad = 14;
+      const centers = positions.map((pos) => pos.y + pos.h / 2);
+      const band = positions[0].h;
+      const maxDy = Math.max(band, ...centers.slice(1).map((cy, i) => cy - centers[i]));
+      const pad = Math.ceil(maxDy / 2 + band / 2 + 4);
       const left = pad;
-      const right = width - pad;
-      const cx = 12;
-      const usableWidth = right - left;
-
-      let d = "";
-
-      // Draw complete rows before the termination row
-      const fullRows = positions.slice(0, stopRow);
-      fullRows.forEach((pos, i) => {
-        const cy = pos.y + pos.h / 2;
-        if (i === 0) {
-          d += `M ${left} ${cy}`;
-        }
-        if (i % 2 === 0) {
-          d += ` H ${right}`;
-        } else {
-          d += ` H ${left}`;
-        }
-        if (i < fullRows.length - 1) {
-          const nextCy = positions[i + 1].y + positions[i + 1].h / 2;
-          if (i % 2 === 0) {
-            d += ` C ${right + cx} ${cy}, ${right + cx} ${nextCy}, ${right} ${nextCy}`;
-          } else {
-            d += ` C ${left - cx} ${cy}, ${left - cx} ${nextCy}, ${left} ${nextCy}`;
-          }
-        }
-      });
-
-      // Draw partial termination row up to the clicked column
-      const termPos = positions[stopRow];
-      if (!termPos) return d;
-      const cy = termPos.y + termPos.h / 2;
-
-      if (stopRow === 0 && d === "") {
-        d += `M ${left} ${cy}`;
-      } else if (d === "") {
-        d += `M ${left} ${cy}`;
-      } else {
-        // Connect from previous row
-        const prevPos = positions[stopRow - 1];
-        if (prevPos) {
-          const prevCy = prevPos.y + prevPos.h / 2;
-          if ((stopRow - 1) % 2 === 0) {
-            d += ` C ${right + cx} ${prevCy}, ${right + cx} ${cy}, ${right} ${cy}`;
-          } else {
-            d += ` C ${left - cx} ${prevCy}, ${left - cx} ${cy}, ${left} ${cy}`;
-          }
-        }
+      const right = Math.max(left + 1, width - pad);
+      let d = `M ${left} ${centers[0]}`;
+      for (let i = 0; i < stopRow; i++) {
+        d += i % 2 === 0 ? ` H ${right}` : ` H ${left}`;
+        const r = (centers[i + 1] - centers[i]) / 2;
+        d += i % 2 === 0
+          ? ` A ${r} ${r} 0 0 1 ${right} ${centers[i + 1]}`
+          : ` A ${r} ${r} 0 0 0 ${left} ${centers[i + 1]}`;
       }
-
-      // Calculate X position of the clicked column
       const colFraction = stopCol / Math.max(numCols - 1, 1);
       const targetX = stopRow % 2 === 0
-        ? left + colFraction * usableWidth
-        : right - colFraction * usableWidth;
-
+        ? left + colFraction * (right - left)
+        : right - colFraction * (right - left);
       d += ` H ${targetX}`;
-
       return d;
     },
     [],
@@ -1071,8 +1085,9 @@ function Atencao({
     const initialTargets = SECTION_SYMBOLS[level][0];
     setActiveTargets(initialTargets);
 
-    const rows = level === 1 ? 30 : level === 2 ? 50 : 80;
-    const cols = level === 1 ? 8 : level === 2 ? 10 : 12;
+    // Mesma folha nos tres niveis: mesmo tamanho, muda so a funcao.
+    const rows = 60;
+    const cols = 10;
 
     const allSymbolIds = Object.keys(SYMBOL_REGISTRY) as SymbolId[];
     const newGrid: SymbolCell[][] = [];
@@ -1103,6 +1118,7 @@ function Atencao({
     setReactionTimes([]);
     setLastActionTime(Date.now());
     setCurrentSection(0);
+    setFocusCell({ row: 0, col: 0 });
     setPhase("playing");
   };
 
@@ -1120,12 +1136,14 @@ function Atencao({
         minute: "2-digit",
       }),
       level,
-      hits,
-      errors,
-      missed: finalReport.missed,
+      hits: finalReport.acertos,
+      errors: finalReport.erros,
+      missed: finalReport.omissoes,
+      omissions: finalReport.omissoes,
+      grossScore: finalReport.pontuacaoBruta,
       precision: finalReport.precision,
       reactionTime: finalReport.avgReactionTime,
-      score,
+      score: finalReport.pontuacaoBruta,
     };
 
     setHistory((prev) => {
@@ -1140,6 +1158,7 @@ function Atencao({
   // Evaluate individual symbol click
   const handleCellClick = (cell: SymbolCell) => {
     if (clickedCells[cell.uniqueKey]) return;
+    setFocusCell({ row: cell.row, col: cell.col });
 
     // Validation uses ONLY the cell's own sectionTargets — no global state dependency
     const isActiveTarget = cell.sectionTargets.includes(cell.id);
@@ -1157,16 +1176,15 @@ function Atencao({
       setCombo(nextCombo);
       setMaxCombo((m) => Math.max(m, nextCombo));
 
-      const factor = nextCombo >= 20 ? 5 : nextCombo >= 10 ? 3 : nextCombo >= 5 ? 2 : 1;
-      pointsEarned = 100 * factor;
+      pointsEarned = 1;
       setScore((s) => s + pointsEarned);
       setReactionTimes((times) => [...times, rt]);
     } else {
       synth.playFailure();
       setErrors((e) => e + 1);
       setCombo(0);
-      pointsEarned = -50;
-      setScore((s) => Math.max(0, s + pointsEarned));
+      pointsEarned = -1;
+      setScore((s) => s + pointsEarned);
     }
 
     setClickedCells((prev) => ({
@@ -1200,50 +1218,139 @@ function Atencao({
     }
   };
 
-  // Analyze final stats in processed rows
-  const calculateFinalReport = () => {
-    let totalTargetInstances = 0;
 
+  const rolarTrecho = useCallback((direcao: 1 | -1) => {
+    const container = gridScrollRef.current;
+    if (!container) return;
+    container.scrollBy({ top: direcao * container.clientHeight * 0.82, behavior: "smooth" });
+  }, []);
+
+  // Teclado no mesmo padrão do MIG: setas andam pelos quadradinhos,
+  // Enter/Espaco marca o quadradinho focado. Sem explicação durante o teste.
+  useEffect(() => {
+    if (phase !== "playing") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      const cols = level === 1 ? 8 : level === 2 ? 10 : 12;
+      if (e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        setFocusCell((f) => {
+          const next = { ...f };
+          if (e.key === "ArrowLeft") next.col = Math.max(0, f.col - 1);
+          if (e.key === "ArrowRight") next.col = Math.min(cols - 1, f.col + 1);
+          if (e.key === "ArrowUp") next.row = Math.max(0, f.row - 1);
+          if (e.key === "ArrowDown") next.row = Math.min(Math.max(0, symbolsGrid.length - 1), f.row + 1);
+          const rowEl = rowElRefs.current.get(next.row);
+          rowEl?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          return next;
+        });
+        return;
+      }
+      if (e.key === "Enter" || e.key === " ") {
+        const cell = symbolsGrid[focusCell.row]?.[focusCell.col];
+        if (cell && !clickedCells[cell.uniqueKey]) { e.preventDefault(); handleCellClick(cell); }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, level, symbolsGrid, focusCell, clickedCells]);
+
+  // Deslize bem de lado no celular: esquerda avanca um trecho da rota,
+  // direita volta um trecho; clique suprimido para não marcar sem querer.
+  const deslizeInicio = (e: ReactTouchEvent) => {
+    if (e.touches.length !== 1) { toqueDeslizeRef.current = null; return; }
+    const toque = e.touches[0];
+    toqueDeslizeRef.current = { x: toque.clientX, y: toque.clientY, quando: Date.now() };
+  };
+  const deslizeFim = (e: ReactTouchEvent) => {
+    const inicio = toqueDeslizeRef.current;
+    toqueDeslizeRef.current = null;
+    if (!inicio || e.changedTouches.length !== 1 || phase !== "playing") return;
+    const toque = e.changedTouches[0];
+    const dx = toque.clientX - inicio.x;
+    const dy = toque.clientY - inicio.y;
+    if (Date.now() - inicio.quando > 700) return;
+    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    suprimirCliqueAteRef.current = Date.now() + 350;
+    rolarTrecho(dx < 0 ? 1 : -1);
+  };
+  const cliqueAposDeslize = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+    if (Date.now() < suprimirCliqueAteRef.current) { e.preventDefault(); e.stopPropagation(); }
+  };
+
+  // Correcao igual a folha (imagens de avaliacao que ela mandou):
+  //  Acertos (A)  = figuras marcadas dentro dos espacos do alvo
+  //                 (identicas ao circulado da secao).
+  //  Erros (E)    = figuras marcadas fora dos espacos do alvo.
+  //  Omissoes (O) = figuras-alvo que deveriam ter sido marcadas e nao
+  //                 foram, contadas SO ate onde a pessoa chegou: a
+  //                 ultima marcacao feita quando o tempo acabou (na
+  //                 folha, os 2 minutos). Alvo depois da ultima
+  //                 marcacao NAO conta omissao.
+  //  Pontuacao bruta = A - (E + O).
+  // A posicao na rota segue a minhoca: volta par esquerda->direita,
+  // volta impar direita->esquerda.
+  const calculateFinalReport = () => {
+    const posicaoNaRota = (row: number, col: number, cols: number) =>
+      row * cols + (row % 2 === 0 ? col : cols - 1 - col);
+
+    let ultimaPosicao = -1;
+    let ultimaMarcacao: { row: number; col: number } | null = null;
+    for (const key of Object.keys(clickedCells)) {
+      const [r, c] = key.split("-").map(Number);
+      const cols = symbolsGrid[r]?.length ?? 10;
+      const pos = posicaoNaRota(r, c, cols);
+      if (pos > ultimaPosicao) {
+        ultimaPosicao = pos;
+        ultimaMarcacao = { row: r, col: c };
+      }
+    }
+
+    let acertos = 0;
+    let erros = 0;
+    let omissoes = 0;
     for (let r = 0; r < symbolsGrid.length; r++) {
       const row = symbolsGrid[r];
       if (!row) continue;
-      const sectionIdx = Math.floor(r / SECTION_SIZE);
-      const sectionTargets = SECTION_SYMBOLS[level]?.[sectionIdx] ?? [];
-      row.forEach((cell) => {
-        if (sectionTargets.includes(cell.id)) {
-          totalTargetInstances++;
+      for (const cell of row) {
+        const ehAlvo = cell.sectionTargets.includes(cell.id);
+        const marcado = !!clickedCells[cell.uniqueKey];
+        if (marcado && ehAlvo) acertos++;
+        else if (marcado && !ehAlvo) erros++;
+        else if (
+          ehAlvo &&
+          ultimaPosicao >= 0 &&
+          posicaoNaRota(cell.row, cell.col, row.length) <= ultimaPosicao
+        ) {
+          omissoes++;
         }
-      });
+      }
     }
 
-    const totalClicks = hits + errors;
-    const precision = totalClicks > 0 ? Math.round((hits / totalClicks) * 100) : 0;
-    const missed = Math.max(0, totalTargetInstances - hits);
+    const pontuacaoBruta = acertos - (erros + omissoes);
+    const totalAlvosAteUltimaMarcacao = acertos + omissoes;
+    const totalClicks = acertos + erros;
+    const precision = totalClicks > 0 ? Math.round((acertos / totalClicks) * 100) : 0;
     const avgReactionTime =
       reactionTimes.length > 0
         ? parseFloat((reactionTimes.reduce((a, b) => a + b, 0) / reactionTimes.length).toFixed(2))
         : 0;
 
-    let ratingStars = 2;
-    let classification: "aprovado" | "abaixo_da_media" | "reprovado" = "reprovado";
-    if (precision >= 95 && avgReactionTime < 0.9) {
-      ratingStars = 5;
-      classification = "aprovado";
-    } else if (precision >= 85 && avgReactionTime < 1.2) {
-      ratingStars = 4;
-      classification = "aprovado";
-    } else if (precision >= 70) {
-      ratingStars = 3;
-      classification = "abaixo_da_media";
-    }
-
     return {
-      totalTargetInstances,
-      missed,
+      acertos,
+      erros,
+      omissoes,
+      pontuacaoBruta,
+      totalAlvosAteUltimaMarcacao,
+      ultimaMarcacao,
+      // compatibilidade com telas/historico antigos
+      totalTargetInstances: totalAlvosAteUltimaMarcacao,
+      missed: omissoes,
       precision,
       avgReactionTime,
-      ratingStars,
-      classification,
     };
   };
 
@@ -1258,18 +1365,19 @@ function Atencao({
             🎯
           </div>
           <h2 className="text-xl md:text-2xl font-display font-bold">
-            TEACO - ROTAS · Atenção Concentrada
+            Teste Rotas · Atenção
           </h2>
           <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
-            Selecione o nível de dificuldade para iniciar o treinamento de concentração DETRAN. O
-            teste simula o ritmo de uma avaliação psicológica profissional.
+            É a mesma folha nos três níveis, muda só a função: no nível 1 você procura uma
+            imagem até o fim, no nível 2 procura duas imagens até o fim e no nível 3 a imagem
+            troca no meio do caminho.
           </p>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <button
               onClick={() => {
                 setLevel(1);
-                setPhase("intro");
+                setEtapaExplicacao(1); setTreinoMarcados({}); setPhase("explicacao");
               }}
               className="glass p-4 rounded-2xl hover:bg-accent/20 hover:scale-[1.02] transition-all text-left flex flex-col justify-between h-36"
             >
@@ -1280,16 +1388,16 @@ function Atencao({
                     ⏱ 60 segundos
                   </span>
                 </div>
-                <h3 className="font-bold text-sm mt-1">Um Único Alvo</h3>
+                <h3 className="font-bold text-sm mt-1">Atenção Concentrada</h3>
               </div>
               <p className="text-[10px] text-muted-foreground">
-                Procura 1 figura. Formas maiores, menos distração.
+                Uma imagem só, do início até o fim da folha.
               </p>
             </button>
             <button
               onClick={() => {
                 setLevel(2);
-                setPhase("intro");
+                setEtapaExplicacao(1); setTreinoMarcados({}); setPhase("explicacao");
               }}
               className="glass p-4 rounded-2xl hover:bg-accent/20 hover:scale-[1.02] transition-all text-left flex flex-col justify-between h-36"
             >
@@ -1300,16 +1408,16 @@ function Atencao({
                     ⏱ 120 segundos
                   </span>
                 </div>
-                <h3 className="font-bold text-sm mt-1">Dois Alvos</h3>
+                <h3 className="font-bold text-sm mt-1">Atenção Dividida</h3>
               </div>
               <p className="text-[10px] text-muted-foreground">
-                Procura 2 figuras. Dificuldade e símbolos aumentados.
+                Duas imagens ao mesmo tempo, até o fim da folha.
               </p>
             </button>
             <button
               onClick={() => {
                 setLevel(3);
-                setPhase("intro");
+                setEtapaExplicacao(1); setTreinoMarcados({}); setPhase("explicacao");
               }}
               className="glass p-4 rounded-2xl hover:bg-accent/20 hover:scale-[1.02] transition-all text-left flex flex-col justify-between h-36"
             >
@@ -1320,10 +1428,10 @@ function Atencao({
                     ⏱ 5 minutos
                   </span>
                 </div>
-                <h3 className="font-bold text-sm mt-1">Três Alvos</h3>
+                <h3 className="font-bold text-sm mt-1">Atenção Alternada</h3>
               </div>
               <p className="text-[10px] text-muted-foreground">
-                Procura 3 figuras. Espaçamento mínimo e alta densidade.
+                Uma imagem, mas no meio troca: novo circulado, abandona a anterior.
               </p>
             </button>
           </div>
@@ -1337,36 +1445,236 @@ function Atencao({
         </div>
       )}
 
+
+      {phase === "explicacao" && (() => {
+        const linhas = etapaExplicacao === 1 ? ROTAS_EXEMPLO : ROTAS_TREINO;
+        // Explicacao de cada nivel, so no inicio, na mesma folha:
+        // 1 Concentrada: so o ⊥, ate o fim. 2 Dividida: ⊥ e ★, ate o fim.
+        // 3 Alternada: comeca no ⊥ e, no novo circulado, troca para o ★.
+        const alvosDaVolta = (modo: "exemplo" | "treino" | "gabarito", r: number): string[] => {
+          if (level === 1) return [ROTAS_ALVO];
+          if (level === 2) return [ROTAS_ALVO, ROTAS_EXEMPLO_NOVO_ALVO];
+          const linhaTroca = modo === "exemplo" ? ROTAS_EXEMPLO_LINHA_TROCA : 2;
+          return r >= linhaTroca ? [ROTAS_EXEMPLO_NOVO_ALVO] : [ROTAS_ALVO];
+        };
+        const marcados = Object.keys(treinoMarcados).filter((k) => treinoMarcados[k]);
+        const acertosTreino = marcados.filter((k) => {
+          const [r, c] = k.split("-").map(Number);
+          const simbolo = ROTAS_TREINO[r]?.[c];
+          return !!simbolo && alvosDaVolta("treino", r).includes(simbolo);
+        }).length;
+        const errosTreino = marcados.length - acertosTreino;
+        // Mesma correcao da folha no treino: omissao so ate a ultima
+        // marcacao (posicao na rota, seguindo a minhoca); alvo depois
+        // dela nao conta. Pontuacao bruta = A - (E + O).
+        const posicaoTreino = (r: number, c: number) =>
+          ROTAS_TREINO.slice(0, r).reduce((acc, linha) => acc + linha.length, 0) + c;
+        const ultimaPosicaoTreino = marcados.reduce((max, k) => {
+          const [r, c] = k.split("-").map(Number);
+          return Math.max(max, posicaoTreino(r, c));
+        }, -1);
+        const omissoesTreino = ROTAS_TREINO.reduce(
+          (acc, linha, r) =>
+            acc +
+            linha.filter(
+              (simbolo, c) =>
+                alvosDaVolta("treino", r).includes(simbolo) &&
+                !treinoMarcados[`${r}-${c}`] &&
+                ultimaPosicaoTreino >= 0 &&
+                posicaoTreino(r, c) <= ultimaPosicaoTreino,
+            ).length,
+          0,
+        );
+        const pontuacaoBrutaTreino = acertosTreino - (errosTreino + omissoesTreino);
+        const renderRota = (modo: "exemplo" | "treino" | "gabarito") => (
+          <div className="relative overflow-hidden rounded-[2rem] bg-white px-2 py-3 text-zinc-900 sm:px-4 sm:py-4">
+            {/* Rota minhoca continua: uma faixa so. Vai esquerda -> direita,
+                faz a curva na ponta, volta direita -> esquerda, curva de novo... */}
+            <div className="relative space-y-4 px-11 py-2 sm:space-y-5 sm:px-14">
+              {linhas.map((linha, r) => (
+                <div key={r} className={`relative flex items-center justify-between gap-1 rounded-full bg-sky-200 px-3 py-1 sm:gap-3 sm:px-5 sm:py-1.5 ${r % 2 === 1 ? "flex-row-reverse pl-10 sm:pl-12" : "pr-10 sm:pr-12"}`}>
+                  {r < linhas.length - 1 && <CurvaRota lado={r % 2 === 0 ? "direita" : "esquerda"} />}
+                  {r === 0 && <span className="absolute -top-3 left-1 z-20 rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow">INÍCIO</span>}
+                  {r === linhas.length - 1 && <span className="absolute -bottom-3 right-1 z-20 rounded-full bg-pink-700 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow">FIM</span>}
+                  <span aria-hidden="true" className={`pointer-events-none absolute top-1/2 z-20 -translate-y-1/2 text-2xl font-black leading-none text-sky-700 ${r % 2 === 1 ? "left-2" : "right-2"}`}>{r % 2 === 1 ? "‹" : "›"}</span>
+                  {linha.map((simbolo, c) => {
+                    const chave = `${r}-${c}`;
+                    const ehAlvo = alvosDaVolta(modo, r).includes(simbolo);
+                    // Referencia circulada DENTRO da rota, igual a folha dela,
+                    // no proprio simbolo: nivel 1 so o ⊥ do inicio; nivel 2 o
+                    // ⊥ e o ★ do inicio; nivel 3 o ⊥ do inicio e, mais
+                    // embaixo, o novo ★ circulado. Sem faixa nem marcador.
+                    const ehReferenciaCirculada = modo === "exemplo" && (
+                      (r === 0 && c === 1) ||
+                      (level === 2 && r === 0 && c === 3) ||
+                      (level === 3 && r === ROTAS_EXEMPLO_LINHA_TROCA && c === 1)
+                    );
+                    const simboloExibido = simbolo;
+                    const marcadoUsuario = !!treinoMarcados[chave];
+                    const mostrarMarca = modo === "treino" ? marcadoUsuario : ehAlvo;
+                    const conteudo = (
+                      <>
+                        <span className={`grid place-items-center text-base font-black leading-none sm:text-2xl ${ehReferenciaCirculada ? "h-9 w-9 rounded-full border-[3px] border-zinc-800 bg-white/70 sm:h-11 sm:w-11" : ""}`} aria-label={ehReferenciaCirculada ? `Símbolo de referência circulado: ${simboloExibido}. Dali para frente, marque os idênticos a ele.` : undefined}>{simboloExibido}</span>
+                        {mostrarMarca && !ehReferenciaCirculada && (
+                          <span aria-hidden="true" className={`absolute h-[135%] w-1 rotate-[38deg] rounded-full ${modo === "treino" && !ehAlvo ? "bg-red-500" : "bg-sky-600"}`} />
+                        )}
+                        {modo === "gabarito" && marcadoUsuario && !ehAlvo && (
+                          <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-red-500 text-[11px] font-black text-white">×</span>
+                        )}
+                      </>
+                    );
+                    return modo === "treino" ? (
+                      <button
+                        key={chave}
+                        type="button"
+                        onClick={() => setTreinoMarcados((prev) => ({ ...prev, [chave]: !prev[chave] }))}
+                        aria-label={`Quadradinho ${simbolo}${marcadoUsuario ? ", marcado" : ""}`}
+                        aria-pressed={marcadoUsuario}
+                        className="relative z-10 grid h-10 min-w-0 flex-1 place-items-center rounded-full transition hover:bg-white/80 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pink-500 sm:h-12"
+                      >
+                        {conteudo}
+                      </button>
+                    ) : (
+                      <span key={chave} className="relative z-10 grid h-10 min-w-0 flex-1 place-items-center sm:h-12">{conteudo}</span>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+        return (
+          <div className="relative mx-auto w-full max-w-6xl rounded-[2rem] bg-white p-4 text-zinc-900 shadow-card sm:p-7">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-center font-serif text-lg font-bold text-sky-700 sm:text-left">Folha de Respostas – ROTA C · Nível {level} · {ROTAS_NIVEIS[level].nome}</p>
+                <p className="mt-1 text-xs font-black uppercase tracking-wide text-pink-600">Etapa {etapaExplicacao} de 3</p>
+              </div>
+              {level === 3 && (<button
+                type="button"
+                onClick={() => {
+                  const audio = audioExplicacaoRef.current;
+                  if (!audio) return;
+                  if (audioExplicacaoAberto) {
+                    audio.pause();
+                    setAudioExplicacaoAberto(false);
+                  } else {
+                    void audio.play();
+                    setAudioExplicacaoAberto(true);
+                  }
+                }}
+                aria-label={audioExplicacaoAberto ? "Fechar áudio da explicação" : "Abrir áudio da explicação em voz natural"}
+                title={audioExplicacaoAberto ? "Fechar áudio" : "Ouvir explicação em voz natural"}
+                className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-bold shadow transition active:scale-95 ${audioExplicacaoAberto ? "bg-pink-600 text-white" : "bg-zinc-100 text-zinc-700"}`}
+              >
+                {audioExplicacaoAberto ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+                <span className="hidden sm:inline">{audioExplicacaoAberto ? "Áudio aberto" : "Áudio fechado"}</span>
+              </button>)}
+              <audio
+                ref={audioExplicacaoRef}
+                src={rotasExplicacaoAudio}
+                preload="none"
+                onEnded={() => setAudioExplicacaoAberto(false)}
+              />
+            </div>
+
+            {etapaExplicacao === 1 && (
+              <>
+                <p className="mt-4 font-serif text-base leading-relaxed sm:text-xl">
+                  <b>INSTRUÇÕES:</b> Esta folha mostra um desenho com um caminho trilhado em zigue-zague.{" "}
+                  {level === 1 && "Você deverá marcar todos os símbolos idênticos ao circulado no início da rota, do começo até o fim da folha. É uma imagem só, ela não troca."}
+                  {level === 2 && "Você deverá marcar todos os símbolos idênticos aos dois circulados no início da rota, do começo até o fim da folha. São duas imagens ao mesmo tempo, elas não trocam."}
+                  {level === 3 && "Você deverá marcar todos os símbolos idênticos ao circulado no início da rota. Quando aparecer um novo símbolo circulado durante o caminho, você deverá abandonar o anterior e começar a marcar o novo símbolo, idêntico a esse circulado."}
+                </p>
+                <p className="mt-3 font-serif text-base sm:text-xl">Veja o exemplo:</p>
+              </>
+            )}
+            {etapaExplicacao === 2 && (
+              <p className="mt-4 font-serif text-base leading-relaxed sm:text-xl">
+                Execute o treino. Veja o desenho logo abaixo, com a rota em azul.{" "}
+                {level === 1 && "Temos o símbolo circulado. Marque todos os idênticos a ele que aparecem no caminho, até o fim, conforme o exemplo."}
+                {level === 2 && "Temos os dois símbolos circulados. Marque todos os idênticos a qualquer um dos dois que aparecem no caminho, até o fim, conforme o exemplo."}
+                {level === 3 && "Temos o símbolo circulado. Marque todos os idênticos que aparecem no caminho e, quando aparecer o novo circulado, abandone o anterior e marque só os idênticos ao novo, conforme o exemplo."}
+              </p>
+            )}
+            {etapaExplicacao === 3 && (
+              <p className="mt-4 font-serif text-base leading-relaxed sm:text-xl">Confira no gabarito a seguir seus acertos.</p>
+            )}
+
+            <div className="mt-4 flex items-center gap-3">
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-[3px] border-zinc-800 bg-white text-4xl font-black" aria-label="Símbolo circulado no início da rota">{ROTAS_ALVO}</span>
+              {level === 2 && (
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-[3px] border-zinc-800 bg-white text-4xl font-black" aria-label="Segundo símbolo circulado no início da rota">{ROTAS_EXEMPLO_NOVO_ALVO}</span>
+              )}
+              <span className="text-sm font-semibold text-zinc-600">
+                {level === 1 && "Símbolo circulado no início da rota: marque todos os idênticos a ele, até o fim da folha."}
+                {level === 2 && "Dois símbolos circulados no início da rota: marque todos os idênticos a qualquer um dos dois, até o fim da folha."}
+                {level === 3 && "Símbolo circulado no início da rota: marque todos os idênticos a ele, até aparecer o novo circulado."}
+              </span>
+            </div>
+            {level === 3 && (
+              <p className="mt-2 text-xs font-semibold leading-snug text-zinc-600">Mais embaixo, dentro da própria rota, aparece outro símbolo circulado, do mesmo jeitinho do início. Dali para frente, marque só os idênticos a esse novo circulado; o anterior não vale mais.</p>
+            )}
+            <div className="mt-3">{renderRota(etapaExplicacao === 1 ? "exemplo" : etapaExplicacao === 2 ? "treino" : "gabarito")}</div>
+
+            {etapaExplicacao === 2 && (
+              <p className="mt-3 text-sm font-bold text-zinc-700">Marcados: {marcados.length} · toque de novo para desmarcar.</p>
+            )}
+            {etapaExplicacao === 3 && (
+              <>
+                <div className="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+                  <div className="rounded-2xl bg-green-50 p-3"><p className="text-2xl font-black text-green-700">{acertosTreino}</p><p className="text-xs font-bold">Acertos (A)</p></div>
+                  <div className="rounded-2xl bg-red-50 p-3"><p className="text-2xl font-black text-red-700">{errosTreino}</p><p className="text-xs font-bold">Erros (E)</p></div>
+                  <div className="rounded-2xl bg-amber-50 p-3"><p className="text-2xl font-black text-amber-700">{omissoesTreino}</p><p className="text-xs font-bold">Omissões (O)</p></div>
+                  <div className="rounded-2xl bg-sky-50 p-3"><p className="text-2xl font-black text-sky-700">{pontuacaoBrutaTreino}</p><p className="text-xs font-bold">Pontuação bruta</p></div>
+                </div>
+                <p className="mt-3 text-sm leading-relaxed text-zinc-700">
+                  Como é avaliado: <b>Acertos</b> são as figuras marcadas dentro do alvo (idênticas ao circulado);{" "}
+                  <b>Erros</b> são as marcadas fora do alvo; <b>Omissões</b> são os alvos que deveriam ter sido marcados e não foram —{" "}
+                  contados <b>só até a sua última marcação</b>. O que ficou depois dela não conta.{" "}
+                  <b>Pontuação bruta = {acertosTreino} − ({errosTreino} + {omissoesTreino}) = {pontuacaoBrutaTreino}.</b>
+                </p>
+                <p className="mt-4 font-serif text-base italic sm:text-lg">Alguma dúvida? Pergunte ao avaliador ou aguarde um novo aviso antes de virar a folha.</p>
+              </>
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => etapaExplicacao === 1 ? setPhase("mode_select") : setEtapaExplicacao((e) => (e - 1) as 1 | 2 | 3)}
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 px-4 py-3 text-sm font-bold transition active:scale-95"
+              >
+                ‹ {etapaExplicacao === 1 ? "Voltar" : "Etapa anterior"}
+              </button>
+              <span className="flex gap-1.5" aria-label={`Etapa ${etapaExplicacao} de 3`}>
+                {[1,2,3].map((n) => <span key={n} className={`h-2.5 w-8 rounded-full ${n <= etapaExplicacao ? "bg-pink-600" : "bg-zinc-200"}`} />)}
+              </span>
+              {etapaExplicacao < 3 ? (
+                <button type="button" onClick={() => setEtapaExplicacao((e) => (e + 1) as 1 | 2 | 3)} className="inline-flex items-center gap-2 rounded-full bg-pink-600 px-5 py-3 text-sm font-black text-white shadow-glow transition active:scale-95">
+                  {etapaExplicacao === 1 ? "Execute o treino" : "Confira o gabarito"} ›
+                </button>
+              ) : (
+                <button type="button" onClick={() => setPhase("get_ready")} className="inline-flex items-center gap-2 rounded-full bg-pink-600 px-5 py-3 text-sm font-black text-white shadow-glow transition active:scale-95">
+                  Começar o teste ›
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Intro Instructions Panel */}
       {phase === "intro" && (
         <div className="glass rounded-3xl p-6 md:p-8 space-y-6 max-w-xl mx-auto shadow-glow text-left">
           <TestHeader
-            title={`Nível ${level} · Treino de Atenção`}
-            subtitle="Instruções do Exercício"
+            title={`Nível ${level} · ${ROTAS_NIVEIS[level].nome}`}
+            subtitle="Pronto para começar"
           />
           <ul className="space-y-2 mb-4">
             <li className="text-xs md:text-sm flex items-start gap-2 p-3 rounded-xl bg-secondary/40 border border-border">
               <span className="text-primary font-bold">•</span>
               <span>
                 Você terá <strong>{levelSecondsLabel(level)}</strong> para completar o teste.
-              </span>
-            </li>
-            <li className="text-xs md:text-sm flex items-start gap-2 p-3 rounded-xl bg-secondary/40 border border-border">
-              <span className="text-primary font-bold">•</span>
-              <span>Encontre e clique apenas nos símbolos solicitados na barra do topo.</span>
-            </li>
-            <li className="text-xs md:text-sm flex items-start gap-2 p-3 rounded-xl bg-secondary/40 border border-border">
-              <span className="text-primary font-bold">•</span>
-              <span>
-                <strong>MUDANÇA DE ALVO:</strong> Quando o alvo mudar, um <strong>marcador</strong>{" "}
-                aparecerá dentro da sequência. Tudo antes dele já foi concluído — continue de onde
-                parou.
-              </span>
-            </li>
-            <li className="text-xs md:text-sm flex items-start gap-2 p-3 rounded-xl bg-secondary/40 border border-border">
-              <span className="text-primary font-bold">•</span>
-              <span>
-                Use combos de acertos seguidos (5x, 10x, 20x) para multiplicar sua pontuação!
               </span>
             </li>
           </ul>
@@ -1395,22 +1703,6 @@ function Atencao({
             Prepare-se...
           </span>
 
-          <div className="bg-black/20 p-6 rounded-2xl border border-border/20 flex flex-col items-center gap-3">
-            <span className="text-xs font-semibold text-primary-glow">
-              ENCONTRE ESTES SÍMBOLOS:
-            </span>
-            <div className="flex gap-6 items-center">
-              {SECTION_SYMBOLS[level][0].map((tid) => (
-                <div key={tid} className="flex items-center justify-center">
-                  {SYMBOL_REGISTRY[tid]?.render(40)}
-                </div>
-              ))}
-            </div>
-            <span className="text-[9px] text-muted-foreground text-center">
-              A cada ~20 linhas o símbolo muda — observe os marcadores na sequência
-            </span>
-          </div>
-
           <motion.div
             key={readyCountdown}
             initial={{ scale: 0.5, opacity: 0 }}
@@ -1425,65 +1717,59 @@ function Atencao({
 
       {/* Active Game Loop Screen */}
       {phase === "playing" && (
-        <div className="mx-auto flex w-full flex-col lg:h-[calc(100dvh-8.5rem)] lg:min-h-[520px]">
-          {/* Compact Stats Bar */}
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-t-2xl border border-border/20 border-b-0 bg-black/30 backdrop-blur-sm flex-wrap shrink-0">
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase">
-                Encontre:
-              </span>
-              <div className="flex gap-1.5">
-                {activeTargets.map((tid) => (
-                  <div key={tid} className="animate-pulse">
-                    {SYMBOL_REGISTRY[tid]?.render(20)}
-                  </div>
-                ))}
-              </div>
-              {activeSection < (SECTION_SYMBOLS[level]?.length ?? 1) - 1 && (
-                <span className="text-[8px] text-cyan-300/70 hidden sm:inline">
-                  (seção {activeSection + 1})
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3 text-[11px] font-semibold">
-              <span>
-                <span className="text-muted-foreground">⏱</span>{" "}
+        <div
+          onTouchStart={deslizeInicio}
+          onTouchEnd={deslizeFim}
+          onTouchCancel={() => { toqueDeslizeRef.current = null; }}
+          onClickCapture={cliqueAposDeslize}
+          className="relative mx-auto flex h-[calc(100dvh-6.75rem)] min-h-[460px] w-full flex-col sm:h-[calc(100dvh-8.25rem)] sm:min-h-[520px]"
+        >
+          {/* Folha de teste limpa, igual à folha dela: sem explicação
+              durante, sem lupa/popup e sem "Ache ?". A referência é só
+              o símbolo circulado dentro da própria rota. Só o tempo
+              (e acertos/erros no desktop) flutua no cantinho. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 p-1.5 [&>*]:pointer-events-auto">
+            <div />
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+              <span className="inline-flex h-9 items-center gap-1 rounded-full bg-background/80 px-2.5 shadow backdrop-blur" title="Tempo restante">
+                <Timer className={`h-4 w-4 ${timeRemaining <= 10 ? "animate-pulse text-destructive" : "text-primary"}`} />
                 <span className={`font-display font-bold ${timeRemaining <= 10 ? "text-destructive" : "text-foreground"}`}>
                   {Math.floor(timeRemaining / 60)}:{(timeRemaining % 60).toString().padStart(2, "0")}
                 </span>
               </span>
-              <span className="text-success-glow">
-                ✓ <span className="font-display font-bold">{hits}</span>
+              <span className="hidden h-9 items-center gap-2 rounded-full bg-background/80 px-2.5 shadow backdrop-blur sm:inline-flex" title="Acertos e erros">
+                <span className="text-success-glow">✓ <b>{hits}</b></span>
+                <span className="text-destructive-glow">✗ <b>{errors}</b></span>
               </span>
-              <span className="text-destructive-glow">
-                ✗ <span className="font-display font-bold">{errors}</span>
-              </span>
-              <span className="text-primary-glow">
-                ★ <span className="font-display font-bold">{score}</span>
-              </span>
-              {combo >= 5 && (
-                <span className="bg-gradient-to-r from-amber-500 to-orange-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full animate-bounce">
-                  {combo}x🔥
-                </span>
-              )}
             </div>
           </div>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[3px] bg-secondary/60">
+            <div className="h-full gradient-primary transition-all" style={{ width: `${Math.min(100, Math.max(0, ((lastClickedRow + 1) / Math.max(1, symbolsGrid.length)) * 100))}%` }} />
+          </div>
 
-          {/* Grid — fills remaining space */}
-          <div className="flex-1 glass rounded-b-2xl rounded-t-none p-2 md:p-3 shadow-glow bg-background/25 min-h-0">
-            <div ref={gridScrollRef} className="relative flex flex-col gap-2 h-full overflow-y-auto px-2 py-2 border border-border/10 rounded-2xl bg-black/35 select-none scrollbar-thin">
+          {/* Grade grandona ocupando a tela; quadradinhos clicaveis. */}
+          <div className="min-h-0 flex-1 glass rounded-3xl p-1.5 shadow-glow bg-background/25 sm:p-2">
+            <div ref={gridScrollRef} className="relative flex h-full flex-col gap-4 overflow-y-auto rounded-2xl border border-border/10 bg-white px-2 pb-16 pt-14 select-none scrollbar-thin sm:gap-5 sm:px-3">
               {/* SVG worm path overlay */}
               {snakePathD && (
                 <svg
                   className="absolute inset-0 w-full pointer-events-none z-0"
                   style={{ height: gridScrollRef.current?.scrollHeight || "100%" }}
                 >
-                  {/* Future path (cyan) */}
+                  {/* Rota minhoca continua: uma faixa so, ligando as voltas
+                      com curva nas pontas (contorno + faixa azul clara). */}
                   <path
                     d={snakePathD}
-                    stroke="rgba(34,211,238,0.10)"
-                    strokeWidth="20"
+                    stroke="#7dd3fc"
+                    strokeWidth={(rowPositions[0]?.h ?? 44) + 3}
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={snakePathD}
+                    stroke="#bae6fd"
+                    strokeWidth={rowPositions[0]?.h ?? 44}
                     fill="none"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -1492,8 +1778,8 @@ function Atencao({
                   {snakePathTraveled && (
                     <path
                       d={snakePathTraveled}
-                      stroke="rgba(52,211,153,0.14)"
-                      strokeWidth="20"
+                      stroke="rgba(52,211,153,0.35)"
+                      strokeWidth={rowPositions[0]?.h ?? 44}
                       fill="none"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -1505,7 +1791,7 @@ function Atencao({
                 let lastSectionIdx = -1;
                 const seenSections = new Set<number>();
                 return symbolsGrid.map((row, rowIndex) => {
-                  const isPastSection = Math.floor(rowIndex / SECTION_SIZE) < activeSection;
+                  const isPastSection = level === 3 && Math.floor(rowIndex / SECTION_SIZE) < activeSection;
                   const sectionIdx = Math.floor(rowIndex / SECTION_SIZE);
                   const sectionTargets = SECTION_SYMBOLS[level]?.[sectionIdx] ?? [];
 
@@ -1515,54 +1801,64 @@ function Atencao({
                     seenSections.add(sectionIdx);
                   }
 
+                  // Referencia circulada DENTRO da rota, igual a folha dela:
+                  // niveis 1 e 2 so no inicio (uma ou duas imagens ate o
+                  // fim, sem troca); nivel 3 tambem mais embaixo, quando o
+                  // simbolo muda. E uma posicao da rota (nao clicavel, nao
+                  // conta), com circulo fino. Sem faixa nem marcador escrito.
+                  const mostrarReferencia = rowIndex === 0 || (level === 3 && isNewSection);
+                  const referenciaNaEntrada = rowIndex % 2 === 0; // volta vai E->D: entrada a esquerda; volta D->E: entrada a direita
+                  const referenciasCirculadas = mostrarReferencia ? sectionTargets.map((tid) => (
+                    <span
+                      key={`referencia-${rowIndex}-${tid}`}
+                      role="img"
+                      aria-label={rowIndex === 0 ? "Símbolo circulado no início da rota" : "Novo símbolo circulado na rota"}
+                      title={rowIndex === 0 ? "Símbolo circulado no início da rota" : "Novo símbolo circulado na rota"}
+                      className="relative z-20 mx-auto flex aspect-square w-full min-w-0 max-w-[52px] items-center justify-center rounded-full border-[3px] border-zinc-800 bg-white/80 sm:max-w-[62px] lg:max-w-[72px] xl:max-w-[82px] [&_svg]:h-[72%] [&_svg]:w-[72%]"
+                    >
+                      {SYMBOL_REGISTRY[tid]?.render(31)}
+                    </span>
+                  )) : null;
                   return (
                     <Fragment key={rowIndex}>
                       <div
                         ref={(el) => { if (el) rowElRefs.current.set(rowIndex, el); else rowElRefs.current.delete(rowIndex); }}
-                        className={`relative z-10 flex items-center gap-2 py-1 border-b border-border/5 last:border-b-0 transition-opacity duration-300 ${
+                        className={`relative z-10 flex items-center gap-2 rounded-full bg-transparent px-3 py-2 transition-opacity duration-300 sm:px-5 ${
                           isPastSection ? "opacity-35" : ""
                         }`}
                       >
-                        <span className="text-[9px] text-muted-foreground w-4 text-right shrink-0">
-                          {rowIndex + 1}
-                        </span>
-                        {isNewSection && (
-                          <div className="flex items-center gap-1 bg-cyan-400/10 border border-cyan-400/30 rounded-full px-1.5 py-0.5 shrink-0">
-                            {sectionTargets.map((tid) => {
-                              const pillSymSize = level === 1 ? 26 : level === 2 ? 22 : 18;
-                              return (
-                                <span key={tid}>
-                                  {SYMBOL_REGISTRY[tid]?.render(pillSymSize)}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
+                        {rowIndex === 0 && <span className="absolute -top-2 left-3 z-20 rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow">INÍCIO</span>}
+                        {rowIndex === symbolsGrid.length - 1 && <span className={`absolute -bottom-2 z-20 rounded-full bg-pink-700 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow ${rowIndex % 2 === 0 ? "right-3" : "left-3"}`}>FIM</span>}
                         <div
-                          className="grid w-full items-center gap-x-1 gap-y-[2px] sm:gap-1"
-                          style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}
+                          className="grid w-full items-center gap-x-2 gap-y-1 sm:gap-x-4"
+                          style={{ gridTemplateColumns: `repeat(${row.length + (mostrarReferencia ? sectionTargets.length : 0)}, minmax(0, 1fr))` }}
                         >
+                          {referenciaNaEntrada && referenciasCirculadas}
                           {row.map((cell) => {
                             const result = clickedCells[cell.uniqueKey];
                             const isClicked = !!result;
                             const isCorrect = result?.correct;
 
-                            const symSize = level === 1 ? 26 : level === 2 ? 22 : 18;
+                            const symSize = 31;
 
                             return (
                               <button
                                 key={cell.uniqueKey}
                                 onClick={() => handleCellClick(cell)}
-                                className={`relative mx-auto aspect-square w-full min-w-0 max-w-[52px] rounded-md border sm:max-w-[60px] sm:rounded-xl lg:max-w-[68px] xl:max-w-[76px] flex items-center justify-center transition-all cursor-pointer [&_svg]:h-[85%] [&_svg]:w-[85%] ${
+                                aria-label={`Quadradinho linha ${cell.row + 1}, coluna ${cell.col + 1}${isClicked ? (isCorrect ? ", marcado correto" : ", marcado errado") : ""}`}
+                                className={`relative mx-auto flex aspect-square w-full min-w-0 max-w-[52px] cursor-pointer items-center justify-center rounded-full border-2 transition-all sm:max-w-[62px] lg:max-w-[72px] xl:max-w-[82px] [&_svg]:h-[78%] [&_svg]:w-[78%] ${focusCell.row === cell.row && focusCell.col === cell.col && !isClicked ? "ring-4 ring-pink-500/80 " : ""}${
                                   isClicked
                                     ? isCorrect
                                       ? "border-success bg-success/20 shadow-success-glow"
                                       : "border-destructive bg-destructive/20 shadow-destructive-glow animate-shake"
-                                    : "border-border/10 bg-white/5 hover:bg-white/10 hover:border-primary/40 active:scale-90"
+                                    : "border-transparent bg-transparent hover:bg-white/80 hover:border-primary/40 active:scale-90"
                                 }`}
                                 disabled={isClicked}
                               >
                                 {SYMBOL_REGISTRY[cell.id]?.render(symSize)}
+                                {isClicked && (
+                                  <span aria-hidden="true" className={`pointer-events-none absolute h-[135%] w-1 rotate-[38deg] rounded-full ${isCorrect ? "bg-sky-600" : "bg-red-500"}`} />
+                                )}
 
                               {/* Float indicator badge */}
                               {isClicked && (
@@ -1582,6 +1878,7 @@ function Atencao({
                             </button>
                           );
                         })}
+                          {!referenciaNaEntrada && referenciasCirculadas}
                       </div>
                       </div>
                     </Fragment>
@@ -1590,6 +1887,7 @@ function Atencao({
               })()}
             </div>
           </div>
+
         </div>
       )}
 
@@ -1602,81 +1900,70 @@ function Atencao({
             </div>
             <h2 className="text-2xl font-display font-bold">Treino Finalizado!</h2>
             <p className="text-muted-foreground text-xs mt-1">
-              {report.classification === "aprovado"
-                ? "Excelente desempenho! Continue assim para atingir o foco perfeito."
-                : report.classification === "abaixo_da_media"
-                  ? "Desempenho regular. Treine mais para melhorar sua precisão e velocidade."
-                  : "Desempenho abaixo do esperado. pratique mais para atingir o nível necessário."}
+              Nível {level} · {ROTAS_NIVEIS[level].nome} — corrigido igual à folha.
             </p>
           </div>
 
-          {/* Rating stars */}
-          <div className="flex justify-center gap-1.5 text-2xl text-amber-500">
-            {Array.from({ length: 5 }).map((_, idx) => (
-              <span key={idx}>{idx < report.ratingStars ? "⭐" : "☆"}</span>
-            ))}
+          {/* Pontuacao bruta em destaque: A - (E + O) */}
+          <div className="rounded-3xl border-2 border-primary/40 bg-primary/10 p-5 text-center">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              Pontuação bruta
+            </span>
+            <p className="mt-1 font-display text-5xl font-black text-primary-glow">
+              {report.pontuacaoBruta}
+            </p>
+            <p className="mt-2 text-sm font-semibold">
+              {report.acertos} acertos − ({report.erros} erros + {report.omissoes} omissões) ={" "}
+              {report.pontuacaoBruta}
+            </p>
           </div>
 
-          {/* Classification badge */}
-          <div className="flex justify-center">
-            <div
-              className={`px-5 py-2 rounded-full font-display font-black text-sm uppercase tracking-wider border-2 ${
-                report.classification === "aprovado"
-                  ? "bg-success/15 border-success text-success-glow shadow-success-glow"
-                  : report.classification === "abaixo_da_media"
-                    ? "bg-amber-500/15 border-amber-500 text-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.3)]"
-                    : "bg-destructive/15 border-destructive text-destructive-glow shadow-destructive-glow"
-              }`}
-            >
-              {report.classification === "aprovado"
-                ? "✓ Aprovado"
-                : report.classification === "abaixo_da_media"
-                  ? "⚠ Abaixo da Média"
-                  : "✗ Reprovado"}
-            </div>
-          </div>
-
-          {/* Score details */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div className="bg-secondary/40 p-4 rounded-2xl border border-border text-center">
-              <span className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">
-                Pontuação
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-2xl border border-success/40 bg-success/10 p-4 text-center">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Acertos (A)
               </span>
-              <p className="text-xl font-display font-black mt-1 text-primary-glow">{score}</p>
-            </div>
-            <div className="bg-secondary/40 p-4 rounded-2xl border border-border text-center">
-              <span className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">
-                Acertos / Total alvos
-              </span>
-              <p className="text-xl font-display font-bold mt-1 text-success-glow">
-                {hits}{" "}
-                <span className="text-xs text-muted-foreground">/ {hits + report.missed}</span>
+              <p className="mt-1 font-display text-2xl font-black text-success-glow">{report.acertos}</p>
+              <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                Marcadas dentro do alvo, idênticas ao circulado.
               </p>
             </div>
-            <div className="bg-secondary/40 p-4 rounded-2xl border border-border text-center">
-              <span className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">
-                Cliques errados
+            <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-center">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Erros (E)
               </span>
-              <p className="text-xl font-display font-bold mt-1 text-destructive-glow">{errors}</p>
+              <p className="mt-1 font-display text-2xl font-black text-destructive-glow">{report.erros}</p>
+              <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                Marcadas fora do alvo.
+              </p>
             </div>
-            <div className="bg-secondary/40 p-4 rounded-2xl border border-border text-center">
-              <span className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">
-                Alvos Não Marcados
+            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-center">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Omissões (O)
               </span>
-              <p className="text-xl font-display font-bold mt-1 text-zinc-400">{report.missed}</p>
+              <p className="mt-1 font-display text-2xl font-black text-amber-500">{report.omissoes}</p>
+              <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                Alvos que deveriam ter sido marcados e não foram.
+              </p>
             </div>
-            <div className="bg-secondary/40 p-4 rounded-2xl border border-border text-center">
-              <span className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">
-                Precisão
-              </span>
-              <p className="text-xl font-display font-bold mt-1">{report.precision}%</p>
-            </div>
-            <div className="bg-secondary/40 p-4 rounded-2xl border border-border text-center col-span-2 sm:col-span-1">
-              <span className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">
-                Reação Média
-              </span>
-              <p className="text-xl font-display font-bold mt-1">{report.avgReactionTime}s</p>
-            </div>
+          </div>
+
+          <div className="space-y-2 rounded-2xl bg-secondary/40 p-4 text-sm leading-relaxed">
+            <p>
+              <b>Até onde conta:</b>{" "}
+              {report.ultimaMarcacao
+                ? `só até a sua última marcação (volta ${report.ultimaMarcacao.row + 1} da rota), que é onde você chegou quando o tempo acabou.`
+                : "você não fez nenhuma marcação, então não há omissão para contar."}{" "}
+              Alvo depois da última marcação <b>não</b> conta como omissão.
+            </p>
+            <p>
+              <b>Alvos até a última marcação:</b> {report.totalAlvosAteUltimaMarcacao} (
+              {report.acertos} marcados + {report.omissoes} omitidos).
+            </p>
+            <p className="text-muted-foreground">
+              Precisão das marcações: {report.precision}% · reação média: {report.avgReactionTime}s.
+              A folha não traz nota de corte aqui, então o resultado é a pontuação bruta, sem inventar aprovado/reprovado.
+            </p>
           </div>
 
           {/* Historical progression log */}
@@ -1692,9 +1979,9 @@ function Atencao({
                     className="flex justify-between items-center text-xs p-2 rounded bg-black/25"
                   >
                     <span className="text-[10px] text-muted-foreground">{record.date}</span>
-                    <span className="font-semibold">Nível {record.level}</span>
+                    <span className="font-semibold">Nível {record.level} · {ROTAS_NIVEIS[record.level as 1 | 2 | 3]?.nome ?? ""}</span>
                     <span className="text-success-glow">{record.hits} acertos</span>
-                    <span className="font-bold">{record.score} pts</span>
+                    <span className="font-bold">{record.grossScore ?? record.score} bruta</span>
                   </div>
                 ))}
               </div>
@@ -1704,7 +1991,7 @@ function Atencao({
           <div className="flex gap-2 flex-wrap">
             <button
               onClick={() => {
-                onDone({ correct: hits, total: hits + report.missed });
+                onDone({ correct: report.acertos, total: report.totalAlvosAteUltimaMarcacao });
               }}
               className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl gradient-primary text-primary-foreground font-semibold shadow-glow animate-pulse cursor-pointer"
             >
@@ -1787,7 +2074,7 @@ function Memoria({
     speech.stop();
     setText("");
     setTime(MEM_SECS);
-    setPhase("intro");
+    setEtapaExplicacao(1); setTreinoMarcados({}); setPhase("explicacao");
   }
 
   return (
