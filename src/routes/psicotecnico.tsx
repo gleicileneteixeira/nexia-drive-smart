@@ -383,275 +383,50 @@ function Hub({
 
 // ===================== TEST 2: ATENÇÃO CONCENTRADA =====================
 
-type SymbolId =
-  | "circle_empty"
-  | "circle_filled"
-  | "star_5"
-  | "star_6"
-  | "square_empty"
-  | "square_dot"
-  | "triangle_up"
-  | "triangle_down"
-  | "diamond_empty"
-  | "diamond_line"
-  | "arrow_right"
-  | "arrow_tilted";
+// Simbolos da FOLHA dela (a mesma do exemplo/treino da explicacao):
+// glifinhos pequenos, pretos e bem variados dentro da minhoca azul -
+// carinha, ⊥, Ω, lua, estrela cheia, letras, numeros e sinais.
+// Nada dos desenhos antigos grandes e cinzentos (estrela vazada,
+// losango partido, quadrado com ponto, triangulos, setas) no Rotas.
+const ROTAS_SIMBOLOS_FOLHA = [
+  "⊥", "★", "☺", "Ω", "☾", "✦", "✳", "♪", "Ψ", "Φ",
+  "F", "A", "H", "b", "d", "N", "Z", "D", "P", "K",
+  "3", "4", "7", "6", "1", "9", "+", "✚", "⊃", "⊂",
+  "⊢", "⊣", "△", "◇", "∩", "∪", "⊙", "◎", "◉", "╳",
+  "♆", "⚑", "✂", "‡", "⌘", "☎", "♟", "~", "§", "¤",
+] as const;
+
+type SymbolId = (typeof ROTAS_SIMBOLOS_FOLHA)[number];
 
 interface GameSymbol {
   id: SymbolId;
-  pairId: SymbolId;
   render: (size?: number) => React.ReactNode;
 }
 
-const SYMBOL_REGISTRY: Record<SymbolId, GameSymbol> = {
-  circle_empty: {
-    id: "circle_empty",
-    pairId: "circle_filled",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="3" />
-      </svg>
-    ),
-  },
-  circle_filled: {
-    id: "circle_filled",
-    pairId: "circle_empty",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <circle cx="12" cy="12" r="8" fill="currentColor" />
-      </svg>
-    ),
-  },
-  star_5: {
-    id: "star_5",
-    pairId: "star_6",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <polygon
-          points="12,2 15,9 22,9 17,14 19,21 12,17 5,21 7,14 2,9 9,9"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-      </svg>
-    ),
-  },
-  star_6: {
-    id: "star_6",
-    pairId: "star_5",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <polygon
-          points="12,3 15,9 21,9 18,14 20,20 12,16 4,20 6,14 3,9 9,9"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-        />
-        <polygon
-          points="12,21 15,15 21,15 18,10 20,4 12,8 4,4 6,10 3,15 9,15"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-          opacity="0.3"
-        />
-      </svg>
-    ),
-  },
-  square_empty: {
-    id: "square_empty",
-    pairId: "square_dot",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <rect
-          x="4"
-          y="4"
-          width="16"
-          height="16"
-          rx="2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-        />
-      </svg>
-    ),
-  },
-  square_dot: {
-    id: "square_dot",
-    pairId: "square_empty",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <rect
-          x="4"
-          y="4"
-          width="16"
-          height="16"
-          rx="2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-        />
-        <circle cx="12" cy="12" r="2.5" fill="currentColor" />
-      </svg>
-    ),
-  },
-  triangle_up: {
-    id: "triangle_up",
-    pairId: "triangle_down",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <polygon
-          points="12,4 4,20 20,20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-      </svg>
-    ),
-  },
-  triangle_down: {
-    id: "triangle_down",
-    pairId: "triangle_up",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <polygon
-          points="12,20 4,4 20,4"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-      </svg>
-    ),
-  },
-  diamond_empty: {
-    id: "diamond_empty",
-    pairId: "diamond_line",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <polygon
-          points="12,3 21,12 12,21 3,12"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-      </svg>
-    ),
-  },
-  diamond_line: {
-    id: "diamond_line",
-    pairId: "diamond_empty",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <polygon
-          points="12,3 21,12 12,21 3,12"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <line x1="12" y1="3" x2="12" y2="21" stroke="currentColor" strokeWidth="2.5" />
-      </svg>
-    ),
-  },
-  arrow_right: {
-    id: "arrow_right",
-    pairId: "arrow_tilted",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-      >
-        <path
-          d="M4 12h16M13 5l7 7-7 7"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    ),
-  },
-  arrow_tilted: {
-    id: "arrow_tilted",
-    pairId: "arrow_right",
-    render: (size = 24) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        className="text-zinc-400 dark:text-zinc-100"
-        style={{ transform: "rotate(-30deg)" }}
-      >
-        <path
-          d="M4 12h16M13 5l7 7-7 7"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    ),
-  },
-};
+// Glifo pequeno e preto, igual ao da folha; o alvo de clique continua
+// sendo o quadradinho inteiro ao redor dele (confortavel no celular).
+function glifoFolha(simbolo: SymbolId, size = 21) {
+  return (
+    <span
+      aria-hidden="true"
+      className="select-none leading-none text-zinc-900"
+      style={{
+        fontSize: size,
+        fontWeight: 700,
+        fontFamily: "Georgia, 'Times New Roman', 'Noto Sans Symbols 2', 'Segoe UI Symbol', sans-serif",
+      }}
+    >
+      {simbolo}
+    </span>
+  );
+}
+
+const SYMBOL_REGISTRY: Record<SymbolId, GameSymbol> = Object.fromEntries(
+  ROTAS_SIMBOLOS_FOLHA.map((simbolo) => [
+    simbolo,
+    { id: simbolo, render: (size = 21) => glifoFolha(simbolo, size) },
+  ]),
+) as Record<SymbolId, GameSymbol>;
 
 // Web Audio API Synthesizer
 class SoundSynth {
@@ -745,26 +520,30 @@ const synth = new SoundSynth();
 
 // Teste Rotas: a MESMA folha nos tres niveis, muda so a funcao.
 // Nivel 1 - Atencao Concentrada: UMA imagem, do inicio ate o fim da folha.
-// Nivel 2 - Atencao Dividida: DUAS imagens ao mesmo tempo, ate o fim.
+// Nivel 2 - Atencao Dividida: DUAS imagens SEGUIDAS, um PAR em sequencia
+//   (⊥ coladinho no ★, nessa ordem, seguindo a rota), ate o fim.
+//   Nao sao duas imagens soltas: ⊥ sozinho, ★ sozinha e o par invertido
+//   ★⊥ NAO valem. So marca as duas figuras do par ⊥★.
 // Nivel 3 - Atencao Alternada: UMA imagem, mas no meio ela TROCA - aparece
 //   um novo simbolo circulado dentro da rota, abandona o anterior e marca
 //   so os identicos ao novo circulado dali para frente.
 // Secoes de ~20 voltas existem so para a troca do nivel 3; nos niveis 1 e 2
 // o alvo e o mesmo em todas as secoes (sem novo circulado no meio).
 const SECTION_SIZE = 20;
+const ROTAS_COLS = 12;
 const SECTION_SYMBOLS: Record<number, SymbolId[][]> = {
-  1: [["star_5"], ["star_5"], ["star_5"]],
+  1: [["⊥"], ["⊥"], ["⊥"]],
   2: [
-    ["star_5", "circle_empty"],
-    ["star_5", "circle_empty"],
-    ["star_5", "circle_empty"],
+    ["⊥", "★"],
+    ["⊥", "★"],
+    ["⊥", "★"],
   ],
-  3: [["star_5"], ["circle_filled"], ["square_dot"]],
+  3: [["⊥"], ["★"], ["☺"]],
 };
 
 const ROTAS_NIVEIS: Record<1 | 2 | 3, { nome: string; resumo: string }> = {
   1: { nome: "Atenção Concentrada", resumo: "Uma imagem só, do início até o fim da folha." },
-  2: { nome: "Atenção Dividida", resumo: "Duas imagens ao mesmo tempo, até o fim da folha." },
+  2: { nome: "Atenção Dividida", resumo: "Duas imagens seguidas, nessa ordem: ⊥★. Só vale o par coladinho, até o fim da folha." },
   3: { nome: "Atenção Alternada", resumo: "Uma imagem, mas no meio troca: novo circulado, abandona a anterior." },
 };
 
@@ -774,6 +553,10 @@ interface SymbolCell {
   col: number;
   uniqueKey: string;
   sectionTargets: SymbolId[];
+  // Alvo ja resolvido na geracao da folha. No nivel 2 (Dividida) so e
+  // true nas duas figuras do par seguido ⊥★; ⊥/★ soltos e ★⊥ invertido
+  // ficam false. Nos niveis 1 e 3, true = simbolo igual ao circulado.
+  ehAlvo: boolean;
 }
 
 interface ClickResult {
@@ -814,34 +597,131 @@ const ROTAS_ALVO = "⊥";
 const ROTAS_EXEMPLO_NOVO_ALVO = "★";
 const ROTAS_EXEMPLO_LINHA_TROCA = 2;
 const ROTAS_EXEMPLO: string[][] = [
-  ["◉","⊥","╳","★","✳","☾","A","3","♆","b","★","☺","🐱","✦","☾","⊥","✳","★","✚","1"],
+  ["◉","⊥","╳","★","✳","☾","A","3","♆","b","★","☺","♟","✦","☾","⊥","✳","★","✚","1"],
   ["△","⊥","★","✳","♆","b","★","1","6","⊥","✚","★","✂","★","4","⊥","F","⊥"],
   ["⊃","★","⊥","☺","✚","♆","7","⊙","⊥","☾","⊥","4","⊙","⊥","☾","⊥"],
 ];
+// Nivel 2 (Dividida): o alvo e o PAR seguido ⊥★, nessa ordem, seguindo a
+// rota. No exemplo o par de referencia vem circulado juntinho no inicio;
+// ⊥ sozinho, ★ sozinha e ★⊥ invertido aparecem de pegadinha e NAO sao
+// marcados. As linhas estao na ordem da rota (volta par E->D, volta
+// impar D->E, como o desenho ja inverte a exibicao).
+const ROTAS_PAR_DIVIDIDA = ["⊥", "★"] as const;
+const ROTAS_EXEMPLO_DIVIDIDA: string[][] = [
+  ["⊥","★","╳","★","⊥","☾","⊥","★","3","★","⊥","☺","♟","⊥","★","✳"],
+  ["△","⊥","★","✳","♆","★","⊥","1","6","⊥","★","✚","★","4","⊥","F"],
+  ["⊃","★","⊥","☺","⊥","★","7","⊙","⊥","☾","⊥","★","⊙","★","☾","⊥"],
+];
+const ROTAS_TREINO_DIVIDIDA: string[][] = [
+  ["△","⊥","★","⊚","Ω","★","⊥","H","~","⊥","★","⊃","✦","♪","⊥","★","⊃","Ω","★","⊥","✦"],
+  ["⊥","★","⊢","Ω","☾","★","⊥","‡","♪","✂","⊥","★","Ω","☾","✂","Φ","♟","★","☎","⊥","♟"],
+  ["☎","Φ","⊥","★","⊣","♪","★","⊥","✦","♆","⊃","☎","⊥","★","✦","⚑","Φ","✂","Ω","★","⊥"],
+  ["★","♪","⊥","★"],
+];
 const ROTAS_TREINO: string[][] = [
   ["△","★","⊥","⊚","Ω","✚","⊥","H","~","⊥","⊃","✦","♪","⊥","★","⊃","Ω","⊥","★","✦","⊥"],
-  ["⊥","⊢","Ω","☾","‡","♪","✂","⊥","Ω","☾","✂","Φ","🐱","★","☎","⊥","♟","☾","⌘","◎","☎"],
+  ["⊥","⊢","Ω","☾","‡","♪","✂","⊥","Ω","☾","✂","Φ","♟","★","☎","⊥","♟","☾","⌘","◎","☎"],
   ["☎","Φ","⊥","⊣","♪","✦","♆","⊃","☎","★","✦","⊥","⚑","Φ","✂","Ω","★","⊥","✦","⊃","⊥"],
   ["★","♪","Φ","★"],
 ];
 
-// Curva da minhoca: liga o fim de uma volta ao comeco da volta de baixo,
-// na mesma cor da faixa, para a rota ser uma faixa so (nao linhas soltas).
-function CurvaRota({ lado }: { lado: "direita" | "esquerda" }) {
-  const direita = lado === "direita";
+// Caminho da minhoca UNIDA, igual em tudo (explicacao do inicio,
+// treino, folha do teste e gabarito): uma faixa azul continua que vai
+// numa volta, faz a curva na ponta e volta na volta de baixo, sem
+// perna curvada do lado e sem linhas separadas. E a mesma conta que a
+// folha durante o teste ja usava (computeSnakePath abaixo chama esta).
+function caminhoMinhoca(
+  positions: Array<{ y: number; h: number }>,
+  width: number,
+): string {
+  if (positions.length === 0 || width === 0) return "";
+  const centers = positions.map((pos) => pos.y + pos.h / 2);
+  const band = positions[0].h;
+  const maxDy = Math.max(band, ...centers.slice(1).map((cy, i) => cy - centers[i]));
+  const pad = Math.ceil(maxDy / 2 + band / 2 + 4);
+  const left = pad;
+  const right = Math.max(left + 1, width - pad);
+  let d = `M ${left} ${centers[0]}`;
+  centers.forEach((cy, i) => {
+    d += i % 2 === 0 ? ` H ${right}` : ` H ${left}`;
+    if (i < centers.length - 1) {
+      const r = (centers[i + 1] - cy) / 2;
+      d += i % 2 === 0
+        ? ` A ${r} ${r} 0 0 1 ${right} ${centers[i + 1]}`
+        : ` A ${r} ${r} 0 0 0 ${left} ${centers[i + 1]}`;
+    }
+  });
+  return d;
+}
+
+// Faixa continua atras das voltas: mede cada volta marcada com
+// data-minhoca-volta e desenha a minhoca inteira de uma vez so,
+// igual a folha do teste. As voltas em si ficam transparentes.
+function MinhocaUnida({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const caixaRef = useRef<HTMLDivElement | null>(null);
+  const [desenho, setDesenho] = useState<{ d: string; altura: number; faixa: number }>({
+    d: "",
+    altura: 0,
+    faixa: 44,
+  });
+  useEffect(() => {
+    const caixa = caixaRef.current;
+    if (!caixa) return;
+    const medir = () => {
+      const voltas = Array.from(
+        caixa.querySelectorAll<HTMLElement>("[data-minhoca-volta]"),
+      );
+      if (voltas.length === 0) return;
+      const caixaRect = caixa.getBoundingClientRect();
+      const positions = voltas.map((volta) => {
+        const rect = volta.getBoundingClientRect();
+        return { y: rect.top - caixaRect.top, h: rect.height };
+      });
+      setDesenho({
+        d: caminhoMinhoca(positions, caixa.clientWidth),
+        altura: caixa.scrollHeight,
+        faixa: positions[0]?.h ?? 44,
+      });
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(caixa);
+    return () => observador.disconnect();
+  }, [children]);
   return (
-    <>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 60 60"
-        preserveAspectRatio="none"
-        className={`pointer-events-none absolute top-1/2 z-0 h-[56px] w-[56px] overflow-visible sm:h-[68px] sm:w-[68px] ${direita ? "right-[-28px] sm:right-[-34px]" : "left-[-28px] sm:left-[-34px]"}`}
-      >
-        <path d={direita ? "M 30 0 A 30 30 0 0 1 30 60" : "M 30 0 A 30 30 0 0 0 30 60"} fill="none" stroke="#7dd3fc" strokeWidth="46" />
-        <path d={direita ? "M 30 0 A 30 30 0 0 1 30 60" : "M 30 0 A 30 30 0 0 0 30 60"} fill="none" stroke="#bae6fd" strokeWidth="44" />
-      </svg>
-      <span aria-hidden="true" className={`pointer-events-none absolute top-[calc(50%+18px)] z-20 -translate-y-1/2 text-[11px] font-black leading-none text-sky-700 sm:top-[calc(50%+21px)] ${direita ? "right-[-34px] sm:right-[-40px]" : "left-[-34px] sm:left-[-40px]"}`}>▼</span>
-    </>
+    <div ref={caixaRef} className={`relative ${className}`}>
+      {desenho.d && (
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-0 w-full"
+          style={{ height: desenho.altura || "100%" }}
+        >
+          <path
+            d={desenho.d}
+            stroke="#7dd3fc"
+            strokeWidth={desenho.faixa + 3}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d={desenho.d}
+            stroke="#bae6fd"
+            strokeWidth={desenho.faixa}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+      <div className="relative z-10 flex flex-col gap-4 sm:gap-5">{children}</div>
+    </div>
   );
 }
 
@@ -869,6 +749,7 @@ function Atencao({
   const [etapaExplicacao, setEtapaExplicacao] = useState<1 | 2 | 3>(1);
   const [treinoMarcados, setTreinoMarcados] = useState<Record<string, boolean>>({});
   const [audioExplicacaoAberto, setAudioExplicacaoAberto] = useState(false);
+  const [gabaritoFiltro, setGabaritoFiltro] = useState<"todos" | "erros_omissoes">("todos");
   const audioExplicacaoRef = useRef<HTMLAudioElement | null>(null);
   const toqueDeslizeRef = useRef<{ x: number; y: number; quando: number } | null>(null);
   const suprimirCliqueAteRef = useRef(0);
@@ -1001,26 +882,8 @@ function Atencao({
 
   // Compute SVG snake path from measured row positions
   const computeSnakePath = useCallback(
-    (positions: Array<{ y: number; h: number }>, width: number) => {
-      if (positions.length === 0 || width === 0) return "";
-      const centers = positions.map((pos) => pos.y + pos.h / 2);
-      const band = positions[0].h;
-      const maxDy = Math.max(band, ...centers.slice(1).map((cy, i) => cy - centers[i]));
-      const pad = Math.ceil(maxDy / 2 + band / 2 + 4);
-      const left = pad;
-      const right = Math.max(left + 1, width - pad);
-      let d = `M ${left} ${centers[0]}`;
-      centers.forEach((cy, i) => {
-        d += i % 2 === 0 ? ` H ${right}` : ` H ${left}`;
-        if (i < centers.length - 1) {
-          const r = (centers[i + 1] - cy) / 2;
-          d += i % 2 === 0
-            ? ` A ${r} ${r} 0 0 1 ${right} ${centers[i + 1]}`
-            : ` A ${r} ${r} 0 0 0 ${left} ${centers[i + 1]}`;
-        }
-      });
-      return d;
-    },
+    (positions: Array<{ y: number; h: number }>, width: number) =>
+      caminhoMinhoca(positions, width),
     [],
   );
 
@@ -1066,7 +929,7 @@ function Atencao({
   // Traveled path stops EXACTLY at the last clicked cell
   const snakePathTraveled = useMemo(() => {
     if (lastClickedRow < 0 || rowPositions.length === 0) return "";
-    const cols = level === 1 ? 8 : level === 2 ? 10 : 12;
+    const cols = ROTAS_COLS;
     return computePartialSnakePath(
       rowPositions,
       gridWidth,
@@ -1087,25 +950,105 @@ function Atencao({
 
     // Mesma folha nos tres niveis: mesmo tamanho, muda so a funcao.
     const rows = 60;
-    const cols = 10;
+    const cols = ROTAS_COLS;
 
-    const allSymbolIds = Object.keys(SYMBOL_REGISTRY) as SymbolId[];
+    // Distracoes = todos os glifos da folha; o alvo entra repetido no
+    // sorteio para aparecer na mesma frequencia de antes (~1 em 12),
+    // senao ele sumiria no meio de 50 desenhos diferentes.
+    const poolDaVolta = (alvos: SymbolId[]): SymbolId[] => [
+      ...ROTAS_SIMBOLOS_FOLHA,
+      ...alvos.flatMap((alvo) => [alvo, alvo, alvo] as SymbolId[]),
+    ];
     const newGrid: SymbolCell[][] = [];
-    for (let r = 0; r < rows; r++) {
-      const sectionIdx = Math.floor(r / SECTION_SIZE);
-      const cellSectionTargets = SECTION_SYMBOLS[level]?.[sectionIdx] ?? [];
-      const rowCells: SymbolCell[] = [];
-      for (let c = 0; c < cols; c++) {
-        const randId = allSymbolIds[Math.floor(Math.random() * allSymbolIds.length)];
-        rowCells.push({
-          id: randId,
-          row: r,
-          col: c,
-          uniqueKey: `${r}-${c}`,
-          sectionTargets: cellSectionTargets,
-        });
+    if (level === 2) {
+      // Dividida = par seguido ⊥★. A folha e montada na ORDEM DA ROTA
+      // (volta par esquerda->direita, volta impar direita->esquerda) e
+      // so depois vira grade. Plantamos pares de verdade e pegadinhas
+      // (⊥ sozinho, ★ sozinha, ★⊥ invertido) sempre dentro da mesma
+      // volta, sem criar par ⊥★ por acidente: vizinho de pegadinha
+      // nunca fecha a sequencia. O resto e distrator sem ⊥ nem ★.
+      const [parA, parB] = ROTAS_PAR_DIVIDIDA;
+      const distratores = ROTAS_SIMBOLOS_FOLHA.filter(
+        (simbolo) => simbolo !== parA && simbolo !== parB,
+      );
+      const sorteiaDistrator = () =>
+        distratores[Math.floor(Math.random() * distratores.length)];
+      type Casa = { id: SymbolId; ehAlvo: boolean };
+      const sequencia: Casa[] = Array.from({ length: rows * cols }, () => ({
+        id: sorteiaDistrator(),
+        ehAlvo: false,
+      }));
+      const livre = (pos: number) =>
+        pos >= 0 && pos < sequencia.length && !sequencia[pos].ehAlvo &&
+        sequencia[pos].id !== parA && sequencia[pos].id !== parB;
+      // Um par a cada ~24 casas (~30 pares na folha de 720): as figuras
+      // do par aparecem na mesma frequencia de alvo dos outros niveis.
+      for (let base = 0; base + 24 <= sequencia.length; base += 24) {
+        const voltaDoPar = Math.floor(base / cols);
+        let inicioPar = base + 2 + Math.floor(Math.random() * 5);
+        // Par inteiro dentro da mesma volta (nao atravessa a curva).
+        if (Math.floor(inicioPar / cols) !== voltaDoPar || inicioPar % cols > cols - 2) {
+          inicioPar = voltaDoPar * cols + 2;
+        }
+        if (livre(inicioPar) && livre(inicioPar + 1)) {
+          sequencia[inicioPar] = { id: parA, ehAlvo: true };
+          sequencia[inicioPar + 1] = { id: parB, ehAlvo: true };
+        }
+        // Pegadinhas do bloco: invertido ★⊥, ⊥ sozinho e ★ sozinha,
+        // longe do par e sem fechar ⊥★ com o vizinho.
+        const pegadinhas: Array<[number, SymbolId[]]> = [
+          [base + 10 + Math.floor(Math.random() * 3), [parB, parA]],
+          [base + 16 + Math.floor(Math.random() * 3), [parA]],
+          [base + 20 + Math.floor(Math.random() * 3), [parB]],
+        ];
+        for (const [pos, figuras] of pegadinhas) {
+          const cabeNaVolta =
+            Math.floor(pos / cols) === Math.floor((pos + figuras.length - 1) / cols);
+          if (!cabeNaVolta) continue;
+          if (figuras.every((_, i) => livre(pos + i))) {
+            figuras.forEach((figura, i) => {
+              sequencia[pos + i] = { id: figura, ehAlvo: false };
+            });
+          }
+        }
       }
-      newGrid.push(rowCells);
+      for (let r = 0; r < rows; r++) {
+        const rowCells: SymbolCell[] = [];
+        for (let ordem = 0; ordem < cols; ordem++) {
+          const casa = sequencia[r * cols + ordem];
+          // Volta impar e lida da direita para a esquerda: a casa de
+          // ordem 0 fica na coluna visual da direita.
+          const c = r % 2 === 0 ? ordem : cols - 1 - ordem;
+          rowCells[c] = {
+            id: casa.id,
+            row: r,
+            col: c,
+            uniqueKey: `${r}-${c}`,
+            sectionTargets: [...ROTAS_PAR_DIVIDIDA],
+            ehAlvo: casa.ehAlvo,
+          };
+        }
+        newGrid.push(rowCells);
+      }
+    } else {
+      for (let r = 0; r < rows; r++) {
+        const sectionIdx = Math.floor(r / SECTION_SIZE);
+        const cellSectionTargets = SECTION_SYMBOLS[level]?.[sectionIdx] ?? [];
+        const rowCells: SymbolCell[] = [];
+        for (let c = 0; c < cols; c++) {
+          const pool = poolDaVolta(cellSectionTargets);
+          const randId = pool[Math.floor(Math.random() * pool.length)];
+          rowCells.push({
+            id: randId,
+            row: r,
+            col: c,
+            uniqueKey: `${r}-${c}`,
+            sectionTargets: cellSectionTargets,
+            ehAlvo: cellSectionTargets.includes(randId),
+          });
+        }
+        newGrid.push(rowCells);
+      }
     }
 
     setSymbolsGrid(newGrid);
@@ -1161,7 +1104,7 @@ function Atencao({
     setFocusCell({ row: cell.row, col: cell.col });
 
     // Validation uses ONLY the cell's own sectionTargets — no global state dependency
-    const isActiveTarget = cell.sectionTargets.includes(cell.id);
+    const isActiveTarget = cell.ehAlvo;
     const now = Date.now();
     const rt = (now - lastActionTime) / 1000;
     setLastActionTime(now);
@@ -1233,7 +1176,7 @@ function Atencao({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
-      const cols = level === 1 ? 8 : level === 2 ? 10 : 12;
+      const cols = ROTAS_COLS;
       if (e.key.startsWith("Arrow")) {
         e.preventDefault();
         setFocusCell((f) => {
@@ -1316,7 +1259,7 @@ function Atencao({
       const row = symbolsGrid[r];
       if (!row) continue;
       for (const cell of row) {
-        const ehAlvo = cell.sectionTargets.includes(cell.id);
+        const ehAlvo = cell.ehAlvo;
         const marcado = !!clickedCells[cell.uniqueKey];
         if (marcado && ehAlvo) acertos++;
         else if (marcado && !ehAlvo) erros++;
@@ -1346,6 +1289,7 @@ function Atencao({
       pontuacaoBruta,
       totalAlvosAteUltimaMarcacao,
       ultimaMarcacao,
+      ultimaPosicao,
       // compatibilidade com telas/historico antigos
       totalTargetInstances: totalAlvosAteUltimaMarcacao,
       missed: omissoes,
@@ -1369,7 +1313,7 @@ function Atencao({
           </h2>
           <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
             É a mesma folha nos três níveis, muda só a função: no nível 1 você procura uma
-            imagem até o fim, no nível 2 procura duas imagens até o fim e no nível 3 a imagem
+            imagem até o fim, no nível 2 procura duas imagens seguidas (o par ⊥★) até o fim e no nível 3 a imagem
             troca no meio do caminho.
           </p>
 
@@ -1411,7 +1355,7 @@ function Atencao({
                 <h3 className="font-bold text-sm mt-1">Atenção Dividida</h3>
               </div>
               <p className="text-[10px] text-muted-foreground">
-                Duas imagens ao mesmo tempo, até o fim da folha.
+                Duas imagens seguidas, nessa ordem: ⊥★. Só vale o par coladinho, até o fim da folha.
               </p>
             </button>
             <button
@@ -1447,9 +1391,12 @@ function Atencao({
 
 
       {phase === "explicacao" && (() => {
-        const linhas = etapaExplicacao === 1 ? ROTAS_EXEMPLO : ROTAS_TREINO;
+        const linhas = level === 2
+          ? (etapaExplicacao === 1 ? ROTAS_EXEMPLO_DIVIDIDA : ROTAS_TREINO_DIVIDIDA)
+          : (etapaExplicacao === 1 ? ROTAS_EXEMPLO : ROTAS_TREINO);
         // Explicacao de cada nivel, so no inicio, na mesma folha:
-        // 1 Concentrada: so o ⊥, ate o fim. 2 Dividida: ⊥ e ★, ate o fim.
+        // 1 Concentrada: so o ⊥, ate o fim. 2 Dividida: o PAR seguido
+        // ⊥★ (so as duas figuras coladinhas, nessa ordem), ate o fim.
         // 3 Alternada: comeca no ⊥ e, no novo circulado, troca para o ★.
         const alvosDaVolta = (modo: "exemplo" | "treino" | "gabarito", r: number): string[] => {
           if (level === 1) return [ROTAS_ALVO];
@@ -1457,28 +1404,40 @@ function Atencao({
           const linhaTroca = modo === "exemplo" ? ROTAS_EXEMPLO_LINHA_TROCA : 2;
           return r >= linhaTroca ? [ROTAS_EXEMPLO_NOVO_ALVO] : [ROTAS_ALVO];
         };
+        // Alvo casa a casa da explicacao/treino/gabarito. No nivel 2 so
+        // vale o par seguido ⊥★ na ordem da rota: a casa e alvo se e o
+        // ⊥ com ★ logo depois, ou o ★ com ⊥ logo antes. ⊥/★ soltos e
+        // ★⊥ invertido nao sao alvo.
+        const ehAlvoExplicacao = (r: number, c: number): boolean => {
+          const simbolo = linhas[r]?.[c];
+          if (!simbolo) return false;
+          if (level !== 2) return alvosDaVolta("treino", r).includes(simbolo);
+          const [parA, parB] = ROTAS_PAR_DIVIDIDA;
+          const anterior = c > 0 ? linhas[r][c - 1] : linhas[r - 1]?.[linhas[r - 1].length - 1];
+          const seguinte = c < linhas[r].length - 1 ? linhas[r][c + 1] : linhas[r + 1]?.[0];
+          return (simbolo === parA && seguinte === parB) || (simbolo === parB && anterior === parA);
+        };
         const marcados = Object.keys(treinoMarcados).filter((k) => treinoMarcados[k]);
         const acertosTreino = marcados.filter((k) => {
           const [r, c] = k.split("-").map(Number);
-          const simbolo = ROTAS_TREINO[r]?.[c];
-          return !!simbolo && alvosDaVolta("treino", r).includes(simbolo);
+          return ehAlvoExplicacao(r, c);
         }).length;
         const errosTreino = marcados.length - acertosTreino;
         // Mesma correcao da folha no treino: omissao so ate a ultima
         // marcacao (posicao na rota, seguindo a minhoca); alvo depois
         // dela nao conta. Pontuacao bruta = A - (E + O).
         const posicaoTreino = (r: number, c: number) =>
-          ROTAS_TREINO.slice(0, r).reduce((acc, linha) => acc + linha.length, 0) + c;
+          linhas.slice(0, r).reduce((acc, linha) => acc + linha.length, 0) + c;
         const ultimaPosicaoTreino = marcados.reduce((max, k) => {
           const [r, c] = k.split("-").map(Number);
           return Math.max(max, posicaoTreino(r, c));
         }, -1);
-        const omissoesTreino = ROTAS_TREINO.reduce(
+        const omissoesTreino = linhas.reduce(
           (acc, linha, r) =>
             acc +
             linha.filter(
-              (simbolo, c) =>
-                alvosDaVolta("treino", r).includes(simbolo) &&
+              (_simbolo, c) =>
+                ehAlvoExplicacao(r, c) &&
                 !treinoMarcados[`${r}-${c}`] &&
                 ultimaPosicaoTreino >= 0 &&
                 posicaoTreino(r, c) <= ultimaPosicaoTreino,
@@ -1490,31 +1449,34 @@ function Atencao({
           <div className="relative overflow-hidden rounded-[2rem] bg-white px-2 py-3 text-zinc-900 sm:px-4 sm:py-4">
             {/* Rota minhoca continua: uma faixa so. Vai esquerda -> direita,
                 faz a curva na ponta, volta direita -> esquerda, curva de novo... */}
-            <div className="relative space-y-4 px-11 py-2 sm:space-y-5 sm:px-14">
+            <MinhocaUnida className="px-1 py-2 sm:px-2">
               {linhas.map((linha, r) => (
-                <div key={r} className={`relative flex items-center justify-between gap-1 rounded-full bg-sky-200 px-3 py-1 sm:gap-3 sm:px-5 sm:py-1.5 ${r % 2 === 1 ? "flex-row-reverse pl-10 sm:pl-12" : "pr-10 sm:pr-12"}`}>
-                  {r < linhas.length - 1 && <CurvaRota lado={r % 2 === 0 ? "direita" : "esquerda"} />}
+                <div key={r} data-minhoca-volta className={`relative flex h-11 items-center justify-between gap-1 px-7 sm:h-12 sm:gap-2 sm:px-10 ${r % 2 === 1 ? "flex-row-reverse" : ""}`}>
                   {r === 0 && <span className="absolute -top-3 left-1 z-20 rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow">INÍCIO</span>}
                   {r === linhas.length - 1 && <span className="absolute -bottom-3 right-1 z-20 rounded-full bg-pink-700 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow">FIM</span>}
-                  <span aria-hidden="true" className={`pointer-events-none absolute top-1/2 z-20 -translate-y-1/2 text-2xl font-black leading-none text-sky-700 ${r % 2 === 1 ? "left-2" : "right-2"}`}>{r % 2 === 1 ? "‹" : "›"}</span>
                   {linha.map((simbolo, c) => {
                     const chave = `${r}-${c}`;
-                    const ehAlvo = alvosDaVolta(modo, r).includes(simbolo);
+                    const ehAlvo = ehAlvoExplicacao(r, c);
                     // Referencia circulada DENTRO da rota, igual a folha dela,
                     // no proprio simbolo: nivel 1 so o ⊥ do inicio; nivel 2 o
-                    // ⊥ e o ★ do inicio; nivel 3 o ⊥ do inicio e, mais
+                    // PAR ⊥★ do inicio circulado juntinho; nivel 3 o ⊥ do inicio e, mais
                     // embaixo, o novo ★ circulado. Sem faixa nem marcador.
                     const ehReferenciaCirculada = modo === "exemplo" && (
-                      (r === 0 && c === 1) ||
-                      (level === 2 && r === 0 && c === 3) ||
+                      (level !== 2 && r === 0 && c === 1) ||
+                      (level === 2 && r === 0 && c <= 1) ||
                       (level === 3 && r === ROTAS_EXEMPLO_LINHA_TROCA && c === 1)
                     );
+                    // No nivel 2 o circulo abraça o PAR inteiro: metade
+                    // esquerda no ⊥, metade direita no ★, um oval so.
+                    const metadeParCirculado = level === 2 && ehReferenciaCirculada
+                      ? (c === 0 ? "h-9 w-full rounded-l-full border-[3px] border-r-0 border-zinc-800 bg-white/70 sm:h-11" : "h-9 w-full rounded-r-full border-[3px] border-l-0 border-zinc-800 bg-white/70 sm:h-11")
+                      : "";
                     const simboloExibido = simbolo;
                     const marcadoUsuario = !!treinoMarcados[chave];
                     const mostrarMarca = modo === "treino" ? marcadoUsuario : ehAlvo;
                     const conteudo = (
                       <>
-                        <span className={`grid place-items-center text-base font-black leading-none sm:text-2xl ${ehReferenciaCirculada ? "h-9 w-9 rounded-full border-[3px] border-zinc-800 bg-white/70 sm:h-11 sm:w-11" : ""}`} aria-label={ehReferenciaCirculada ? `Símbolo de referência circulado: ${simboloExibido}. Dali para frente, marque os idênticos a ele.` : undefined}>{simboloExibido}</span>
+                        <span className={`grid place-items-center text-[15px] font-bold leading-none text-zinc-900 sm:text-lg ${metadeParCirculado || (ehReferenciaCirculada ? "h-9 w-9 rounded-full border-[3px] border-zinc-800 bg-white/70 sm:h-11 sm:w-11" : "")}`} aria-label={ehReferenciaCirculada ? (level === 2 ? "Par de referência circulado juntinho: ⊥ seguido de ★. Marque só os pares ⊥★ coladinhos, nessa ordem." : `Símbolo de referência circulado: ${simboloExibido}. Dali para frente, marque os idênticos a ele.`) : undefined}>{simboloExibido}</span>
                         {mostrarMarca && !ehReferenciaCirculada && (
                           <span aria-hidden="true" className={`absolute h-[135%] w-1 rotate-[38deg] rounded-full ${modo === "treino" && !ehAlvo ? "bg-red-500" : "bg-sky-600"}`} />
                         )}
@@ -1540,7 +1502,7 @@ function Atencao({
                   })}
                 </div>
               ))}
-            </div>
+            </MinhocaUnida>
           </div>
         );
         return (
@@ -1583,7 +1545,7 @@ function Atencao({
                 <p className="mt-4 font-serif text-base leading-relaxed sm:text-xl">
                   <b>INSTRUÇÕES:</b> Esta folha mostra um desenho com um caminho trilhado em zigue-zague.{" "}
                   {level === 1 && "Você deverá marcar todos os símbolos idênticos ao circulado no início da rota, do começo até o fim da folha. É uma imagem só, ela não troca."}
-                  {level === 2 && "Você deverá marcar todos os símbolos idênticos aos dois circulados no início da rota, do começo até o fim da folha. São duas imagens ao mesmo tempo, elas não trocam."}
+                  {level === 2 && "Você deverá marcar o par de imagens seguidas circulado juntinho no início da rota: o ⊥ coladinho no ★, nessa ordem. Só vale quando as duas vêm uma atrás da outra, do começo até o fim da folha. ⊥ sozinho, ★ sozinha ou o par invertido ★⊥ não valem."}
                   {level === 3 && "Você deverá marcar todos os símbolos idênticos ao circulado no início da rota. Quando aparecer um novo símbolo circulado durante o caminho, você deverá abandonar o anterior e começar a marcar o novo símbolo, idêntico a esse circulado."}
                 </p>
                 <p className="mt-3 font-serif text-base sm:text-xl">Veja o exemplo:</p>
@@ -1593,7 +1555,7 @@ function Atencao({
               <p className="mt-4 font-serif text-base leading-relaxed sm:text-xl">
                 Execute o treino. Veja o desenho logo abaixo, com a rota em azul.{" "}
                 {level === 1 && "Temos o símbolo circulado. Marque todos os idênticos a ele que aparecem no caminho, até o fim, conforme o exemplo."}
-                {level === 2 && "Temos os dois símbolos circulados. Marque todos os idênticos a qualquer um dos dois que aparecem no caminho, até o fim, conforme o exemplo."}
+                {level === 2 && "Temos o par circulado juntinho: ⊥ seguido de ★. Marque as duas figuras de cada par ⊥★ coladinho que aparecer no caminho, até o fim, conforme o exemplo. Imagem solta ou par invertido não marca."}
                 {level === 3 && "Temos o símbolo circulado. Marque todos os idênticos que aparecem no caminho e, quando aparecer o novo circulado, abandone o anterior e marque só os idênticos ao novo, conforme o exemplo."}
               </p>
             )}
@@ -1602,13 +1564,15 @@ function Atencao({
             )}
 
             <div className="mt-4 flex items-center gap-3">
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-[3px] border-zinc-800 bg-white text-4xl font-black" aria-label="Símbolo circulado no início da rota">{ROTAS_ALVO}</span>
+              {level !== 2 && (
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-[3px] border-zinc-800 bg-white text-4xl font-black" aria-label="Símbolo circulado no início da rota">{ROTAS_ALVO}</span>
+              )}
               {level === 2 && (
-                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-[3px] border-zinc-800 bg-white text-4xl font-black" aria-label="Segundo símbolo circulado no início da rota">{ROTAS_EXEMPLO_NOVO_ALVO}</span>
+                <span className="grid h-14 shrink-0 place-items-center rounded-full border-[3px] border-zinc-800 bg-white px-4 text-4xl font-black" aria-label="Par circulado juntinho no início da rota: ⊥ seguido de ★">{ROTAS_PAR_DIVIDIDA[0]}{ROTAS_PAR_DIVIDIDA[1]}</span>
               )}
               <span className="text-sm font-semibold text-zinc-600">
                 {level === 1 && "Símbolo circulado no início da rota: marque todos os idênticos a ele, até o fim da folha."}
-                {level === 2 && "Dois símbolos circulados no início da rota: marque todos os idênticos a qualquer um dos dois, até o fim da folha."}
+                {level === 2 && "Par circulado juntinho no início da rota: procure o ⊥ coladinho no ★, nessa ordem, e marque as duas figuras do par. ⊥ sozinho, ★ sozinha ou ★⊥ invertido não vale."}
                 {level === 3 && "Símbolo circulado no início da rota: marque todos os idênticos a ele, até aparecer o novo circulado."}
               </span>
             </div>
@@ -1802,23 +1766,36 @@ function Atencao({
                   }
 
                   // Referencia circulada DENTRO da rota, igual a folha dela:
-                  // niveis 1 e 2 so no inicio (uma ou duas imagens ate o
-                  // fim, sem troca); nivel 3 tambem mais embaixo, quando o
+                  // nivel 1 so no inicio (uma imagem ate o fim); nivel 2
+                  // so no inicio, o PAR ⊥★ circulado juntinho num oval
+                  // so; nivel 3 tambem mais embaixo, quando o
                   // simbolo muda. E uma posicao da rota (nao clicavel, nao
                   // conta), com circulo fino. Sem faixa nem marcador escrito.
                   const mostrarReferencia = rowIndex === 0 || (level === 3 && isNewSection);
                   const referenciaNaEntrada = rowIndex % 2 === 0; // volta vai E->D: entrada a esquerda; volta D->E: entrada a direita
-                  const referenciasCirculadas = mostrarReferencia ? sectionTargets.map((tid) => (
+                  const referenciasCirculadas = !mostrarReferencia ? null : level === 2 ? (
+                    <span
+                      key={`referencia-par-${rowIndex}`}
+                      role="img"
+                      aria-label="Par circulado juntinho no início da rota: ⊥ seguido de ★. Marque só os pares ⊥★ coladinhos, nessa ordem."
+                      title="Par circulado juntinho: ⊥ seguido de ★"
+                      style={{ gridColumn: "span 2" }}
+                      className="relative z-20 mx-auto flex aspect-[2/1] w-full min-w-0 items-center justify-center gap-1 rounded-full border-[3px] border-zinc-800 bg-white/80"
+                    >
+                      {SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[0]]?.render(21)}
+                      {SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[1]]?.render(21)}
+                    </span>
+                  ) : sectionTargets.map((tid) => (
                     <span
                       key={`referencia-${rowIndex}-${tid}`}
                       role="img"
                       aria-label={rowIndex === 0 ? "Símbolo circulado no início da rota" : "Novo símbolo circulado na rota"}
                       title={rowIndex === 0 ? "Símbolo circulado no início da rota" : "Novo símbolo circulado na rota"}
-                      className="relative z-20 mx-auto flex aspect-square w-full min-w-0 max-w-[52px] items-center justify-center rounded-full border-[3px] border-zinc-800 bg-white/80 sm:max-w-[62px] lg:max-w-[72px] xl:max-w-[82px] [&_svg]:h-[72%] [&_svg]:w-[72%]"
+                      className="relative z-20 mx-auto flex aspect-square w-full min-w-0 max-w-[52px] items-center justify-center rounded-full border-[3px] border-zinc-800 bg-white/80 sm:max-w-[62px] lg:max-w-[72px] xl:max-w-[82px]"
                     >
-                      {SYMBOL_REGISTRY[tid]?.render(31)}
+                      {SYMBOL_REGISTRY[tid]?.render(21)}
                     </span>
-                  )) : null;
+                  ));
                   return (
                     <Fragment key={rowIndex}>
                       <div
@@ -1839,14 +1816,14 @@ function Atencao({
                             const isClicked = !!result;
                             const isCorrect = result?.correct;
 
-                            const symSize = 31;
+                            const symSize = 21;
 
                             return (
                               <button
                                 key={cell.uniqueKey}
                                 onClick={() => handleCellClick(cell)}
                                 aria-label={`Quadradinho linha ${cell.row + 1}, coluna ${cell.col + 1}${isClicked ? (isCorrect ? ", marcado correto" : ", marcado errado") : ""}`}
-                                className={`relative mx-auto flex aspect-square w-full min-w-0 max-w-[52px] cursor-pointer items-center justify-center rounded-full border-2 transition-all sm:max-w-[62px] lg:max-w-[72px] xl:max-w-[82px] [&_svg]:h-[78%] [&_svg]:w-[78%] ${focusCell.row === cell.row && focusCell.col === cell.col && !isClicked ? "ring-4 ring-pink-500/80 " : ""}${
+                                className={`relative mx-auto flex aspect-square w-full min-w-0 max-w-[52px] cursor-pointer items-center justify-center rounded-full border-2 transition-all sm:max-w-[62px] lg:max-w-[72px] xl:max-w-[82px] ${focusCell.row === cell.row && focusCell.col === cell.col && !isClicked ? "ring-4 ring-pink-500/80 " : ""}${
                                   isClicked
                                     ? isCorrect
                                       ? "border-success bg-success/20 shadow-success-glow"
@@ -1893,7 +1870,7 @@ function Atencao({
 
       {/* Game Report/Result Dashboard */}
       {phase === "result" && (
-        <div className="glass rounded-3xl p-6 md:p-8 max-w-2xl mx-auto shadow-glow space-y-6">
+        <div className="glass rounded-3xl p-6 md:p-8 max-w-4xl mx-auto shadow-glow space-y-6">
           <div className="text-center">
             <div className="w-16 h-16 mx-auto rounded-full bg-primary/20 flex items-center justify-center text-3xl mb-3 shadow-glow">
               🏆
@@ -1925,7 +1902,7 @@ function Atencao({
               </span>
               <p className="mt-1 font-display text-2xl font-black text-success-glow">{report.acertos}</p>
               <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                Marcadas dentro do alvo, idênticas ao circulado.
+                {level === 2 ? "Figuras marcadas dos pares ⊥★ coladinhos, nessa ordem." : "Marcadas dentro do alvo, idênticas ao circulado."}
               </p>
             </div>
             <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-center">
@@ -1963,6 +1940,86 @@ function Atencao({
             <p className="text-muted-foreground">
               Precisão das marcações: {report.precision}% · reação média: {report.avgReactionTime}s.
               A folha não traz nota de corte aqui, então o resultado é a pontuação bruta, sem inventar aprovado/reprovado.
+            </p>
+          </div>
+
+          {/* Gabarito na folha: onde a pessoa errou, omitiu e acertou */}
+          <div className="space-y-3 rounded-3xl border-2 border-sky-300/60 bg-white/70 p-4 dark:bg-black/20">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-lg font-black">Gabarito — onde você errou e omitiu</h3>
+              <div className="flex gap-1 rounded-full bg-secondary/60 p-1 text-xs font-bold">
+                <button onClick={() => setGabaritoFiltro("todos")} className={`rounded-full px-3 py-1.5 cursor-pointer ${gabaritoFiltro === "todos" ? "bg-sky-600 text-white shadow" : ""}`}>Folha toda</button>
+                <button onClick={() => setGabaritoFiltro("erros_omissoes")} className={`rounded-full px-3 py-1.5 cursor-pointer ${gabaritoFiltro === "erros_omissoes" ? "bg-red-600 text-white shadow" : ""}`}>Só erros e omissões</button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+              <span className="rounded-full bg-sky-100 px-2.5 py-1 text-sky-800">╱ risco azul = acerto ({report.acertos})</span>
+              <span className="rounded-full bg-red-100 px-2.5 py-1 text-red-800">✗ vermelho = erro, marcou fora do alvo ({report.erros})</span>
+              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-800">◌ amarelo = omissão, era alvo e não marcou ({report.omissoes})</span>
+              <span className="rounded-full bg-zinc-200 px-2.5 py-1 text-zinc-600">apagadinho = depois da última marcação, não conta</span>
+            </div>
+            <div className="max-h-[65vh] overflow-y-auto pr-1 scrollbar-thin">
+              <MinhocaUnida className="px-1 py-2">
+              {symbolsGrid.map((row, rowIndex) => {
+                const sectionIdx = Math.floor(rowIndex / SECTION_SIZE);
+                const sectionTargets = SECTION_SYMBOLS[level]?.[sectionIdx] ?? [];
+                const mostrarReferencia = rowIndex === 0 || (level === 3 && rowIndex % SECTION_SIZE === 0);
+                const referenciaNaEntrada = rowIndex % 2 === 0;
+                const referencias = !mostrarReferencia ? null : level === 2 ? (
+                  <span key={`gab-ref-par-${rowIndex}`} title="Par circulado juntinho de referência: ⊥ seguido de ★" className="relative z-20 flex h-9 w-[4.5rem] shrink-0 items-center justify-center gap-0.5 rounded-full border-[3px] border-zinc-800 bg-white">
+                    {SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[0]]?.render(15)}
+                    {SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[1]]?.render(15)}
+                  </span>
+                ) : sectionTargets.map((tid) => (
+                  <span key={`gab-ref-${rowIndex}-${tid}`} title="Símbolo circulado de referência" className="relative z-20 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[3px] border-zinc-800 bg-white">
+                    {SYMBOL_REGISTRY[tid]?.render(15)}
+                  </span>
+                ));
+                return (
+                  <div key={`gab-${rowIndex}`} data-minhoca-volta className="relative flex h-10 items-center gap-1 px-5 sm:px-7">
+                    <span className="w-10 shrink-0 text-[10px] font-black text-sky-800 dark:text-sky-200">
+                      {rowIndex + 1} {rowIndex % 2 === 0 ? "→" : "←"}
+                    </span>
+                    {referenciaNaEntrada && referencias}
+                    <div className="grid w-full min-w-0 items-center gap-x-1" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+                      {row.map((cell) => {
+                        const cols = row.length;
+                        const pos = cell.row * cols + (cell.row % 2 === 0 ? cell.col : cols - 1 - cell.col);
+                        const ehAlvo = cell.ehAlvo;
+                        const marcado = !!clickedCells[cell.uniqueKey];
+                        const tipo = marcado && ehAlvo ? "acerto" : marcado ? "erro" : ehAlvo && report.ultimaPosicao >= 0 && pos <= report.ultimaPosicao ? "omissao" : ehAlvo ? "depois" : "neutro";
+                        const ehUltima = report.ultimaMarcacao?.row === cell.row && report.ultimaMarcacao?.col === cell.col;
+                        const apagado = gabaritoFiltro === "erros_omissoes" && tipo !== "erro" && tipo !== "omissao";
+                        return (
+                          <span
+                            key={`gab-${cell.uniqueKey}`}
+                            title={tipo === "acerto" ? "Acerto" : tipo === "erro" ? "Erro: você marcou fora do alvo" : tipo === "omissao" ? "Omissão: era alvo e você não marcou" : tipo === "depois" ? "Alvo depois da última marcação: não conta" : undefined}
+                            className={`relative mx-auto flex aspect-square w-full min-w-0 max-w-[44px] items-center justify-center rounded-full ${apagado ? "opacity-20 grayscale" : ""} ${
+                              tipo === "erro" ? "border-[3px] border-red-600 bg-red-200/80" :
+                              tipo === "omissao" ? "border-[3px] border-dashed border-amber-500 bg-amber-200/80" :
+                              tipo === "acerto" ? "border-2 border-sky-600 bg-white/70" :
+                              tipo === "depois" ? "opacity-40" : ""
+                            } ${ehUltima ? "ring-4 ring-pink-500" : ""}`}
+                          >
+                            {SYMBOL_REGISTRY[cell.id]?.render(15)}
+                            {tipo === "acerto" && <span aria-hidden="true" className="pointer-events-none absolute h-[135%] w-1 rotate-[38deg] rounded-full bg-sky-600" />}
+                            {tipo === "erro" && <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-black text-white">✗</span>}
+                            {tipo === "omissao" && <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-white">!</span>}
+                            {ehUltima && <span className="pointer-events-none absolute -bottom-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-pink-600 px-1.5 text-[8px] font-black text-white">última</span>}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    {!referenciaNaEntrada && referencias}
+                  </div>
+                );
+              })}
+              </MinhocaUnida>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Segue a rota igual uma minhoca: volta ímpar da esquerda para a direita, volta par da direita para a esquerda.
+              {level === 3 ? " No nível 3, quando aparece um novo símbolo circulado, o alvo troca dali para frente." : ""}
+              {level === 2 ? " No nível 2, só vale o par seguido ⊥★, nessa ordem: ⊥ sozinho, ★ sozinha ou ★⊥ invertido é erro se marcar." : ""}
             </p>
           </div>
 
