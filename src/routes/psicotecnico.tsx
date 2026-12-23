@@ -750,6 +750,7 @@ function Atencao({
   const [treinoMarcados, setTreinoMarcados] = useState<Record<string, boolean>>({});
   const [audioExplicacaoAberto, setAudioExplicacaoAberto] = useState(false);
   const [gabaritoFiltro, setGabaritoFiltro] = useState<"todos" | "erros_omissoes">("todos");
+  const [avisoGirarAberto, setAvisoGirarAberto] = useState(false);
   const audioExplicacaoRef = useRef<HTMLAudioElement | null>(null);
   const toqueDeslizeRef = useRef<{ x: number; y: number; quando: number } | null>(null);
   const suprimirCliqueAteRef = useRef(0);
@@ -1051,6 +1052,40 @@ function Atencao({
     });
   };
 
+  // Rolagem automática e suave da folha: conforme a pessoa vai
+  // terminando a linha (volta da rota), a folha anda sozinha e já
+  // mostra a linha seguinte — sem barra de rolagem manual aparecendo
+  // e sem centralizar/pular a cada clique. Só rola para baixo quando
+  // a linha atual desce demais na tela; marcando nas primeiras linhas,
+  // a folha fica paradinha.
+  const rolarFolhaParaLinha = useCallback((linha: number, terminandoLinha = false) => {
+    const container = gridScrollRef.current;
+    const rowEl = rowElRefs.current.get(linha);
+    if (!container || !rowEl) return;
+    const containerRect = container.getBoundingClientRect();
+    const topoDaLinha = (el: HTMLDivElement) =>
+      el.getBoundingClientRect().top - containerRect.top + container.scrollTop;
+
+    // Linha escondida em cima (voltou para conferir): desce a folha
+    // só o bastante para ela aparecer abaixo do cronômetro.
+    const topoAtual = topoDaLinha(rowEl);
+    if (topoAtual < container.scrollTop + 64) {
+      container.scrollTo({ top: Math.max(0, topoAtual - 64), behavior: "smooth" });
+      return;
+    }
+
+    // Terminando a volta, já mira na linha seguinte: ela sobe para
+    // ~42% da tela e as próximas linhas aparecem embaixo, prontas.
+    const linhaAlvo = terminandoLinha
+      ? Math.min(linha + 1, rowElRefs.current.size - 1)
+      : linha;
+    const alvoEl = rowElRefs.current.get(linhaAlvo) ?? rowEl;
+    const destino = topoDaLinha(alvoEl) - container.clientHeight * 0.42;
+    if (destino > container.scrollTop + 4) {
+      container.scrollTo({ top: destino, behavior: "smooth" });
+    }
+  }, []);
+
   // Evaluate individual symbol click
   const handleCellClick = (cell: SymbolCell) => {
     if (clickedCells[cell.uniqueKey]) return;
@@ -1099,19 +1134,13 @@ function Atencao({
       setActiveTargets(SECTION_SYMBOLS[level][cellSection]);
     }
 
-    // Auto-scroll: keep clicked row visible
-    const container = gridScrollRef.current;
-    const rowEl = rowElRefs.current.get(cell.row);
-    if (container && rowEl) {
-      const containerRect = container.getBoundingClientRect();
-      const rowRect = rowEl.getBoundingClientRect();
-      const rowRelativeToContainer = rowRect.top - containerRect.top + container.scrollTop;
-      const viewMid = container.clientHeight / 2;
-      container.scrollTo({
-        top: rowRelativeToContainer - viewMid + rowRect.height / 2,
-        behavior: "smooth",
-      });
-    }
+    // Rolagem automática: só anda quando a pessoa está terminando a
+    // volta (últimas casas da linha, seguindo o sentido da minhoca:
+    // volta par esquerda→direita, volta ímpar direita→esquerda) ou
+    // quando a linha marcada já desceu demais na tela.
+    const colsDaLinha = symbolsGrid[cell.row]?.length ?? ROTAS_COLS;
+    const posicaoNaVolta = cell.row % 2 === 0 ? cell.col : colsDaLinha - 1 - cell.col;
+    rolarFolhaParaLinha(cell.row, posicaoNaVolta >= colsDaLinha - 5);
   };
 
 
@@ -1138,8 +1167,7 @@ function Atencao({
           if (e.key === "ArrowRight") next.col = Math.min(cols - 1, f.col + 1);
           if (e.key === "ArrowUp") next.row = Math.max(0, f.row - 1);
           if (e.key === "ArrowDown") next.row = Math.min(Math.max(0, symbolsGrid.length - 1), f.row + 1);
-          const rowEl = rowElRefs.current.get(next.row);
-          rowEl?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          rolarFolhaParaLinha(next.row);
           return next;
         });
         return;
@@ -1152,7 +1180,7 @@ function Atencao({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, level, symbolsGrid, focusCell, clickedCells]);
+  }, [phase, level, symbolsGrid, focusCell, clickedCells, rolarFolhaParaLinha]);
 
   // Deslize bem de lado no celular: esquerda avanca um trecho da rota,
   // direita volta um trecho; clique suprimido para não marcar sem querer.
@@ -1252,6 +1280,23 @@ function Atencao({
   };
 
   const report = calculateFinalReport();
+
+  // Antes do teste real: se o aparelho estiver em pé (celular na
+  // vertical), mostra o aviso animado para virar na horizontal — a
+  // folha A4 densa rende bem melhor deitada. No computador ou já na
+  // horizontal, não aparece nada e o teste começa direto.
+  const comecarTesteReal = () => {
+    const emPe =
+      typeof window !== "undefined" &&
+      window.matchMedia("(orientation: portrait)").matches &&
+      window.matchMedia("(pointer: coarse)").matches &&
+      Math.min(window.innerWidth, window.innerHeight) < 900;
+    if (emPe) {
+      setAvisoGirarAberto(true);
+    } else {
+      setPhase("get_ready");
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -1571,7 +1616,7 @@ function Atencao({
                   {etapaExplicacao === 1 ? "Execute o treino" : "Confira o gabarito"} ›
                 </button>
               ) : (
-                <button type="button" onClick={() => setPhase("get_ready")} className="inline-flex items-center gap-2 rounded-full bg-pink-600 px-5 py-3 text-sm font-black text-white shadow-glow transition active:scale-95">
+                <button type="button" onClick={comecarTesteReal} className="inline-flex items-center gap-2 rounded-full bg-pink-600 px-5 py-3 text-sm font-black text-white shadow-glow transition active:scale-95">
                   Começar o teste ›
                 </button>
               )}
@@ -1579,6 +1624,94 @@ function Atencao({
           </div>
         );
       })()}
+
+      {/* Aviso animado antes do teste real: virar o aparelho na
+          horizontal para o melhor desempenho na folha. Só aparece
+          com o celular em pé; fechar volta para o gabarito do
+          treino, sem começar o teste. */}
+      {avisoGirarAberto && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-zinc-950/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Aconselhamos virar o aparelho na horizontal para o melhor desempenho"
+          onClick={() => setAvisoGirarAberto(false)}
+        >
+          <style>{`
+            @keyframes rotas-girar-aparelho {
+              0%, 18% { transform: rotate(0deg); }
+              55%, 82% { transform: rotate(-90deg); }
+              100% { transform: rotate(0deg); }
+            }
+            @keyframes rotas-seta-girar {
+              0%, 18% { opacity: 0.25; transform: rotate(0deg); }
+              55%, 82% { opacity: 1; transform: rotate(-24deg); }
+              100% { opacity: 0.25; transform: rotate(0deg); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .rotas-aparelho-animado, .rotas-seta-animada { animation: none !important; }
+            }
+          `}</style>
+          <div
+            className="relative w-full max-w-sm rounded-[2rem] bg-white p-6 text-center text-zinc-900 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setAvisoGirarAberto(false)}
+              aria-label="Fechar aviso"
+              title="Fechar"
+              className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-zinc-100 text-zinc-700 transition active:scale-95"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            {/* Desenho em movimento: o aparelho gira de em pé para
+                deitado, com a folhinha da rota dentro da tela. */}
+            <div className="relative mx-auto grid h-44 w-44 place-items-center" aria-hidden="true">
+              <svg className="rotas-seta-animada absolute inset-0 h-full w-full text-pink-600" style={{ animation: "rotas-seta-girar 2.6s ease-in-out infinite" }} viewBox="0 0 176 176" fill="none">
+                <path d="M140 44a62 62 0 1 0 12 58" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 10" />
+                <path d="M152 82v22h-22" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <div
+                className="rotas-aparelho-animado relative h-32 w-[4.25rem] rounded-[1.1rem] border-[5px] border-zinc-900 bg-sky-50 shadow-lg"
+                style={{ animation: "rotas-girar-aparelho 2.6s ease-in-out infinite" }}
+              >
+                <span className="absolute left-1/2 top-1.5 h-1.5 w-8 -translate-x-1/2 rounded-full bg-zinc-900" />
+                <span className="absolute inset-x-2 top-6 space-y-1.5">
+                  <span className="block h-2.5 rounded-full bg-sky-300" />
+                  <span className="ml-3 block h-2.5 rounded-full bg-sky-200" />
+                  <span className="block h-2.5 rounded-full bg-sky-300" />
+                  <span className="ml-3 block h-2.5 rounded-full bg-sky-200" />
+                  <span className="block h-2.5 rounded-full bg-sky-300" />
+                </span>
+                <span className="absolute bottom-1.5 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-zinc-900" />
+              </div>
+            </div>
+
+            <h3 className="mt-1 text-xl font-black leading-tight">Vire o aparelho na horizontal 📱↔️</h3>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+              Para o <b>melhor desempenho</b> no Teste Rotas, aconselhamos fazer o teste
+              com o aparelho <b>deitado, na horizontal</b>: a folha fica maior e os
+              símbolos, mais fáceis de marcar.
+            </p>
+            <button
+              type="button"
+              onClick={() => { setAvisoGirarAberto(false); setPhase("get_ready"); }}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-pink-600 px-5 py-3.5 text-sm font-black text-white shadow-glow transition active:scale-95"
+            >
+              Entendi, começar o teste ›
+            </button>
+            <button
+              type="button"
+              onClick={() => setAvisoGirarAberto(false)}
+              className="mt-2 text-xs font-bold text-zinc-500 underline"
+            >
+              Fechar e voltar
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Intro Instructions Panel */}
       {phase === "intro" && (
@@ -1666,7 +1799,7 @@ function Atencao({
 
           {/* Grade grandona ocupando a tela; quadradinhos clicaveis. */}
           <div className="mx-auto min-h-0 w-full flex-1 glass rounded-3xl p-1.5 shadow-glow bg-background/25 sm:max-w-[720px] sm:p-2">
-            <div ref={gridScrollRef} className="relative flex h-full flex-col gap-1 overflow-y-auto rounded-2xl border border-zinc-200 bg-white px-1 pb-10 pt-12 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.03),0_18px_45px_rgba(0,0,0,0.10)] select-none scrollbar-thin sm:gap-1.5 sm:px-3">
+            <div ref={gridScrollRef} className="relative flex h-full flex-col gap-1 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white px-1 pb-10 pt-12 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.03),0_18px_45px_rgba(0,0,0,0.10)] select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-1.5 sm:px-3">
               {/* SVG worm path overlay */}
               {snakePathD && (
                 <svg
