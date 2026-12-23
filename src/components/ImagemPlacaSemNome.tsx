@@ -1,11 +1,13 @@
-// Placa de atrativo turístico/serviço COM o nome na frente (ex.: "Museu",
-// "Golfe", "Cachoeira"): decisão da Gleice em 2026-12-22 — sem tarja
-// cobrindo o nome. Componente mantido com a mesma API; só exibe a imagem.
+// Tarja sobre o nome escrito embaixo da placa (ex.: "Golfe", "Mirante"),
+// SÓ na tela da questão/quiz. O arquivo da imagem e o catálogo de placas
+// ficam intactos, com o nome — quem cobre é esta camada por cima, na cor
+// da placa (marrom no atrativo turístico, azul nos serviços), para a
+// tarja sumir no fundo da placa e a aluna não ler a resposta.
 export function ImagemPlacaSemNome({
   src,
   alt,
   className,
-  cor: _cor = "#8a4a21",
+  cor = "#8a4a21",
   preencher = false,
 }: {
   src: string;
@@ -30,12 +32,17 @@ export function ImagemPlacaSemNome({
           preencher ? "block h-full w-full object-contain" : `block ${className ?? ""}`
         }
       />
+      <span
+        aria-hidden="true"
+        className="absolute left-[5%] right-[5%] bottom-[9%] h-[23%] rounded-[2px]"
+        style={{ backgroundColor: cor }}
+      />
     </span>
   );
 }
 
 // Questão do banco marca a placa turística com "#sem-nome" no fim da URL;
-// marcador mantido para identificar a placa (nome agora visível, sem tarja).
+// é esse marcador que liga a tarja no simulado (catálogo não usa marcador).
 export function ehPlacaSemNome(url: string | undefined | null): boolean {
   return !!url && url.endsWith("#sem-nome");
 }
