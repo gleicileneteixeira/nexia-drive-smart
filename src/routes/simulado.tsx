@@ -303,6 +303,22 @@ export function questaoSemVisualNecessario(q: Question): boolean {
   return aponta && !q.image_url && !(q as { placa?: unknown }).placa;
 }
 
+// Questão com imagem/placa: enunciado direto, sem referência à imagem
+// ("Observe a placa abaixo", "na imagem", "ao lado") — decisão dela
+// 2026-12-22. A imagem já está na tela; sobra só a pergunta. Vale também
+// para questão custom/override, sem mexer no banco.
+export function enunciadoDireto(statement: string): string {
+  let t = statement.trim();
+  // Frase inteira de apontar para a imagem sai ("Observe a placa abaixo (R-10).")
+  t = t.replace(/(?:^|(?<=[.!?])\s*)(?:Observe|Veja|Olhe)\s+(?:a|o)\s+(?:placa|imagem|figura|sinaliza[cç][aã]o)(?:\s+(?:abaixo|acima|ao lado|a seguir))?(?:\s*(?:\([^)]*\)|,\s*[A-Z]-\d+[a-z]?))?\s*[.!?]\s*/gi, "");
+  // Referência solta no meio da frase: fica só a placa/imagem
+  t = t.replace(/\b(placa|imagem|figura|sinaliza[cç][aã]o)\s+(?:abaixo|acima|ao lado|a seguir)\b/gi, "$1");
+  t = t.replace(/^Na imagem,\s*/i, "");
+  t = t.replace(/\s+na imagem\b/gi, "");
+  t = t.replace(/\s{2,}/g, " ").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : statement;
+}
+
 // Zere Suas Erradas (ex-Revisão Turbo; regra dela, 2026-12-22): banco de erradas DA PESSOA.
 // Errou em qualquer simulado -> a questão entra/volta para a lista.
 // Acertou (na Turbo ou em qualquer simulado) -> sai da lista, lista limpa.
@@ -1846,7 +1862,7 @@ function SimuladoPage() {
                       )}
                     </span>
                     <h2 className={`order-last min-h-0 w-full min-w-0 max-w-full shrink-0 break-words [overflow-wrap:anywhere] font-extrabold text-foreground lg:order-none lg:w-auto lg:flex-1 lg:basis-0 lg:pr-2 ${stmtLeading} ${stmtClass}`}>
-                      {q.statement}
+                      {enunciadoDireto(q.statement)}
                     </h2>
                     {/* Desktop/live: dentro do quadro fica só a categoria/tipo
                         da questão (e a imagem, quando houver). O nome do modo
@@ -3084,7 +3100,7 @@ function ReviewCard({
           <p className="text-xs text-muted-foreground mb-1">
             Questão {index + 1} · {CATEGORY_LABELS[q.category]} · cód. <span className="select-all font-mono">{q.id}</span>
           </p>
-          <p className="text-sm font-medium line-clamp-2">{q.statement}</p>
+          <p className="text-sm font-medium line-clamp-2">{enunciadoDireto(q.statement)}</p>
         </div>
         {open ? (
           <ChevronUp className="h-4 w-4 mt-2 text-muted-foreground shrink-0" />
