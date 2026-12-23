@@ -31,7 +31,7 @@ import {
   type Question,
   type Category,
 } from "@/data/questions";
-import { registerAnswer, scheduleReviewSync, reviewStats } from "@/lib/review";
+import { registerAnswer, scheduleReviewSync, reviewStats, getReviewState } from "@/lib/review";
 import { useServerFn } from "@tanstack/react-start";
 import { getIndiceVideos, registrarRespostasDiarias, getVideosQuestoes, setVideoQuestao } from "@/lib/indice-videos.functions";
 import { registrarPontosRanking } from "@/lib/ranking.functions";
@@ -61,6 +61,7 @@ import {
   Loader2,
   Video,
   Power,
+  Zap,
 } from "lucide-react";
 import { Placa } from "@/components/Placa";
 import { PlacasHub, type ModoPlacas } from "@/routes/placas";
@@ -208,7 +209,7 @@ class BalaoSeguro extends Component<
 type EstadoSimulado = `estado-${string}`;
 type MaterialSimulado = `material-${MaterialEstudoId}`;
 type ErradasSimulado = `erradas-${JanelaErradas}`;
-type SimMode = "completo" | "adaptativo" | Category | MaterialSimulado | "prova-real" | EstadoSimulado | ErradasSimulado;
+type SimMode = "completo" | "adaptativo" | "revisao-turbo" | Category | MaterialSimulado | "prova-real" | EstadoSimulado | ErradasSimulado;
 
 function loadSeen(userId?: string): string[] {
   if (typeof window === "undefined") return [];
@@ -294,6 +295,46 @@ function saveSessionSeen(ids: string[], category?: string, userId?: string) {
     window.sessionStorage.setItem(SESSION_SEEN_KEY, JSON.stringify(existing));
   } catch {}
 }
+// Questão que aponta para imagem/placa sem trazer imagem não faz sentido
+// para a aluna (relato dela, 2026-12-22): sai do sorteio até ganhar imagem
+// ou enunciado autossuficiente. Não apaga do banco.
+export function questaoSemVisualNecessario(q: Question): boolean {
+  const aponta = /na imagem|imagem acima|imagem abaixo|placa abaixo|placa acima|sinaliza[cç][aã]o refere|essa sinaliza[cç][aã]o refere/i.test(q.statement);
+  return aponta && !q.image_url && !(q as { placa?: unknown }).placa;
+}
+
+// Questão com imagem/placa: enunciado direto, sem referência à imagem
+// ("Observe a placa abaixo", "na imagem", "ao lado") — decisão dela
+// 2026-12-22. A imagem já está na tela; sobra só a pergunta. Vale também
+// para questão custom/override, sem mexer no banco.
+export function enunciadoDireto(statement: string): string {
+  let t = statement.trim();
+  // Frase inteira de apontar para a imagem sai ("Observe a placa abaixo (R-10).")
+  t = t.replace(/(?:^|(?<=[.!?])\s*)(?:Observe|Veja|Olhe)\s+(?:a|o)\s+(?:placa|imagem|figura|sinaliza[cç][aã]o)(?:\s+(?:abaixo|acima|ao lado|a seguir))?(?:\s*(?:\([^)]*\)|,\s*[A-Z]-\d+[a-z]?))?\s*[.!?]\s*/gi, "");
+  // Referência solta no meio da frase: fica só a placa/imagem
+  t = t.replace(/\b(placa|imagem|figura|sinaliza[cç][aã]o)\s+(?:abaixo|acima|ao lado|a seguir)\b/gi, "$1");
+  t = t.replace(/^Na imagem,\s*/i, "");
+  t = t.replace(/\s+na imagem\b/gi, "");
+  t = t.replace(/\s{2,}/g, " ").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : statement;
+}
+
+// Zere Suas Erradas (ex-Revisão Turbo; regra dela, 2026-12-22): banco de erradas DA PESSOA.
+// Errou em qualquer simulado -> a questão entra/volta para a lista.
+// Acertou (na Turbo ou em qualquer simulado) -> sai da lista, lista limpa.
+// No estado da repetição espaçada, reps conta acertos seguidos e zera no
+// erro: pendente = já errou (err > 0) e a última resposta foi erro
+// (reps === 0). Antes a Turbo olhava só err > 0, que é acumulado e nunca
+// zera — a lista nunca limpava, mesmo acertando depois.
+export function erradasPendentesTurbo(): Question[] {
+  return getQuestionBank()
+    .filter((q) => !questaoSemVisualNecessario(q))
+    .map((q) => ({ q, st: getReviewState(q.id) }))
+    .filter((x) => x.st && x.st.err > 0 && x.st.reps === 0)
+    .sort((a, b) => (b.st!.lastWrong || b.st!.last) - (a.st!.lastWrong || a.st!.last))
+    .map((x) => x.q);
+}
+
 function buildFresh(
   mode?: Category | MaterialSimulado | "prova-real" | "adaptativo" | EstadoSimulado,
   userId?: string,
@@ -465,7 +506,7 @@ function buildFresh(
   saveSeen(newSeen, userId);
   saveSessionSeen(fresh.map((q) => q.id), mode, userId);
   savePlacasVistas(userId, placasVistas, fresh);
-  return fresh;
+  return fresh.filter((q) => !questaoSemVisualNecessario(q));
 }
 
 interface PersistedState {
@@ -552,33 +593,63 @@ function MedidorDensidadeQuestao(props: {
   onAjuste: (ajuste: { chave: string; valor: number }) => void;
 }) {
   const { ativo, medirKey, chaveAjuste, ajusteAtual, densidade, permitirCrescer, conteudoRef, opcoesRef, cortaramRef, onAjuste } = props;
+  // Degraus que já tentaram voltar a crescer depois da tela assentar
+  // (uma tentativa por questão/degrau, para nunca ficar indo e voltando).
+  const tentouVoltarRef = useRef<Set<string>>(new Set());
   useLayoutEffect(() => {
     if (!ativo) return;
-    const conteudo = conteudoRef.current;
-    const opcoes = opcoesRef.current;
-    if (!conteudo || !opcoes) return;
-    const botoes = Array.from(opcoes.querySelectorAll<HTMLButtonElement>("button"));
-    if (botoes.length === 0) return;
-    const limite = conteudo.getBoundingClientRect().bottom;
-    const cortou = conteudo.scrollHeight > conteudo.clientHeight + 2
-      || conteudo.scrollWidth > conteudo.clientWidth + 2
-      || botoes.some((b) => b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 2 || b.getBoundingClientRect().bottom > limite + 2);
-    if (cortou && densidade < 11) {
-      cortaramRef.current.add(`${chaveAjuste}:${densidade}`);
-      onAjuste({ chave: chaveAjuste, valor: ajusteAtual + 1 });
-      return;
-    }
-    const sobraNosBotoes = botoes.reduce((soma, b) => {
-      const estilo = window.getComputedStyle(b);
-      const padding = parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom);
-      const conteudoBotao = Math.max(0, ...Array.from(b.children).map((c) => c.getBoundingClientRect().height));
-      return soma + Math.max(0, b.clientHeight - conteudoBotao - padding);
-    }, 0);
-    const candidata = densidade - 1;
-    if (permitirCrescer && !cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 48
-      && !cortaramRef.current.has(`${chaveAjuste}:${candidata}`)) {
-      onAjuste({ chave: chaveAjuste, valor: ajusteAtual - 1 });
-    }
+    let vivo = true;
+    // TAMANHO SEM PULAR (relato dela, 2026-12-22): algumas questões
+    // nasciam pequenas e só depois de responder ficavam do tamanho
+    // desejado. A primeira medição pode pegar a tela ainda assentando
+    // (fonte/imagem carregando, palco se ajeitando) e encolher demais;
+    // antes, responder trocava a chave do ajuste, zerava o encolhimento
+    // e remedía — daí o pulo. Agora a chave é a MESMA antes e depois de
+    // responder (sem pulo) e a medição se repete com a tela assentada,
+    // para a questão já nascer no tamanho desejado.
+    const medir = (assentado: boolean) => {
+      if (!vivo) return;
+      const conteudo = conteudoRef.current;
+      const opcoes = opcoesRef.current;
+      if (!conteudo || !opcoes) return;
+      const botoes = Array.from(opcoes.querySelectorAll<HTMLButtonElement>("button"));
+      if (botoes.length === 0) return;
+      const limite = conteudo.getBoundingClientRect().bottom;
+      const cortou = conteudo.scrollHeight > conteudo.clientHeight + 2
+        || conteudo.scrollWidth > conteudo.clientWidth + 2
+        || botoes.some((b) => b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 2 || b.getBoundingClientRect().bottom > limite + 2);
+      if (cortou && densidade < 11) {
+        cortaramRef.current.add(`${chaveAjuste}:${densidade}`);
+        onAjuste({ chave: chaveAjuste, valor: ajusteAtual + 1 });
+        return;
+      }
+      const sobraNosBotoes = botoes.reduce((soma, b) => {
+        const estilo = window.getComputedStyle(b);
+        const padding = parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom);
+        const conteudoBotao = Math.max(0, ...Array.from(b.children).map((c) => c.getBoundingClientRect().height));
+        return soma + Math.max(0, b.clientHeight - conteudoBotao - padding);
+      }, 0);
+      const candidata = densidade - 1;
+      const chaveCandidata = `${chaveAjuste}:${candidata}`;
+      // Com a tela assentada, um degrau que "cortou" só na primeira
+      // medição pode tentar crescer uma vez; se cortar de verdade,
+      // volta a encolher e não tenta de novo (sem vai-e-vem).
+      const podeTentarVoltar = assentado && !tentouVoltarRef.current.has(chaveCandidata);
+      if (permitirCrescer && !cortou && densidade > 0 && ajusteAtual > -3 && sobraNosBotoes >= 48
+        && (!cortaramRef.current.has(chaveCandidata) || podeTentarVoltar)) {
+        if (cortaramRef.current.has(chaveCandidata)) tentouVoltarRef.current.add(chaveCandidata);
+        onAjuste({ chave: chaveAjuste, valor: ajusteAtual - 1 });
+      }
+    };
+    medir(false);
+    const raf = window.requestAnimationFrame(() => medir(true));
+    const timer = window.setTimeout(() => medir(true), 450);
+    document.fonts?.ready.then(() => medir(true)).catch(() => { /* sem fonte: segue */ });
+    return () => {
+      vivo = false;
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
   }, [ativo, medirKey, chaveAjuste, ajusteAtual, densidade, permitirCrescer, conteudoRef, opcoesRef, cortaramRef, onAjuste]);
   return null;
 }
@@ -875,6 +946,8 @@ function SimuladoPage() {
         ? "completo"
         : search.modo === "adaptativo"
           ? "adaptativo"
+          : search.modo === "revisao-turbo"
+            ? "revisao-turbo"
           : search.modo === "prova-real"
             ? "prova-real"
             : typeof search.modo === "string" &&
@@ -904,6 +977,7 @@ function SimuladoPage() {
   function simModeLabel(m: SimMode | null): string {
     if (!m || m === "completo") return "Simulado completo (Prova Oficial)";
     if (m === "adaptativo") return "Simulado Inteligente (Adaptativo)";
+    if (m === "revisao-turbo") return "Zere Suas Erradas — só as que você errou";
     if (m === "prova-real") return "Prova Real";
     if (m.startsWith("erradas-")) return "Mais erradas";
     if (m.startsWith("material-")) {
@@ -954,6 +1028,32 @@ function SimuladoPage() {
   }
 
   async function startWithMode(mode: SimMode) {
+    if (mode === "revisao-turbo") {
+      // Zere Suas Erradas: SÓ as erradas guardadas da pessoa, mais recentes
+      // primeiro, no máximo 30 por rodada. Errou só 2 -> joga só as 2;
+      // errou 28 -> joga as 28; mais de 30 guardadas -> joga 30 e o resto
+      // espera a próxima rodada. Acertou sai da lista; errou continua.
+      const pendentes = erradasPendentesTurbo();
+      const fresh = pendentes.slice(0, 30);
+      if (!fresh.length) {
+        toast.info("Sua lista do Zere Suas Erradas está limpa: nenhuma errada guardada. Faça um simulado — as que você errar entram aqui, e as que acertar saem.");
+        return;
+      }
+      toast.info(
+        pendentes.length > 30
+          ? `Zere Suas Erradas: 30 das suas ${pendentes.length} erradas guardadas. Acertou sai da lista, errou continua.`
+          : `Zere Suas Erradas: só as suas ${fresh.length} errada${fresh.length > 1 ? "s" : ""} guardada${fresh.length > 1 ? "s" : ""}. Acertou sai da lista, errou continua.`,
+      );
+      clearPersisted();
+      reviewDoneRef.current = false;
+      prontidaoSavedRef.current = false;
+      registrarSimuladoIniciado(user?.id);
+      startedAtRef.current = Date.now();
+      setQuestions(fresh); setIndex(0); setSelected(null); setAnswers([]); setMarked([]);
+      setShowResult(false); setResumed(false); setShowPicker(false); setMode(mode); setElapsed(0);
+      savePersisted({ questions: fresh, index: 0, selected: null, answers: [], marked: [], startedAt: startedAtRef.current, mode });
+      return;
+    }
     if (mode.startsWith("erradas-")) {
       // Só super admin: ranking agregado das alunas nunca abre para conta
       // comum (servidor também barra). Lista curta: no máximo 30.
@@ -1122,8 +1222,10 @@ function SimuladoPage() {
     if (index + 1 >= questions.length) {
       setIndex(questions.length); // marca como finalizado
       clearPersisted(); // libera a sessão para futuras escolhas
-      registrarRevisao(newAnswers); // repetição espaçada: gravar acertos/erros
-      salvarNotaProntidao(newAnswers); // score de prontidão: guarda a nota final
+      registrarRevisao(newAnswers); // repetição espaçada: gravar acertos/erros (Turbo: acertou sai da lista)
+      // Turbo é revisão das erradas, não simulado de nota: 2/2 não vira
+      // 100% no score de prontidão nem pontos de ranking.
+      if (mode !== "revisao-turbo") salvarNotaProntidao(newAnswers);
       contarConclusao();
       setShowResult(true);
     } else {
@@ -1230,8 +1332,8 @@ function SimuladoPage() {
     if (!confirmExit) return;
     // LIMPA o cache de sessão salva para liberar a escolha de outro simulado
     clearPersisted();
-    registrarRevisao(); // repetição espaçada: gravar acertos/erros
-    salvarNotaProntidao(); // score de prontidão: guarda a nota final
+    registrarRevisao(); // repetição espaçada: gravar acertos/erros (Turbo: acertou sai da lista)
+    if (mode !== "revisao-turbo") salvarNotaProntidao(); // Zere Suas Erradas não grava nota de prontidão
     contarConclusao();
     setShowResult(true);
   };
@@ -1310,7 +1412,10 @@ function SimuladoPage() {
   // letra de tamanho normal, visual bom, sem virar a live.
   const degrausTamanhoLetra = tamanhoLetra === "grande" ? 0 : 2;
   const densidadeEstimada = Math.max(0, Math.min(11, densidadeBase + bonusTela + bonusCelular + bonusEscritaLive + degrausTamanhoLetra));
-  const chaveAjuste = `${tamanhoLetra}:${q?.id ?? "sem-questao"}:${Math.round(larguraFisica / 40)}x${Math.round(alturaFisica / 40)}:${q?.image_url || q?.placa || questaoQuatroPlacas ? "visual" : "texto"}:${selected === null ? "aberta" : "respondida"}`;
+  // SEM "aberta/respondida" na chave: responder NÃO pode trocar a
+  // chave nem zerar o ajuste, senão a questão nasce pequena e pula
+  // para o tamanho desejado só depois de responder (relato dela).
+  const chaveAjuste = `${tamanhoLetra}:${q?.id ?? "sem-questao"}:${Math.round(larguraFisica / 40)}x${Math.round(alturaFisica / 40)}:${q?.image_url || q?.placa || questaoQuatroPlacas ? "visual" : "texto"}`;
   const ajusteAtual = ajusteDensidade.chave === chaveAjuste ? ajusteDensidade.valor : 0;
   const densidade = Math.max(0, Math.min(11, densidadeEstimada + ajusteAtual));
   const telaBaixa = desktopOuZoom && alturaFisica < 760;
@@ -1331,7 +1436,11 @@ function SimuladoPage() {
     : ["text-[17px] md:text-xl lg:text-[32px]", "text-[15px] md:text-lg lg:text-[29px]", "text-sm md:text-base lg:text-[26px]", "text-sm md:text-[15.5px] lg:text-[24px]", "text-[13.5px] md:text-[14.5px] lg:text-[21px]", "text-[13px] md:text-[13.5px] lg:text-[19.5px]", "text-[12.5px] md:text-[13px] lg:text-[18px]", "text-[12.5px] md:text-[12.5px] lg:text-[16px]", "text-[12.5px] md:text-[12.5px] lg:text-[15px]", "text-xs md:text-[12.5px] lg:text-[14px]", "text-xs md:text-[12.5px] lg:text-[13.5px]", "text-xs md:text-[12.5px] lg:text-[13px]"][densidade];
   const stmtLeading = densidade >= 6 ? "leading-[1.22]" : densidade >= 4 ? "leading-[1.28]" : densidade >= 2 ? "leading-[1.36]" : "leading-[1.45]";
   const optLeading = densidade >= 6 ? "leading-[1.2]" : densidade >= 4 ? "leading-[1.26]" : densidade >= 2 ? "leading-[1.34]" : "leading-[1.45]";
-  const optGapClass = ["mt-3 gap-2 md:mt-6 md:gap-3", "mt-2.5 gap-1.5 md:mt-5 md:gap-2.5", "mt-2.5 gap-1.5 md:mt-4 md:gap-2", "mt-2.5 gap-1.5 md:mt-3 md:gap-1.5", "mt-2 gap-1.5 md:mt-2.5 md:gap-1.5", "mt-1.5 gap-1 md:mt-2 md:gap-1", "mt-1.5 gap-1 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1.5 md:gap-1", "mt-1 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-1 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5", "mt-0.5 gap-0.5 md:mt-0.5 md:gap-0.5"][densidade];
+  // Só o respiro ENTRE alternativas. A margem de cima do bloco é fixa
+  // (mt-[21px] no contêiner): é a faixinha reservada da pílula da
+  // categoria. Antes a margem encolhia com a densidade (até 2px) e a
+  // pílula suspensa caía sobre a última linha do enunciado, ilegível.
+  const optGapClass = ["gap-2 md:gap-3", "gap-1.5 md:gap-2.5", "gap-1.5 md:gap-2", "gap-1.5 md:gap-1.5", "gap-1.5 md:gap-1.5", "gap-1 md:gap-1", "gap-1 md:gap-1", "gap-0.5 md:gap-1", "gap-0.5 md:gap-0.5", "gap-0.5 md:gap-0.5", "gap-0.5 md:gap-0.5", "gap-0.5 md:gap-0.5"][densidade];
   const optPadClass = ["px-4 py-3 md:px-[18px] md:py-3.5", "px-4 py-2.5 md:px-[18px] md:py-3", "px-3.5 py-2 md:px-4 md:py-2.5", "px-3 py-1.5 md:px-3.5 md:py-2", "px-3 py-1 md:px-3.5 md:py-1.5", "px-2.5 py-1 md:px-3 md:py-1", "px-2.5 py-0.5 md:px-3 md:py-1", "px-2 py-0.5 md:px-2.5 md:py-0.5", "px-2 py-0.5 md:px-2.5 md:py-0.5", "px-2 py-0 md:px-2.5 md:py-0.5", "px-2 py-0 md:px-2 md:py-0.5", "px-1.5 py-0 md:px-2 md:py-0"][densidade];
   const optMinHClass = densidade >= 8 ? "min-h-[40px]" : densidade >= 5 ? "min-h-[44px]" : "min-h-[48px]";
   const letraClass = densidade >= 6
@@ -1690,7 +1799,7 @@ function SimuladoPage() {
         <>
         <MedidorDensidadeQuestao
           ativo={Boolean(q) && !showResult && desktopOuZoom}
-          medirKey={`${q?.id ?? ""}:${index}:${selected ?? "aberta"}:${viewport.w}x${viewport.h}@${viewport.dpr}`}
+          medirKey={`${q?.id ?? ""}:${index}:${viewport.w}x${viewport.h}@${viewport.dpr}`}
           chaveAjuste={chaveAjuste}
           ajusteAtual={ajusteAtual}
           densidade={densidade}
@@ -1753,7 +1862,7 @@ function SimuladoPage() {
                       )}
                     </span>
                     <h2 className={`order-last min-h-0 w-full min-w-0 max-w-full shrink-0 break-words [overflow-wrap:anywhere] font-extrabold text-foreground lg:order-none lg:w-auto lg:flex-1 lg:basis-0 lg:pr-2 ${stmtLeading} ${stmtClass}`}>
-                      {q.statement}
+                      {enunciadoDireto(q.statement)}
                     </h2>
                     {/* Desktop/live: dentro do quadro fica só a categoria/tipo
                         da questão (e a imagem, quando houver). O nome do modo
@@ -1826,7 +1935,7 @@ function SimuladoPage() {
                   {(hasVisual || tamanhoLetra === "grande") && (
                   <div className={tamanhoLetra === "grande"
                     ? `mt-1.5 flex w-full flex-1 ${imgMobileClass} items-center justify-center overflow-hidden lg:hidden`
-                    : `my-4 flex w-full flex-none ${imgMobileClass} items-center justify-center overflow-hidden lg:my-5 lg:h-[min(38dvh,420px)] lg:min-h-0`}>
+                    : `mb-0 mt-4 flex w-full flex-none ${imgMobileClass} items-center justify-center overflow-hidden lg:mb-0 lg:mt-5 lg:h-[min(38dvh,420px)] lg:min-h-0`}>
                     {hasVisual ? visualQuestao : (
                       <img src="/icons/icon.svg" alt="" aria-hidden="true" className="h-24 object-contain opacity-25" />
                     )}
@@ -1834,15 +1943,21 @@ function SimuladoPage() {
                   )}
 
                   {/* Options — botões de vidro bem espaçados */}
-                  <div ref={opcoesQuestaoRef} className={`${optGapClass} relative flex min-h-0 shrink-0 flex-col lg:min-h-0 ${tamanhoLetra === "grande" ? "lg:flex-1 lg:justify-between" : "lg:flex-none lg:justify-start"}`}>
-                    {/* Categoria em pílula rosinha transparente SUSPENSA:
-                        flutua no meio, sobre a linha onde começa a
-                        alternativa A, sem ocupar espaço/linha nenhuma.
-                        Fundo transparente (vidro) para não atrapalhar
-                        nenhuma letra que fique atrás dela. */}
+                  {/* mt-[21px] fixo = faixinha reservada da pílula da
+                      categoria (18px) + respiro. Nunca encolhe com a
+                      densidade: a pílula mora NESSA faixa, entre o
+                      enunciado/imagem e a alternativa A, sem cobrir
+                      escrita nenhuma. No Grande as alternativas
+                      flex-1 absorvem; o medidor de densidade enxerga
+                      a faixa e ajusta a letra se precisar. */}
+                  <div ref={opcoesQuestaoRef} className={`${optGapClass} relative mt-[21px] flex min-h-0 shrink-0 flex-col lg:min-h-0 ${tamanhoLetra === "grande" ? "lg:flex-1 lg:justify-between" : "lg:flex-none lg:justify-start"}`}>
+                    {/* Categoria em pílula rosinha no meio da faixinha
+                        reservada, logo acima da alternativa A. Fundo
+                        quase sólido: não há letra atrás para preservar,
+                        então ela lê limpa nos dois temas. */}
                     <span
                       title={(() => { const m = materialDaQuestao(q); return m ? MATERIAL_ESTUDO_LABELS[m] : "Sem classificação"; })()}
-                      className="pointer-events-none absolute -top-3 left-1/2 z-20 inline-flex max-w-[70%] -translate-x-1/2 items-center truncate rounded-full border border-pink-300/50 bg-pink-100/40 px-2.5 py-0.5 text-[10px] font-extrabold leading-4 text-pink-700 shadow-sm backdrop-blur-md dark:border-pink-400/40 dark:bg-pink-500/15 dark:text-pink-200 lg:text-[11px]"
+                      className="pointer-events-none absolute -top-[20px] left-1/2 z-20 inline-flex h-[18px] max-w-[70%] -translate-x-1/2 items-center truncate rounded-full border border-pink-300/70 bg-pink-100/95 px-2.5 text-[10px] font-extrabold leading-none text-pink-700 shadow-sm dark:border-pink-400/50 dark:bg-pink-500/25 dark:text-pink-100 lg:text-[11px]"
                     >
                       <span className="truncate">{(() => { const m = materialDaQuestao(q); return m ? MATERIAL_ESTUDO_LABELS[m] : "Sem classificação"; })()}</span>
                     </span>
@@ -2003,6 +2118,7 @@ function SimuladoPage() {
             elapsed={elapsed}
             concluidos={concluidos}
             onRestart={restart}
+            turboRestantes={mode === "revisao-turbo" ? erradasPendentesTurbo().length : null}
           />
         </AnimatePresence>
       )}
@@ -2439,6 +2555,8 @@ function ModePicker({ onPick, onBack, onPlacas, isSuperAdmin = false }: { onPick
   // único (mesma questão do Geral, sem duplicar). Placas/quiz e Geral
   // continuam nos cartões acima.
   const contagem = useMemo(() => contarMateriais(getQuestionBank()), []);
+  // Zere Suas Erradas: quantas erradas a pessoa tem guardadas agora.
+  const turboPendentes = useMemo(() => erradasPendentesTurbo().length, []);
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 md:py-10">
       <div className="flex items-center justify-between mb-6 gap-3">
@@ -2511,6 +2629,29 @@ function ModePicker({ onPick, onBack, onPlacas, isSuperAdmin = false }: { onPick
             </p>
           </div>
           <ArrowRight className="h-5 w-5 text-primary-glow mt-2 shrink-0" />
+        </div>
+      </button>
+
+      <button
+        onClick={() => onPick("revisao-turbo")}
+        className="w-full text-left rounded-2xl border border-amber-400/50 bg-amber-400/10 p-5 hover:bg-amber-400/15 transition-colors mt-3"
+      >
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-xl bg-amber-400/20 flex items-center justify-center shrink-0">
+            <Zap className="h-5 w-5 text-amber-500" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[10px] uppercase tracking-widest text-amber-600 font-bold">Jogo · Zere a sua lista</p>
+            <p className="font-display font-bold text-lg">Zere Suas Erradas</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {turboPendentes === 0
+                ? "Sua lista está limpa: nenhuma errada guardada. Errou num simulado, entra aqui; acertou, sai."
+                : turboPendentes > 30
+                  ? `Você tem ${turboPendentes} erradas guardadas — joga 30 por vez. Acertou sai da lista, errou continua.`
+                  : `Você tem ${turboPendentes} errada${turboPendentes > 1 ? "s" : ""} guardada${turboPendentes > 1 ? "s" : ""} — joga só ${turboPendentes > 1 ? "essas" : "essa"}. Acertou sai da lista, errou continua.`}
+            </p>
+          </div>
+          <ArrowRight className="h-5 w-5 text-amber-500 mt-2 shrink-0" />
         </div>
       </button>
 
@@ -2611,6 +2752,7 @@ function ResultScreen({
   elapsed,
   concluidos,
   onRestart,
+  turboRestantes = null,
 }: {
   questions: Question[];
   answers: (number | null)[];
@@ -2618,6 +2760,9 @@ function ResultScreen({
   elapsed: number;
   concluidos: number;
   onRestart: () => void;
+  // Zere Suas Erradas: quantas erradas continuam guardadas depois da rodada
+  // (null = não é Turbo). Registro já foi feito antes desta tela abrir.
+  turboRestantes?: number | null;
 }) {
   const { user } = useAuth();
   const [tab, setTab] = useState<"resumo" | "erradas" | "todas">("resumo");
@@ -2632,7 +2777,10 @@ function ResultScreen({
   const accuracy = Math.round((score / total) * 100);
 
   const errorPct = 100 - accuracy;
-  const approved = score >= OFFICIAL_EXAM_PASS_SCORE;
+  const ehTurbo = turboRestantes !== null;
+  // Turbo pode ter 2, 28 ou 30 questões: "aprovado" é limpar a rodada,
+  // não o mínimo de 20 da prova oficial.
+  const approved = ehTurbo ? score === total : score >= OFFICIAL_EXAM_PASS_SCORE;
   // Repetição espaçada: o registro já foi feito antes de abrir esta tela.
   const review = useMemo(() => reviewStats(), []);
   // Score de prontidão: a nota deste simulado já foi gravada pelo componente
@@ -2691,7 +2839,11 @@ function ResultScreen({
               : "bg-destructive/15 text-destructive border border-destructive/40"
           }`}
         >
-          {approved ? "Aprovado" : "Não aprovado"} · Mínimo {OFFICIAL_EXAM_PASS_SCORE} acertos (66,7%)
+          {ehTurbo
+            ? approved
+              ? "⚡ Lista limpa nesta rodada"
+              : "⚡ Zere Suas Erradas"
+            : `${approved ? "Aprovado" : "Não aprovado"} · Mínimo ${OFFICIAL_EXAM_PASS_SCORE} acertos (66,7%)`}
         </span>
         <h2 className="text-3xl font-display font-bold">
           {score}/{total}{" "}
@@ -2703,9 +2855,11 @@ function ResultScreen({
           </p>
         )}
         <p className="text-muted-foreground mt-1">
-          {approved
-            ? "Você atingiu a nota mínima para a prova teórica. Siga praticando para garantir!"
-            : "Você ficou abaixo dos 20 acertos exigidos (66,7%). Revise as erradas abaixo e tente de novo."}
+          {ehTurbo
+            ? `Você eliminou ${score} da sua lista${errors.length > 0 ? ` e ${errors.length} continua${errors.length > 1 ? "m" : ""} guardada${errors.length > 1 ? "s" : ""} para a próxima rodada` : ""}. No total, ${turboRestantes} errada${turboRestantes === 1 ? "" : "s"} guardada${turboRestantes === 1 ? "" : "s"}${turboRestantes === 0 ? " — lista limpa! 🎉" : ""}.`
+            : approved
+              ? "Você atingiu a nota mínima para a prova teórica. Siga praticando para garantir!"
+              : "Você ficou abaixo dos 20 acertos exigidos (66,7%). Revise as erradas abaixo e tente de novo."}
         </p>
       </div>
 
@@ -2946,7 +3100,7 @@ function ReviewCard({
           <p className="text-xs text-muted-foreground mb-1">
             Questão {index + 1} · {CATEGORY_LABELS[q.category]} · cód. <span className="select-all font-mono">{q.id}</span>
           </p>
-          <p className="text-sm font-medium line-clamp-2">{q.statement}</p>
+          <p className="text-sm font-medium line-clamp-2">{enunciadoDireto(q.statement)}</p>
         </div>
         {open ? (
           <ChevronUp className="h-4 w-4 mt-2 text-muted-foreground shrink-0" />
