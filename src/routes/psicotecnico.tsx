@@ -527,10 +527,10 @@ const synth = new SoundSynth();
 // Nivel 3 - Atencao Alternada: UMA imagem, mas no meio ela TROCA - aparece
 //   um novo simbolo circulado dentro da rota, abandona o anterior e marca
 //   so os identicos ao novo circulado dali para frente.
-// Secoes de ~20 voltas existem so para a troca do nivel 3; nos niveis 1 e 2
+// Secoes de ~15 voltas existem so para a troca do nivel 3; nos niveis 1 e 2
 // o alvo e o mesmo em todas as secoes (sem novo circulado no meio).
-const SECTION_SIZE = 20;
-const ROTAS_COLS = 12;
+const SECTION_SIZE = 15;
+const ROTAS_COLS = 24;
 const SECTION_SYMBOLS: Record<number, SymbolId[][]> = {
   1: [["⊥"], ["⊥"], ["⊥"]],
   2: [
@@ -720,7 +720,7 @@ function MinhocaUnida({
           />
         </svg>
       )}
-      <div className="relative z-10 flex flex-col gap-4 sm:gap-5">{children}</div>
+      <div className="relative z-10 flex flex-col gap-1 sm:gap-1.5">{children}</div>
     </div>
   );
 }
@@ -887,57 +887,10 @@ function Atencao({
     [],
   );
 
-  // Compute partial snake path that stops at a specific row+col
-  const computePartialSnakePath = useCallback(
-    (
-      positions: Array<{ y: number; h: number }>,
-      width: number,
-      stopRow: number,
-      stopCol: number,
-      numCols: number,
-    ) => {
-      if (positions.length === 0 || width === 0 || stopRow < 0) return "";
-      const centers = positions.map((pos) => pos.y + pos.h / 2);
-      const band = positions[0].h;
-      const maxDy = Math.max(band, ...centers.slice(1).map((cy, i) => cy - centers[i]));
-      const pad = Math.ceil(maxDy / 2 + band / 2 + 4);
-      const left = pad;
-      const right = Math.max(left + 1, width - pad);
-      let d = `M ${left} ${centers[0]}`;
-      for (let i = 0; i < stopRow; i++) {
-        d += i % 2 === 0 ? ` H ${right}` : ` H ${left}`;
-        const r = (centers[i + 1] - centers[i]) / 2;
-        d += i % 2 === 0
-          ? ` A ${r} ${r} 0 0 1 ${right} ${centers[i + 1]}`
-          : ` A ${r} ${r} 0 0 0 ${left} ${centers[i + 1]}`;
-      }
-      const colFraction = stopCol / Math.max(numCols - 1, 1);
-      const targetX = stopRow % 2 === 0
-        ? left + colFraction * (right - left)
-        : right - colFraction * (right - left);
-      d += ` H ${targetX}`;
-      return d;
-    },
-    [],
-  );
-
   const snakePathD = useMemo(
     () => computeSnakePath(rowPositions, gridWidth),
     [computeSnakePath, rowPositions, gridWidth],
   );
-
-  // Traveled path stops EXACTLY at the last clicked cell
-  const snakePathTraveled = useMemo(() => {
-    if (lastClickedRow < 0 || rowPositions.length === 0) return "";
-    const cols = ROTAS_COLS;
-    return computePartialSnakePath(
-      rowPositions,
-      gridWidth,
-      lastClickedRow,
-      lastClickedCell.col,
-      cols,
-    );
-  }, [computePartialSnakePath, rowPositions, gridWidth, lastClickedRow, lastClickedCell.col, level]);
 
   // Initialize and start game session
   const startGame = () => {
@@ -949,7 +902,7 @@ function Atencao({
     setActiveTargets(initialTargets);
 
     // Mesma folha nos tres niveis: mesmo tamanho, muda so a funcao.
-    const rows = 60;
+    const rows = 45;
     const cols = ROTAS_COLS;
 
     // Distracoes = todos os glifos da folha; o alvo entra repetido no
@@ -981,9 +934,9 @@ function Atencao({
       const livre = (pos: number) =>
         pos >= 0 && pos < sequencia.length && !sequencia[pos].ehAlvo &&
         sequencia[pos].id !== parA && sequencia[pos].id !== parB;
-      // Um par a cada ~24 casas (~30 pares na folha de 720): as figuras
+      // Um par a cada ~36 casas (~30 pares na folha A4 densa de 1080): as figuras
       // do par aparecem na mesma frequencia de alvo dos outros niveis.
-      for (let base = 0; base + 24 <= sequencia.length; base += 24) {
+      for (let base = 0; base + 36 <= sequencia.length; base += 36) {
         const voltaDoPar = Math.floor(base / cols);
         let inicioPar = base + 2 + Math.floor(Math.random() * 5);
         // Par inteiro dentro da mesma volta (nao atravessa a curva).
@@ -1451,7 +1404,7 @@ function Atencao({
                 faz a curva na ponta, volta direita -> esquerda, curva de novo... */}
             <MinhocaUnida className="px-1 py-2 sm:px-2">
               {linhas.map((linha, r) => (
-                <div key={r} data-minhoca-volta className={`relative flex h-11 items-center justify-between gap-1 px-7 sm:h-12 sm:gap-2 sm:px-10 ${r % 2 === 1 ? "flex-row-reverse" : ""}`}>
+                <div key={r} data-minhoca-volta className={`relative flex h-8 items-center justify-between gap-0.5 px-4 sm:h-9 sm:gap-1 sm:px-6 ${r % 2 === 1 ? "flex-row-reverse" : ""}`}>
                   {r === 0 && <span className="absolute -top-3 left-1 z-20 rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow">INÍCIO</span>}
                   {r === linhas.length - 1 && <span className="absolute -bottom-3 right-1 z-20 rounded-full bg-pink-700 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow">FIM</span>}
                   {linha.map((simbolo, c) => {
@@ -1469,14 +1422,14 @@ function Atencao({
                     // No nivel 2 o circulo abraça o PAR inteiro: metade
                     // esquerda no ⊥, metade direita no ★, um oval so.
                     const metadeParCirculado = level === 2 && ehReferenciaCirculada
-                      ? (c === 0 ? "h-9 w-full rounded-l-full border-[3px] border-r-0 border-zinc-800 bg-white/70 sm:h-11" : "h-9 w-full rounded-r-full border-[3px] border-l-0 border-zinc-800 bg-white/70 sm:h-11")
+                      ? (c === 0 ? "h-7 w-full rounded-l-full border-2 border-r-0 border-zinc-800 bg-white/70 sm:h-8" : "h-7 w-full rounded-r-full border-2 border-l-0 border-zinc-800 bg-white/70 sm:h-8")
                       : "";
                     const simboloExibido = simbolo;
                     const marcadoUsuario = !!treinoMarcados[chave];
                     const mostrarMarca = modo === "treino" ? marcadoUsuario : ehAlvo;
                     const conteudo = (
                       <>
-                        <span className={`grid place-items-center text-[15px] font-bold leading-none text-zinc-900 sm:text-lg ${metadeParCirculado || (ehReferenciaCirculada ? "h-9 w-9 rounded-full border-[3px] border-zinc-800 bg-white/70 sm:h-11 sm:w-11" : "")}`} aria-label={ehReferenciaCirculada ? (level === 2 ? "Par de referência circulado juntinho: ⊥ seguido de ★. Marque só os pares ⊥★ coladinhos, nessa ordem." : `Símbolo de referência circulado: ${simboloExibido}. Dali para frente, marque os idênticos a ele.`) : undefined}>{simboloExibido}</span>
+                        <span className={`grid place-items-center text-[13px] font-bold leading-none text-zinc-900 sm:text-[15px] ${metadeParCirculado || (ehReferenciaCirculada ? "h-7 w-7 rounded-full border-2 border-zinc-800 bg-white/70 sm:h-8 sm:w-8" : "")}`} aria-label={ehReferenciaCirculada ? (level === 2 ? "Par de referência circulado juntinho: ⊥ seguido de ★. Marque só os pares ⊥★ coladinhos, nessa ordem." : `Símbolo de referência circulado: ${simboloExibido}. Dali para frente, marque os idênticos a ele.`) : undefined}>{simboloExibido}</span>
                         {mostrarMarca && !ehReferenciaCirculada && (
                           <span aria-hidden="true" className={`absolute h-[135%] w-1 rotate-[38deg] rounded-full ${modo === "treino" && !ehAlvo ? "bg-red-500" : "bg-sky-600"}`} />
                         )}
@@ -1492,12 +1445,12 @@ function Atencao({
                         onClick={() => setTreinoMarcados((prev) => ({ ...prev, [chave]: !prev[chave] }))}
                         aria-label={`Quadradinho ${simbolo}${marcadoUsuario ? ", marcado" : ""}`}
                         aria-pressed={marcadoUsuario}
-                        className="relative z-10 grid h-10 min-w-0 flex-1 place-items-center rounded-full transition hover:bg-white/80 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pink-500 sm:h-12"
+                        className="relative z-10 grid h-8 min-w-0 flex-1 place-items-center rounded-full transition hover:bg-white/80 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pink-500 sm:h-9"
                       >
                         {conteudo}
                       </button>
                     ) : (
-                      <span key={chave} className="relative z-10 grid h-10 min-w-0 flex-1 place-items-center sm:h-12">{conteudo}</span>
+                      <span key={chave} className="relative z-10 grid h-8 min-w-0 flex-1 place-items-center sm:h-9">{conteudo}</span>
                     );
                   })}
                 </div>
@@ -1686,7 +1639,7 @@ function Atencao({
           onTouchEnd={deslizeFim}
           onTouchCancel={() => { toqueDeslizeRef.current = null; }}
           onClickCapture={cliqueAposDeslize}
-          className="relative mx-auto flex h-[calc(100dvh-6.75rem)] min-h-[460px] w-full flex-col sm:h-[calc(100dvh-8.25rem)] sm:min-h-[520px]"
+          className="relative mx-auto flex h-[calc(100dvh-6.75rem)] min-h-[460px] w-full flex-col sm:h-[calc(100dvh-8.25rem)] sm:min-h-[520px] sm:max-w-[800px]"
         >
           {/* Folha de teste limpa, igual à folha dela: sem explicação
               durante, sem lupa/popup e sem "Ache ?". A referência é só
@@ -1712,8 +1665,8 @@ function Atencao({
           </div>
 
           {/* Grade grandona ocupando a tela; quadradinhos clicaveis. */}
-          <div className="min-h-0 flex-1 glass rounded-3xl p-1.5 shadow-glow bg-background/25 sm:p-2">
-            <div ref={gridScrollRef} className="relative flex h-full flex-col gap-4 overflow-y-auto rounded-2xl border border-border/10 bg-white px-2 pb-16 pt-14 select-none scrollbar-thin sm:gap-5 sm:px-3">
+          <div className="mx-auto min-h-0 w-full flex-1 glass rounded-3xl p-1.5 shadow-glow bg-background/25 sm:max-w-[720px] sm:p-2">
+            <div ref={gridScrollRef} className="relative flex h-full flex-col gap-1 overflow-y-auto rounded-2xl border border-zinc-200 bg-white px-1 pb-10 pt-12 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.03),0_18px_45px_rgba(0,0,0,0.10)] select-none scrollbar-thin sm:gap-1.5 sm:px-3">
               {/* SVG worm path overlay */}
               {snakePathD && (
                 <svg
@@ -1721,7 +1674,10 @@ function Atencao({
                   style={{ height: gridScrollRef.current?.scrollHeight || "100%" }}
                 >
                   {/* Rota minhoca continua: uma faixa so, ligando as voltas
-                      com curva nas pontas (contorno + faixa azul clara). */}
+                      com curva nas pontas (contorno + faixa azul clara).
+                      Sem sombreamento verde de acompanhamento: onde a
+                      pessoa ja passou quem mostra sao as marcacoes
+                      (circulo/r risco azul no acerto, vermelho no erro). */}
                   <path
                     d={snakePathD}
                     stroke="#7dd3fc"
@@ -1738,17 +1694,6 @@ function Atencao({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                  {/* Traveled path (green) */}
-                  {snakePathTraveled && (
-                    <path
-                      d={snakePathTraveled}
-                      stroke="rgba(52,211,153,0.35)"
-                      strokeWidth={rowPositions[0]?.h ?? 44}
-                      fill="none"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  )}
                 </svg>
               )}
               {(() => {
@@ -1782,8 +1727,8 @@ function Atencao({
                       style={{ gridColumn: "span 2" }}
                       className="relative z-20 mx-auto flex aspect-[2/1] w-full min-w-0 items-center justify-center gap-1 rounded-full border-[3px] border-zinc-800 bg-white/80"
                     >
-                      {SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[0]]?.render(21)}
-                      {SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[1]]?.render(21)}
+                      <span className="flex scale-[0.82] items-center justify-center sm:scale-100">{SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[0]]?.render(19)}</span>
+                      <span className="flex scale-[0.82] items-center justify-center sm:scale-100">{SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[1]]?.render(19)}</span>
                     </span>
                   ) : sectionTargets.map((tid) => (
                     <span
@@ -1791,23 +1736,23 @@ function Atencao({
                       role="img"
                       aria-label={rowIndex === 0 ? "Símbolo circulado no início da rota" : "Novo símbolo circulado na rota"}
                       title={rowIndex === 0 ? "Símbolo circulado no início da rota" : "Novo símbolo circulado na rota"}
-                      className="relative z-20 mx-auto flex aspect-square w-full min-w-0 max-w-[52px] items-center justify-center rounded-full border-[3px] border-zinc-800 bg-white/80 sm:max-w-[62px] lg:max-w-[72px] xl:max-w-[82px]"
+                      className="relative z-20 mx-auto flex h-7 w-full min-w-0 items-center justify-center rounded-full border-2 border-zinc-800 bg-white/80 sm:h-8"
                     >
-                      {SYMBOL_REGISTRY[tid]?.render(21)}
+                      <span className="flex scale-[0.82] items-center justify-center sm:scale-100">{SYMBOL_REGISTRY[tid]?.render(19)}</span>
                     </span>
                   ));
                   return (
                     <Fragment key={rowIndex}>
                       <div
                         ref={(el) => { if (el) rowElRefs.current.set(rowIndex, el); else rowElRefs.current.delete(rowIndex); }}
-                        className={`relative z-10 flex items-center gap-2 rounded-full bg-transparent px-3 py-2 transition-opacity duration-300 sm:px-5 ${
+                        className={`relative z-10 flex items-center gap-0.5 rounded-full bg-transparent px-3 py-0.5 transition-opacity duration-300 sm:gap-1 sm:px-5 sm:py-0.5 ${
                           isPastSection ? "opacity-35" : ""
                         }`}
                       >
                         {rowIndex === 0 && <span className="absolute -top-2 left-3 z-20 rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow">INÍCIO</span>}
                         {rowIndex === symbolsGrid.length - 1 && <span className={`absolute -bottom-2 z-20 rounded-full bg-pink-700 px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow ${rowIndex % 2 === 0 ? "right-3" : "left-3"}`}>FIM</span>}
                         <div
-                          className="grid w-full items-center gap-x-2 gap-y-1 sm:gap-x-4"
+                          className="grid w-full items-center gap-x-0.5 gap-y-0 sm:gap-x-1"
                           style={{ gridTemplateColumns: `repeat(${row.length + (mostrarReferencia ? sectionTargets.length : 0)}, minmax(0, 1fr))` }}
                         >
                           {referenciaNaEntrada && referenciasCirculadas}
@@ -1816,14 +1761,14 @@ function Atencao({
                             const isClicked = !!result;
                             const isCorrect = result?.correct;
 
-                            const symSize = 21;
+                            const symSize = 16;
 
                             return (
                               <button
                                 key={cell.uniqueKey}
                                 onClick={() => handleCellClick(cell)}
                                 aria-label={`Quadradinho linha ${cell.row + 1}, coluna ${cell.col + 1}${isClicked ? (isCorrect ? ", marcado correto" : ", marcado errado") : ""}`}
-                                className={`relative mx-auto flex aspect-square w-full min-w-0 max-w-[52px] cursor-pointer items-center justify-center rounded-full border-2 transition-all sm:max-w-[62px] lg:max-w-[72px] xl:max-w-[82px] ${focusCell.row === cell.row && focusCell.col === cell.col && !isClicked ? "ring-4 ring-pink-500/80 " : ""}${
+                                className={`relative mx-auto flex h-7 w-full min-w-0 cursor-pointer items-center justify-center rounded-full border-2 transition-all sm:h-8 ${focusCell.row === cell.row && focusCell.col === cell.col && !isClicked ? "ring-4 ring-pink-500/80 " : ""}${
                                   isClicked
                                     ? isCorrect
                                       ? "border-success bg-success/20 shadow-success-glow"
@@ -1832,7 +1777,7 @@ function Atencao({
                                 }`}
                                 disabled={isClicked}
                               >
-                                {SYMBOL_REGISTRY[cell.id]?.render(symSize)}
+                                <span className="flex scale-[0.82] items-center justify-center sm:scale-100">{SYMBOL_REGISTRY[cell.id]?.render(symSize)}</span>
                                 {isClicked && (
                                   <span aria-hidden="true" className={`pointer-events-none absolute h-[135%] w-1 rotate-[38deg] rounded-full ${isCorrect ? "bg-sky-600" : "bg-red-500"}`} />
                                 )}
@@ -1966,22 +1911,22 @@ function Atencao({
                 const mostrarReferencia = rowIndex === 0 || (level === 3 && rowIndex % SECTION_SIZE === 0);
                 const referenciaNaEntrada = rowIndex % 2 === 0;
                 const referencias = !mostrarReferencia ? null : level === 2 ? (
-                  <span key={`gab-ref-par-${rowIndex}`} title="Par circulado juntinho de referência: ⊥ seguido de ★" className="relative z-20 flex h-9 w-[4.5rem] shrink-0 items-center justify-center gap-0.5 rounded-full border-[3px] border-zinc-800 bg-white">
+                  <span key={`gab-ref-par-${rowIndex}`} title="Par circulado juntinho de referência: ⊥ seguido de ★" className="relative z-20 flex h-7 w-12 shrink-0 items-center justify-center gap-0.5 rounded-full border-2 border-zinc-800 bg-white">
                     {SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[0]]?.render(15)}
                     {SYMBOL_REGISTRY[ROTAS_PAR_DIVIDIDA[1]]?.render(15)}
                   </span>
                 ) : sectionTargets.map((tid) => (
-                  <span key={`gab-ref-${rowIndex}-${tid}`} title="Símbolo circulado de referência" className="relative z-20 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[3px] border-zinc-800 bg-white">
+                  <span key={`gab-ref-${rowIndex}-${tid}`} title="Símbolo circulado de referência" className="relative z-20 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-zinc-800 bg-white">
                     {SYMBOL_REGISTRY[tid]?.render(15)}
                   </span>
                 ));
                 return (
-                  <div key={`gab-${rowIndex}`} data-minhoca-volta className="relative flex h-10 items-center gap-1 px-5 sm:px-7">
-                    <span className="w-10 shrink-0 text-[10px] font-black text-sky-800 dark:text-sky-200">
+                  <div key={`gab-${rowIndex}`} data-minhoca-volta className="relative flex h-8 items-center gap-0.5 px-3 sm:px-5">
+                    <span className="w-7 shrink-0 text-[10px] font-black text-sky-800 dark:text-sky-200">
                       {rowIndex + 1} {rowIndex % 2 === 0 ? "→" : "←"}
                     </span>
                     {referenciaNaEntrada && referencias}
-                    <div className="grid w-full min-w-0 items-center gap-x-1" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+                    <div className="grid w-full min-w-0 items-center gap-x-0.5" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
                       {row.map((cell) => {
                         const cols = row.length;
                         const pos = cell.row * cols + (cell.row % 2 === 0 ? cell.col : cols - 1 - cell.col);
@@ -1994,14 +1939,14 @@ function Atencao({
                           <span
                             key={`gab-${cell.uniqueKey}`}
                             title={tipo === "acerto" ? "Acerto" : tipo === "erro" ? "Erro: você marcou fora do alvo" : tipo === "omissao" ? "Omissão: era alvo e você não marcou" : tipo === "depois" ? "Alvo depois da última marcação: não conta" : undefined}
-                            className={`relative mx-auto flex aspect-square w-full min-w-0 max-w-[44px] items-center justify-center rounded-full ${apagado ? "opacity-20 grayscale" : ""} ${
+                            className={`relative mx-auto flex h-7 w-full min-w-0 items-center justify-center rounded-full ${apagado ? "opacity-20 grayscale" : ""} ${
                               tipo === "erro" ? "border-[3px] border-red-600 bg-red-200/80" :
                               tipo === "omissao" ? "border-[3px] border-dashed border-amber-500 bg-amber-200/80" :
                               tipo === "acerto" ? "border-2 border-sky-600 bg-white/70" :
                               tipo === "depois" ? "opacity-40" : ""
                             } ${ehUltima ? "ring-4 ring-pink-500" : ""}`}
                           >
-                            {SYMBOL_REGISTRY[cell.id]?.render(15)}
+                            {SYMBOL_REGISTRY[cell.id]?.render(13)}
                             {tipo === "acerto" && <span aria-hidden="true" className="pointer-events-none absolute h-[135%] w-1 rotate-[38deg] rounded-full bg-sky-600" />}
                             {tipo === "erro" && <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-black text-white">✗</span>}
                             {tipo === "omissao" && <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-white">!</span>}

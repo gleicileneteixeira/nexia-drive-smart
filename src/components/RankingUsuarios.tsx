@@ -10,6 +10,7 @@ import { fetchUserPointsRanking, type RankingPeriodo } from "@/lib/ranking.funct
 // Pódio sempre visível: 1º ouro, 2º prata, 3º bronze. Do 4º em diante
 // fica oculto atrás da setinha "Ver todo mundo". Sem palavra de
 // pontuação na tela: só a fração (28/30), medalha e estrelas.
+// Estrela só para quem fez mais de 20 acertos; 20 ou menos, nenhuma.
 const MEDALHAS = [
   { rotulo: "ouro", classes: "bg-gradient-to-br from-yellow-200 via-amber-400 to-yellow-600 text-yellow-950 shadow-[0_0_14px_rgba(245,197,66,0.55)] ring-2 ring-yellow-300/70" },
   { rotulo: "prata", classes: "bg-gradient-to-br from-gray-100 via-slate-300 to-slate-500 text-slate-900 shadow-[0_0_12px_rgba(203,213,225,0.5)] ring-2 ring-slate-200/70" },
@@ -154,18 +155,22 @@ export function RankingUsuarios() {
                     <span className="block whitespace-nowrap text-[11px] text-muted-foreground">
                       {entry.bestCorrect}/{entry.bestTotal}
                     </span>
-                    <span className="block whitespace-nowrap text-[10px] leading-none tracking-[0.08em] text-amber-500" aria-label={`${entry.stars} estrela${entry.stars === 1 ? "" : "s"}`}>
-                      {"★".repeat(entry.stars)}
-                    </span>
+                    {entry.bestCorrect > 20 && entry.stars > 0 && (
+                      <span className="block whitespace-nowrap text-[10px] leading-none tracking-[0.08em] text-amber-500" aria-label={`${entry.stars} estrela${entry.stars === 1 ? "" : "s"}`}>
+                        {"★".repeat(entry.stars)}
+                      </span>
+                    )}
                   </>
                 ) : (
                   <>
                     <span className="block whitespace-nowrap text-sm font-bold text-primary">
                       {entry.bestCorrect}/{entry.bestTotal}
                     </span>
-                    <span className="block whitespace-nowrap text-[10px] leading-none tracking-[0.08em] text-amber-500" aria-label={`${entry.stars} estrela${entry.stars === 1 ? "" : "s"}`}>
-                      {"★".repeat(entry.stars)}
-                    </span>
+                    {entry.bestCorrect > 20 && entry.stars > 0 && (
+                      <span className="block whitespace-nowrap text-[10px] leading-none tracking-[0.08em] text-amber-500" aria-label={`${entry.stars} estrela${entry.stars === 1 ? "" : "s"}`}>
+                        {"★".repeat(entry.stars)}
+                      </span>
+                    )}
                   </>
                 )}
               </span>
