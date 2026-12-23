@@ -25,11 +25,11 @@ function nomeArquivo(src: string): string {
 export function PlacaAlternativaImagem({
   src,
   alt,
-  tarja,
+  tarja: _tarja,
 }: {
   src: string;
   alt: string;
-  /** Cor da tarja que cobre o nome embaixo da placa, quando houver. */
+  /** Legado: nome da placa fica visível (sem tarja); prop aceita e ignorada. */
   tarja?: string | null;
 }) {
   const meta = PLACA_IMAGEM_ESCALA[nomeArquivo(src)];
@@ -43,13 +43,6 @@ export function PlacaAlternativaImagem({
           className="absolute inset-[7%] h-[86%] w-[86%] object-contain"
           draggable={false}
         />
-        {tarja && (
-          <span
-            aria-hidden="true"
-            className="absolute bottom-[13%] left-[11%] right-[11%] h-[20%] rounded-[2px]"
-            style={{ backgroundColor: tarja }}
-          />
-        )}
       </span>
     );
   }
@@ -92,19 +85,6 @@ export function PlacaAlternativaImagem({
           height: pct(imgH),
         }}
       />
-      {tarja && (
-        <span
-          aria-hidden="true"
-          className="absolute rounded-[2px]"
-          style={{
-            backgroundColor: tarja,
-            left: pct(conteudoLeft + conteudoFinalW * 0.05),
-            width: pct(conteudoFinalW * 0.9),
-            top: pct(conteudoTop + conteudoFinalH * 0.68),
-            height: pct(conteudoFinalH * 0.23),
-          }}
-        />
-      )}
     </span>
   );
 }
