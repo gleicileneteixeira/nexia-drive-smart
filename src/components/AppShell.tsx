@@ -706,7 +706,7 @@ export function AppShell() {
     pathname === "/app"
       ? "Área do aluno"
       : pathname === "/biblioteca"
-        ? "Feed"
+        ? "Sala de Aula"
         : pathname === "/infracoes"
           ? "Infrações do CTB"
           : pathname === "/simulado"
@@ -718,7 +718,7 @@ export function AppShell() {
               : pathname === "/admin"
                 ? "Admin"
                 : pathname === "/turbo"
-                    ? "Revisão Turbo"
+                    ? "Zere Suas Erradas"
                     : pathname === "/mais-caem"
                       ? "Questões que mais caem"
                       : pathname === "/livro"
@@ -731,9 +731,9 @@ export function AppShell() {
     pathname === "/app"
       ? ""
       : pathname === "/biblioteca" || pathname === "/livro"
-        ? "Feed"
+        ? "Sala de Aula"
         : pathname === "/infracoes"
-          ? "Feed"
+          ? "Sala de Aula"
           : pathname === "/simulado" ||
                 pathname === "/psicotecnico" ||
                 pathname === "/conquistas" ||
@@ -744,6 +744,16 @@ export function AppShell() {
 
   const isHub = activeModule === "hub";
   const showChrome = !isPublicPage && !!user;
+  // Celular durante a questão do simulado (mockups dela, 2026-12-24):
+  // topo global e menu de baixo somem; a tela é só da prova. No
+  // computador/live nada muda.
+  const [simuladoQuestao, setSimuladoQuestao] = useState(false);
+  useEffect(() => {
+    const ouvir = (e: Event) => setSimuladoQuestao(Boolean((e as CustomEvent).detail));
+    window.addEventListener("nexia:simulado-questao", ouvir);
+    return () => window.removeEventListener("nexia:simulado-questao", ouvir);
+  }, []);
+  const esconderChromeCelular = simuladoQuestao && pathname === "/simulado";
 
   return (
     <div className="min-h-screen font-sans text-foreground flex flex-col">
@@ -755,6 +765,7 @@ export function AppShell() {
       >
         {/* TOPBAR de vidro, fina e sticky */}
         {showChrome && (
+          <div className={esconderChromeCelular ? "max-lg:hidden" : undefined}>
           <GlassTopbar
             title={pageTitle}
             eyebrow={pageEyebrow}
@@ -799,7 +810,7 @@ export function AppShell() {
                   <DropdownMenuItem onClick={() => void trocarCategoria("direcao")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Car className="h-4 w-4" /><span className="flex-1">Prática</span>{activeModule === "direcao" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "toxicologico" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Flame className="h-4 w-4" /><span className="flex-1">Toxicológico</span></DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "todas" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Video className="h-4 w-4" /><span className="flex-1">Feed — todas as categorias</span></DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "todas" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Video className="h-4 w-4" /><span className="flex-1">Sala de Aula — todas as categorias</span></DropdownMenuItem>
                   <DropdownMenuItem onClick={goHome} className="flex items-center gap-2 cursor-pointer rounded-xl"><Home className="h-4 w-4" /><span className="flex-1">Início</span>{activeModule === "hub" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -999,6 +1010,7 @@ export function AppShell() {
               </div>
             }
           />
+          </div>
         )}
 
         {/* Expiration warning */}
@@ -1032,7 +1044,7 @@ export function AppShell() {
 
         {/* Main Content — o simulado gerencia o próprio espaço (altura fixa). */}
         <main
-          className="flex-1 min-w-0 pb-[calc(7.5rem+env(safe-area-inset-bottom))]"
+          className={`flex-1 min-w-0 ${esconderChromeCelular ? "pb-0 lg:pb-[calc(7.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(7.5rem+env(safe-area-inset-bottom))]"}`}
         >
           {isPublicPage ? (
             <Outlet />
@@ -1290,12 +1302,14 @@ export function AppShell() {
       {verComoUsuaria && (
         <button type="button" onClick={() => definirVerComo("admin")} className="fixed bottom-24 right-3 z-[999] rounded-full bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground shadow-2xl">👁 Vendo como Usuária · Voltar para Admin</button>
       )}
+        <div className={esconderChromeCelular ? "max-lg:hidden" : undefined}>
         <GlassTabBar
           compactaSimulado={pathname === "/simulado"}
           items={filtrarTabBarPorAcesso(tabBarItems(activeModule), acesso)}
           activeId={tabBarActiveId}
           onTab={runAction}
         />
+        </div>
       </>)}
 
       {/* PALETA DE COMANDOS (Ctrl+K) */}

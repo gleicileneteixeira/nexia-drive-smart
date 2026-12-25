@@ -22,6 +22,14 @@ import catalogoPlacas from "./placas-catalog-named.json";
 import { supabase } from "@/integrations/supabase/client";
 import { reviewFactor, isReviewDue } from "@/lib/review";
 import type { MaterialEstudoId } from "@/lib/materiais-estudo";
+import { classificarEtiquetas, type TemaAncora } from "./etiquetas";
+import { QUESTOES_TEXTO3 } from "./questoes-texto3";
+import { QUESTOES_CASCAS_LOTE1 } from "./questoes-cascas-lote1";
+export { classificarEtiquetas, type TemaAncora, type Etiquetas } from "./etiquetas";
+/* REGRA PERMANENTE (2026-12-24): pergunta nova, de qualquer fonte, só entra
+ * pelo portão — etiqueta explícita na entrada, duplicata barrada, sem
+ * etiqueta = quarentena fora do simulado, reauditoria a cada lote. */
+export { validarPerguntaNova, aplicarPortaoLote, reauditarBanco, type ResultadoPortao } from "./portao-perguntas";
 export {
     MATERIAIS_ESTUDO,
     MATERIAL_ESTUDO_LABELS,
@@ -67,6 +75,10 @@ export interface Question {
     placa_tipo?: PlacaTipo; // tipo real da placa/fato para vagas/tetos do sorteio
     tags?: string[];
     modos?: ("geral" | "placas" | "pre-teste")[]; // banco único: mesma questão serve ao Geral e ao separado
+    subtema?: string; // etiqueta Texto 3: gesto/silvo/órgãos/conversão/placa/conduta...
+    variante?: string; // variante do subtema (tipo de silvo, órgão, lado da conversão...)
+    temas?: TemaAncora[]; // tema transversal (tema-âncora) que atravessa categorias
+    casca?: { tipo: "incorreta" | "exceto" | "apenas-somente" | "sempre-nunca" | "numero" | "hierarquia"; par: "certa" | "casca" }; // casca de banana: par do mesmo fato (mesmo group), nunca juntas nem em simulados seguidos; 3–5 cascas/30, máx. 1 por categoria
     origin?: "ia" | "real" | "souhabilitado" | "preteste" | "saladetransito" | "detranmg"; // origem do conteúdo (admin exibe/filtra; detran_* equivale a prova real)
 }
 export const CATEGORY_LABELS: Record<Category, string> = {
@@ -32165,7 +32177,9 @@ const TIKTOK_MARCAS_2026_12_21: Question[] = [
   },
 ];
 
-export const QUESTIONS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B, ...QUESTIONS_PLACAS_CURADORIA, ...TIKTOK_MARCAS_2026_12_21];
+const QUESTIONS_BRUTAS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B, ...QUESTIONS_PLACAS_CURADORIA, ...TIKTOK_MARCAS_2026_12_21, ...QUESTOES_TEXTO3, ...QUESTOES_CASCAS_LOTE1];
+/** Banco etiquetado (Texto 3): toda questão sai com subtema/variante/temas. */
+export const QUESTIONS: Question[] = QUESTIONS_BRUTAS.filter(Boolean).map((q) => ({ ...q, ...classificarEtiquetas(q) }));
 
 // Questões que realmente caíram na prova do DETRAN.
 // São forçadas em todo simulado completo e usadas no espelho de divulgação do super admin.

@@ -204,7 +204,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
       },
       {
         id: "aulas",
-        label: "Feed",
+        label: "Sala de Aula",
         icon: FeedBolinha,
         // Único Feed com todas as categorias: pede explicitamente, para
         // não herdar a categoria ativa salva no aparelho.
@@ -214,17 +214,12 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
   }
 
   if (modulo === "psicotecnico") {
+    // Sala de Aula sempre antes do treino/simulado (2026-12-23).
     return [
       INICIO_ITEM,
       {
-        ...simuladosItem(modulo),
-        id: "psicotecnico",
-        label: "Treino",
-        icon: IconeTreino,
-      },
-      {
         id: "aulas",
-        label: "Feed",
+        label: "Sala de Aula",
         icon: IconeFeed,
         action: {
           kind: "link",
@@ -232,24 +227,31 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
           search: { module_type: "psicotecnico" },
         },
       },
+      {
+        ...simuladosItem(modulo),
+        id: "psicotecnico",
+        label: "Treino",
+        icon: IconeTreino,
+      },
     ];
   }
 
   if (modulo === "teorico") {
-    // Teórico: Simulador · Feed · Cronograma. Placas NÃO é item da
-    // barra (decisão dela, 2026-12-21): estudar, quiz de 4, quiz de 1,
-    // misto e quiz antigo moram num lugar só, dentro do Simulador.
+    // Teórico (ordem dela, 2026-12-23): Cronograma · Sala de Aula ·
+    // Simulador — primeiro monta o cronograma, depois estuda na Sala
+    // de Aula e por último faz simulado. Placas NÃO é item da barra
+    // (decisão dela, 2026-12-21): mora dentro do Simulador.
     return [
       INICIO_ITEM,
       {
-        id: "simulado",
-        label: "Simulador",
-        icon: IconeVolante,
-        action: { kind: "link", to: "/simulado" },
+        id: "cronograma",
+        label: "Cronograma",
+        icon: IconeCronograma,
+        action: { kind: "schedule" },
       },
       {
         id: "aulas",
-        label: "Feed",
+        label: "Sala de Aula",
         icon: IconeFeed,
         action: {
           kind: "link",
@@ -258,10 +260,10 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
         },
       },
       {
-        id: "cronograma",
-        label: "Cronograma",
-        icon: IconeCronograma,
-        action: { kind: "schedule" },
+        id: "simulado",
+        label: "Simulador",
+        icon: IconeVolante,
+        action: { kind: "link", to: "/simulado" },
       },
     ];
   }
@@ -271,7 +273,7 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
       INICIO_ITEM,
       {
         id: "aulas",
-        label: "Feed",
+        label: "Sala de Aula",
         icon: IconeFeed,
         action: {
           kind: "link",
@@ -297,16 +299,16 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
       action: { kind: "module", module: "psicotecnico" },
     },
     {
+      id: "aulas",
+      label: "Sala de Aula",
+      icon: IconeFeed,
+      action: { kind: "link", to: "/biblioteca" },
+    },
+    {
       id: "simulado",
       label: "Simulado",
       icon: ClipboardCheck,
       action: { kind: "link", to: "/simulado" },
-    },
-    {
-      id: "aulas",
-      label: "Feed",
-      icon: IconeFeed,
-      action: { kind: "link", to: "/biblioteca" },
     },
   ];
 }
@@ -323,12 +325,12 @@ export function tabBarItems(modulo: ModuloAtivo): NavItem[] {
 export const NAV_SECTIONS: NavSection[] = [
   {
     id: "estudar",
-    label: "Feed",
+    label: "Sala de Aula",
     items: [
       { id: "inicio", label: "Início", icon: Home, action: { kind: "home" }, keywords: ["hub", "dashboard", "comeco"] },
-      { id: "teorico", label: "Feed", icon: BookOpen, action: { kind: "module", module: "teorico" }, keywords: ["teoria", "aulas", "conteudo", "resumo"] },
+      { id: "teorico", label: "Sala de Aula", icon: BookOpen, action: { kind: "module", module: "teorico" }, keywords: ["teoria", "aulas", "conteudo", "resumo"] },
       { id: "psicotecnico", label: "Psicotécnico", icon: Brain, action: { kind: "module", module: "psicotecnico" }, keywords: ["ateno", "memoria", "raciocinio", "palografico", "teste"] },
-      { id: "galerias", label: "Feed", icon: Clapperboard, action: { kind: "link", to: "/biblioteca" }, keywords: ["livros", "pdf", "materiais", "videos", "galeria", "apostila", "biblioteca", "feed"] },
+      { id: "galerias", label: "Sala de Aula", icon: Clapperboard, action: { kind: "link", to: "/biblioteca" }, keywords: ["livros", "pdf", "materiais", "videos", "galeria", "apostila", "biblioteca", "feed"] },
       { id: "carrinho-dicas", label: "Carrinho de dicas", icon: Car, action: { kind: "carrinho" }, keywords: ["dicas", "carrinho", "macetes"] },
       // Infrações do CTB NÃO mora mais no Meu perfil (decisão dela,
       // 2026-12-21: três lugares com a mesma função confundiam). O guia
@@ -345,7 +347,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Simulados",
     items: [
       { id: "simulado", label: "Simulado completo", icon: Target, action: { kind: "link", to: "/simulado" }, keywords: ["prova", "teste", "30 questoes", "completo", "prova real"] },
-      { id: "turbo", label: "Revisão Turbo", icon: Zap, action: { kind: "link", to: "/turbo" }, keywords: ["cards", "rapido", "revisar"] },
+      { id: "turbo", label: "Zere Suas Erradas", icon: Zap, action: { kind: "link", to: "/turbo" }, keywords: ["cards", "rapido", "revisar"] },
       { id: "conquistas", label: "Conquistas", icon: Trophy, action: { kind: "link", to: "/conquistas" }, keywords: ["medalhas", "ranking", "gamificacao"] },
     ],
   },

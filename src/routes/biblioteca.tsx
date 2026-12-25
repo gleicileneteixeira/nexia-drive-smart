@@ -64,7 +64,7 @@ export const Route = createFileRoute("/biblioteca")({
   component: BibliotecaPage,
   head: () => ({
     meta: [
-      { title: "Feed de Aprendizado — CNH Fora da Caixinha" },
+      { title: "Sala de Aula — CNH Fora da Caixinha" },
       { name: "description", content: "Livros, apostilas e materiais complementares para sua prova do DETRAN." },
     ],
   }),
@@ -119,7 +119,7 @@ function BibliotecaPage() {
   });
 
   async function handleDeleteItem(item: LibraryItem) {
-    if (!confirm(`Excluir "${item.title}" do Feed?`)) return;
+    if (!confirm(`Excluir "${item.title}" da Sala de Aula?`)) return;
     try {
       await excluirLibraryItem(item);
       if (cronogramaBookId === item.id) {
@@ -211,7 +211,7 @@ function BibliotecaPage() {
       setMeusFixados((prev) => { const n = new Set(prev); if (fixado) n.add(itemId); else n.delete(itemId); return n; });
       toast.error("Não foi possível fixar agora. Tente de novo.");
     } else {
-      toast.success(fixado ? "Desfixado do seu Feed." : "Fixado no topo do seu Feed 📌");
+      toast.success(fixado ? "Desfixado da sua Sala de Aula." : "Fixado no topo da sua Sala de Aula 📌");
     }
   }
   // Grade SÓ se ela marcar "Grade" (decisão dela, 2026-12-21): entrar no
@@ -271,12 +271,12 @@ function BibliotecaPage() {
     };
   }, [data, user?.id]);
 
-  // Desmarcou o kit de materiais no pedido = sem Feed de Aprendizado.
+  // Desmarcou o kit de materiais no pedido = sem Sala de Aula.
   if (!acesso.carregando && !acesso.feed) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center space-y-4">
         <Lock className="h-10 w-10 mx-auto text-primary" />
-        <h1 className="text-2xl font-display font-bold">Feed de Aprendizado</h1>
+        <h1 className="text-2xl font-display font-bold">Sala de Aula</h1>
         <p className="text-sm text-muted-foreground">
           O Feed faz parte do <b>Kit de materiais de apoio</b>. Como ele não foi
           incluído no seu pedido, esta área fica bloqueada para você.
@@ -489,7 +489,7 @@ function BibliotecaPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar: placa pare, #placas, #prova-teorica…"
-            aria-label="Buscar no Feed de Aprendizado"
+            aria-label="Buscar na Sala de Aula"
             className="w-full h-11 rounded-full bg-background/60 border border-border/40 pl-10 pr-10 text-sm outline-none focus:border-primary/60 transition-colors"
           />
           {query && (
@@ -503,7 +503,7 @@ function BibliotecaPage() {
             </button>
           )}
         </div>
-        <div className="flex rounded-full border border-border/40 overflow-hidden shrink-0" role="tablist" aria-label="Ver como Feed ou grade">
+        <div className="flex rounded-full border border-border/40 overflow-hidden shrink-0" role="tablist" aria-label="Ver como lista ou grade">
           <button type="button" role="tab" aria-selected={visao === "feed"} onClick={() => trocarVisao("feed")}
             className={`h-11 px-3 font-bold text-sm flex items-center gap-1.5 cursor-pointer ${visao === "feed" ? "bg-primary text-primary-foreground" : "bg-background/60 text-muted-foreground"}`}>
             <Rows3 className="h-4 w-4" /> Feed
@@ -710,9 +710,9 @@ function BibliotecaPage() {
       </header>
 
       {isSuper && formulario && (
-        <section aria-label={formulario.editing ? "Editar post do Feed" : "Postar no Feed"} className="glass rounded-3xl p-4 sm:p-6">
+        <section aria-label={formulario.editing ? "Editar post da Sala de Aula" : "Postar na Sala de Aula"} className="glass rounded-3xl p-4 sm:p-6">
           <div className="flex items-center justify-between gap-3 mb-4">
-            <h2 className="font-display font-bold text-lg">{formulario.editing ? `Editar: ${formulario.editing.title}` : "Postar no Feed"}</h2>
+            <h2 className="font-display font-bold text-lg">{formulario.editing ? `Editar: ${formulario.editing.title}` : "Postar na Sala de Aula"}</h2>
             <button type="button" onClick={() => setFormulario(null)} aria-label="Fechar formulário"
               className="h-9 w-9 rounded-full border border-border/40 flex items-center justify-center cursor-pointer">
               <X className="h-4 w-4" />
@@ -1718,7 +1718,7 @@ function FeedPost({
                 <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-rose-50 font-bold text-sm cursor-pointer text-left"
                   onClick={() => { setMenuAdminAberto(false); onTogglePin(); }}>
                   <Pin className="h-5 w-5 text-rose-600" fill={pinned ? "currentColor" : "none"} />
-                  {pinned ? "Desfixar do meu Feed" : "Fixar no topo do meu Feed"}
+                  {pinned ? "Desfixar da minha Sala de Aula" : "Fixar no topo da minha Sala de Aula"}
                 </button>
                 <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-rose-50 font-bold text-sm cursor-pointer text-left"
                   onClick={() => { setMenuAdminAberto(false); onTogglePrivate?.(!item.is_private); }}>
@@ -1730,7 +1730,7 @@ function FeedPost({
                 )}
                 <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-red-50 font-bold text-sm text-red-600 cursor-pointer text-left"
                   onClick={() => { setMenuAdminAberto(false); onDeleteItem?.(); }}>
-                  <Trash2 className="h-5 w-5" /> Excluir do Feed
+                  <Trash2 className="h-5 w-5" /> Excluir da Sala de Aula
                 </button>
               </div>
             )}
@@ -1739,8 +1739,8 @@ function FeedPost({
         <button
           type="button"
           onClick={onTogglePin}
-          aria-label={pinned ? "Desfixar do meu Feed" : "Fixar no topo do meu Feed"}
-          title={pinned ? "Desfixar" : "Fixar no topo do meu Feed"}
+          aria-label={pinned ? "Desfixar da minha Sala de Aula" : "Fixar no topo da minha Sala de Aula"}
+          title={pinned ? "Desfixar" : "Fixar no topo da minha Sala de Aula"}
           className="flex flex-col items-center gap-1 cursor-pointer group"
           style={{ color: "#fff" }}
         >
