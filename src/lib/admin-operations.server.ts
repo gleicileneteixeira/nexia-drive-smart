@@ -2249,9 +2249,12 @@ export const sendViperConnectWelcome = createServerFn({ method: "POST" })
   });
 
 /**
- * Pré-teste: quem pagou pode, e ganhador de live/exceção sem pagamento
- * também pode quando a liberação registrou o recurso (regra dela,
- * 2026-12-25). Grupo continua só de quem pagou o item (podeGrupoPago).
+ * Pré-teste liberado na conta: quem pagou, ou pessoa para quem a
+ * Gleice ligou o interruptor via exceção (entitlement registrado).
+ * Ganhador de live/exceção NÃO ganha automático (correção dela,
+ * 2026-12-25 à noite). O link de 24h que ela manda é o terceiro
+ * caminho e vale por si (validatePreTesteCodigo/sendPreTesteResult).
+ * Grupo continua só de quem pagou o item (podeGrupoPago).
  * Super admin sempre pode (ilimitado).
  */
 async function podePreTestePago(supabaseAdmin: any, userId: string | null | undefined): Promise<boolean> {
@@ -2278,7 +2281,7 @@ async function podePreTestePago(supabaseAdmin: any, userId: string | null | unde
   if (profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
   const { data: ents } = await supabaseAdmin
     .from("user_entitlements").select("recurso, origem").eq("user_id", userId);
-  // Exceção/sorteio registrado com pré-teste ligado (padrão desde 2026-12-25).
+  // Só exceção com pré-teste ligado de propósito para esta pessoa.
   return (ents ?? []).some((e: any) => e.recurso === "pre-teste" && String(e.origem ?? "").startsWith("excecao:"));
 }
 
@@ -2328,7 +2331,8 @@ export const obterLinkGrupoInicio = createServerFn({ method: "POST" })
 /**
  * Liberação manual/sorteio/campanha/interno nunca libera grupo e nunca
  * rebaixa quem pagou. Pré-teste já liberado por exceção não é tirado
- * aqui (regra dela, 2026-12-25). Usado por activate/release.
+ * aqui — tirar é reabrir a exceção da pessoa com o interruptor
+ * desligado. Usado por activate/release.
  */
 async function travarGrupoPreTesteManual(supabaseAdmin: any, userId: string, reason?: string | null) {
   if (reason === "pago") return;
@@ -2351,8 +2355,13 @@ async function travarGrupoPreTesteManual(supabaseAdmin: any, userId: string, rea
   }
 }
 
-/** Gera um link do pré-teste válido por 24h (aba Pré-teste do admin). */
-export const mintPreTesteLink = createServerFn({ method: "POST" }).handler(async () => {
+/** Gera um link do pré-teste válido por 24h (aba Pré-teste do admin).
+ * Só admin: o link válido libera o pré-teste de quem receber, então
+ * gerar link não pode ficar aberto para qualquer pessoa. */
+export const mintPreTesteLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+  await requireAdminUserId(context);
   const { mintPreTesteCodigo } = await import("@/lib/pre-teste.server");
   const minted = mintPreTesteCodigo();
   // Registra o convite para acompanhar quem fez (se a tabela existir).
@@ -2543,13 +2552,33 @@ export const listarConvitesPreTeste = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("pre_teste_convites")
-      .select("id, nome, whatsapp, origem, status, nota_simulado, score, total, created_at, concluido_at")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (error) {
-      return { tabelaAusente: true, convites: [] as any[] };
-    }
-    return { tabelaAusente: false, convites: data ?? [] };
+      .select("id, user_id, nome, whatsapp, origem, status, nota_simulado, score, total, created_at, concluido_at")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) {
+        return { tabelaAusente: true, convites: [] as any[] };
+      }
+      // Data da prova agendada já existe no cadastro de estudos
+      // (estudo_config.exam_date): junta para ela acompanhar quem está
+      // com prova marcada e como a pessoa está no pré-teste.
+      const userIds = [...new Set((data ?? []).map((c: any) => c.user_id).filter(Boolean))];
+      const provaPorUser = new Map<string, string | null>();
+      if (userIds.length) {
+        try {
+          const { data: configs } = await supabaseAdmin
+            .from("estudo_config")
+            .select("user_id, exam_date, no_exam_date")
+            .in("user_id", userIds);
+          for (const cfg of configs ?? []) {
+            provaPorUser.set(cfg.user_id, cfg.no_exam_date ? null : (cfg.exam_date ?? null));
+          }
+        } catch { /* sem config: prova fica vazia, lista segue */ }
+      }
+      const convites = (data ?? []).map((c: any) => ({
+        ...c,
+        prova_agendada: c.user_id ? (provaPorUser.get(c.user_id) ?? null) : null,
+      }));
+      return { tabelaAusente: false, convites };
   });
 
 /**
@@ -2596,21 +2625,24 @@ export const getMaisErradas = createServerFn({ method: "POST" })
     return { tabelaAusente: false, questoes };
   });
 
-/** Confere se o código do link do pré-teste ainda vale (abertura da página). */
+/** Confere se o código do link do pré-teste ainda vale (abertura da página).
+ * Link válido dentro das 24h libera o pré-teste de quem recebeu —
+ * pagou ou não — sem liberar o resto da plataforma nem o grupo.
+ * É o link que a Gleice copia no Admin e manda no individual. */
 export const validatePreTesteCodigo = createServerFn({ method: "POST" })
   .inputValidator((d: { codigo: string; userId?: string | null }) => d)
   .handler(async ({ data }) => {
     const { checkPreTesteCodigo } = await import("@/lib/pre-teste.server");
     const status = checkPreTesteCodigo(data.codigo);
-    if (status !== "valid") return { status, acesso: false };
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return { status, acesso: await podePreTestePago(supabaseAdmin, data.userId) };
+    return { status, acesso: status === "valid" };
   });
 
 /**
  * Pré-teste por link: envia o resultado (acertos de 30, se passou, e as
  * questões que errou com as respostas certas) no WhatsApp de quem fez o
  * pré-teste. Só aceita com um link válido (24h) — sem ele, nada é enviado.
+ * Quem recebeu o link da Gleice faz mesmo sem ter pago; o resultado
+ * fica registrado na lista de convites do Admin para ela acompanhar.
  * O número é só o de quem fez; nunca envia para outro número.
  */
 export const sendPreTesteResult = createServerFn({ method: "POST" })
@@ -2626,10 +2658,9 @@ export const sendPreTesteResult = createServerFn({ method: "POST" })
     }) => d,
   )
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin: gateAdmin } = await import("@/integrations/supabase/client.server");
-    if (!(await podePreTestePago(gateAdmin, context.userId))) {
-      throw new Error("Pré-teste é só para quem pagou o kit. Conclua o pagamento para acessar.");
-    }
+    // Sem trava de pagamento aqui: quem tem o link válido de 24h que a
+    // Gleice mandou faz o pré-teste e recebe o resultado, pagou ou não.
+    // A trava é o próprio link (assinatura + prazo + uso único abaixo).
     const { PRE_TESTE_TOTAL, buildPreTesteResultParts } = await import("@/lib/pre-teste");
     const { preTesteCodigoAceito } = await import("@/lib/pre-teste.server");
     if (!preTesteCodigoAceito(data.token)) throw new Error("Link inválido ou expirado.");
@@ -2673,6 +2704,7 @@ export const sendPreTesteResult = createServerFn({ method: "POST" })
         await supabaseAdmin
           .from("pre_teste_convites")
           .update({
+            user_id: context.userId,
             status: "concluiu",
             score: data.score,
             total: data.total,

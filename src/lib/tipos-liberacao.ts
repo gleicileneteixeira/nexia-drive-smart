@@ -1,15 +1,16 @@
 // Tipos de liberação do simulado — desenho em prévia (2026-12-22).
 // EXCEÇÃO e PERSONALIZADA são a MESMA tela e a MESMA regra: uma tela só
 // ("Liberar exceção"), com duração e interruptores. O sorteio é só um atalho
-// que já preenche essa tela: 30 dias, simulado + material + pré-teste
-// ligados e grupo desligado. Mudar duração/interruptor na mesma tela = personalizada,
+// que já preenche essa tela: 30 dias, simulado + material ligados,
+// pré-teste DESLIGADO e grupo desligado. Mudar duração/interruptor na mesma tela = personalizada,
 // sem trocar de fluxo nem de validação.
 // Exceção pode ser paga mais barata: registra valor pago + método, mas continua
 // EXCEÇÃO — não vira venda normal, não entra no total de vendas e pagar menos
 // NÃO liga grupo (grupo é só de quem pagou o item; ganhador de live/exceção
 // entra no grupo só se a Gleice mandar o link manualmente, fora do aplicativo).
-// Pré-teste fica liberado na exceção/sorteio (regra dela, 2026-12-25; mais
-// para frente ela talvez cobre à parte dessas pessoas, hoje não).
+// Pré-teste NÃO entra automático na exceção/sorteio (correção dela,
+// 2026-12-25 à noite): só quem pagou, quem ela liberar ligando o
+// interruptor para aquela pessoa, ou quem receber dela o link de 24h.
 // Nunca rebaixar quem já pagou.
 
 export type TipoLiberacao =
@@ -71,15 +72,16 @@ export const DURACOES_EXCECAO: { rotulo: string; duracao: DuracaoLiberacao }[] =
   // "Outra data": a tela pede data/hora de fim e monta { tipo: "ate", fimIso }.
 ];
 
-/** Padrão da exceção/personalizada: estudo + pré-teste ligados, grupo fora. */
+/** Padrão da exceção/personalizada: estudo ligado; pré-teste e grupo fora. */
 export const RECURSOS_PADRAO_EXCECAO: RecursosLiberacao = {
   simulado: true,
   materialFeed: true,
-  preTeste: true,
+  preTeste: false,
   grupo: false,
 };
 
-/** "TUDO" da exceção: tudo do estudo, grupo nunca (só quem pagou/manual dela). */
+/** "TUDO" da exceção: clique deliberado dela para aquela pessoa (inclui
+ * pré-teste, com confirmação se sem pagamento); grupo nunca. */
 export const TUDO_LIGADO: RecursosLiberacao = {
   simulado: true,
   materialFeed: true,
@@ -98,10 +100,10 @@ export type PresetLiberacao = {
 
 export const PRESETS: PresetLiberacao[] = [
   {
-    // Atalho da mesma tela de exceção: preenche 30 dias + padrão com
+    // Atalho da mesma tela de exceção: preenche 30 dias + padrão sem
     // pré-teste e sem grupo. Ela pode mudar duração/interruptores ali mesmo.
     tipo: "excecao",
-    rotulo: "Exceção — sorteio/live (atalho: 30 dias, com pré-teste e sem grupo; pode registrar valor menor pago)",
+    rotulo: "Exceção — sorteio/live (atalho: 30 dias, sem pré-teste e sem grupo; pode registrar valor menor pago)",
     duracao: { tipo: "dias", dias: 30 },
     recursos: RECURSOS_PADRAO_EXCECAO,
     viraVenda: false,
@@ -178,7 +180,7 @@ export function motivoRecusaLiberacao(
 
 /**
  * Estado inicial da tela única de exceção. Sorteio/live abre preenchido
- * (30 dias, com pré-teste e sem grupo); personalizada abre no mesmo padrão e ela
+ * (30 dias, sem pré-teste e sem grupo); personalizada abre no mesmo padrão e ela
  * ajusta duração/interruptores na mesma tela. Mesma validação nos dois.
  */
 export function estadoInicialExcecao(motivo: MotivoExcecao = "sorteio_live") {
@@ -230,13 +232,14 @@ export function resumoPagamentoExcecao(p: PagamentoExcecao): string {
  * Grupo na exceção/teste nunca entra pelo aplicativo (só quem pagou o
  * item, ou link manual da Gleice fora daqui). Se algum fluxo tentar ligar
  * o grupo sem pagamento, pede confirmação escrita e registra
- * quem/motivo/fim. Pré-teste na exceção está liberado e não pede
- * confirmação (regra dela, 2026-12-25).
+ * quem/motivo/fim. Pré-teste igual: nasce desligado; ligar para uma
+ * pessoa sem pagamento pede a mesma confirmação escrita e fica
+ * registrado quem liberou/motivo/fim (correção dela, 2026-12-25).
  */
 export function precisaConfirmarSemPagamento(
   tipo: TipoLiberacao,
   recursos: RecursosLiberacao,
 ): boolean {
   const pago = tipo === "pago_pix_plataforma" || tipo === "pago_whatsapp_manual";
-  return !pago && recursos.grupo;
+  return !pago && (recursos.grupo || recursos.preTeste);
 }

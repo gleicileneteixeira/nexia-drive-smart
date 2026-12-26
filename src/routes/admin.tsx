@@ -442,22 +442,42 @@ export function PreTestePanel() {
     }
   }
 
-  async function copyLink() {
-    if (!generated) return;
+  async function copiarTexto(link: string) {
     try {
-      await navigator.clipboard.writeText(generated.link);
+      await navigator.clipboard.writeText(link);
     } catch {
       // Fallback para navegadores sem acesso à área de transferência.
       const ta = document.createElement("textarea");
-      ta.value = generated.link;
+      ta.value = link;
       document.body.appendChild(ta);
       ta.select();
       document.execCommand("copy");
       document.body.removeChild(ta);
     }
     setCopied(true);
-    toast.success("Link copiado");
+    toast.success("Link copiado — é só colar e mandar no individual");
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function copyLink() {
+    if (!generated) return;
+    await copiarTexto(generated.link);
+  }
+
+  // Um clique: gera o link de 24h e já deixa copiado para ela mandar
+  // no individual de quem ela escolher (não no grupo para todo mundo).
+  async function copiarLink24h() {
+    setGenerating(true);
+    try {
+      const res = await mintLinkFn();
+      const link = `${window.location.origin}/pre-teste/${res.codigo}`;
+      setGenerated({ link, expiresAt: res.expiresAt });
+      await copiarTexto(link);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível gerar o link.");
+    } finally {
+      setGenerating(false);
+    }
   }
 
   const expiresLabel = generated
@@ -497,9 +517,10 @@ export function PreTestePanel() {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          Gere um link válido por <strong>24 horas</strong> e envie para a pessoa. Depois
-          do prazo o link expira — inclusive cópias que ela repassar. Gerar outro link
-          não cancela os anteriores.
+          Copie o link válido por <strong>24 horas</strong> e mande <strong>no individual</strong> de
+          quem você escolher — quem receber faz o pré-teste mesmo sem ter pago, sem
+          liberar o resto da plataforma. Depois do prazo o link expira — inclusive
+          cópias que ela repassar. Gerar outro link não cancela os anteriores.
         </p>
         {generated ? (
           <>
@@ -533,9 +554,9 @@ export function PreTestePanel() {
             <p className="text-xs text-muted-foreground">Válido até {expiresLabel}.</p>
           </>
         ) : (
-          <Button onClick={generateLink} disabled={generating}>
-            {generating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            Gerar link de 24h
+          <Button onClick={copiarLink24h} disabled={generating}>
+            {generating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
+            Copiar link do pré-teste (24h)
           </Button>
         )}
       </div>
@@ -1537,7 +1558,7 @@ function mensagemSorteio(nome: string, motivo: string): string {
   const primeiro = nome.trim().split(/\s+/)[0] || "aluna";
   return (
     `Oi, ${primeiro}! 🎉 Parabéns! Você ganhou o *kit completo da CNH Fora da Caixinha* por 30 dias, até ${fimSorteioLabel()} (${motivo.toLowerCase()}).\n\n` +
-    `✅ Seu acesso já está liberado: simulados, material/Feed e pré-teste. Aproveita ao máximo para estudar todos os dias!\n` +
+    `✅ Seu acesso já está liberado: simulados e material/Feed. Aproveita ao máximo para estudar todos os dias!\n` +
     `Qualquer dúvida, a gente está à disposição aqui. 💖\n\n` +
     `💬 O grupo de estudos não está incluso no prêmio. Se você quiser participar do grupo, que ajuda muito em todo o processo da primeira habilitação, o valor é *R$ 14,90* e pode fazer toda a diferença no seu estudo. Você quer que eu te mande o link para participar do grupo?\n\n` +
     `É só entrar na plataforma com seu e-mail/CPF e sua senha. Boa sorte na prova! 🚗💨`
@@ -3034,15 +3055,17 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   const [excTipo, setExcTipo] = useState<"sorteio_live" | "personalizada" | "outro">("sorteio_live");
   const [excDuracao, setExcDuracao] = useState("30 dias");
   const [excFimData, setExcFimData] = useState("");
-  const [excRecursos, setExcRecursos] = useState({ simulado: true, materialFeed: true, preTeste: true, grupo: false });
+  const [excRecursos, setExcRecursos] = useState({ simulado: true, materialFeed: true, preTeste: false, grupo: false });
   const [excValor, setExcValor] = useState("0,00");
   const [excMetodo, setExcMetodo] = useState<string>("");
   const [excConfirmou, setExcConfirmou] = useState(false);
+  const [prorrogando, setProrrogando] = useState(false);
+  const [prorrogData, setProrrogData] = useState("");
   const abrirExcecao = (alvo: ProfileRow, tipo: "sorteio_live" | "personalizada" | "outro", duracao = "30 dias", motivo = "Vencedora do sorteio") => {
     setExcTipo(tipo); setExcDuracao(duracao); setExcFimData("");
-    // Exceção/sorteio: pré-teste ligado por padrão, grupo sempre fora.
-    // Teste de 1 hora (outro) continua sem pré-teste.
-    setExcRecursos({ simulado: true, materialFeed: true, preTeste: tipo !== "outro", grupo: false });
+    // Exceção/sorteio: pré-teste DESLIGADO por padrão (só liga de
+    // propósito para aquela pessoa), grupo sempre fora.
+    setExcRecursos({ simulado: true, materialFeed: true, preTeste: false, grupo: false });
     setExcValor("0,00"); setExcMetodo(""); setExcConfirmou(false);
     setSorteioMotivo(motivo);
     setSorteioMensagem(mensagemSorteio(alvo.display_name ?? "", motivo));
@@ -3938,7 +3961,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 <section className="rounded-xl border-2 border-primary/50 bg-primary/5 p-3 space-y-2 sm:col-span-2">
                   <h3 className="font-bold">🎁 Sorteio/presente — kit completo por 30 dias</h3>
                   <p className="text-xs text-muted-foreground">
-                    Para a sorteada da live: <strong>kit de 30 dias</strong> (simulado, material/Feed e pré-teste; sem grupo — grupo é só de quem pagou, ou você manda o link manualmente)
+                    Para a sorteada da live: <strong>kit de 30 dias</strong> (simulado e material/Feed; sem grupo e sem pré-teste automático — grupo é só de quem pagou ou link manual seu, e pré-teste só se você ligar o interruptor para ela ou mandar o link de 24h)
                     por <strong>30 dias, até {fimSorteioLabel()}</strong>. <strong>Não é vitalício</strong> e{" "}
                     <strong>não registra venda</strong>. Quando acabar, o acesso fecha sozinho e ela volta para a oferta.
                   </p>
@@ -3947,8 +3970,47 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                     <Button variant="outline" onClick={() => abrirExcecao(acessoTarget, "personalizada", "3 dias", "Exceção personalizada")}>Exceção personalizada</Button>
                     <Button variant="outline" onClick={() => abrirExcecao(acessoTarget, "outro", "1 hora", "Teste de 1 hora")}>Teste de 1 hora</Button>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">Mesma tela: duração 1 hora a 1 ano/outra data, interruptores e valor menor pago registrado como exceção (não vira venda). Pré-teste nasce ligado na exceção; grupo nunca entra por aqui.</p>
+                  <p className="text-[11px] text-muted-foreground">Mesma tela: duração 1 hora a 1 ano/outra data, interruptores e valor menor pago registrado como exceção (não vira venda). Pré-teste nasce desligado: ligue só para quem você decidir. Grupo nunca entra por aqui.</p>
                 </section>
+
+                {(acessoTarget.access_reason === "sorteio" || acessoTarget.access_reason === "excecao") && (
+                  <section className="rounded-xl border-2 border-emerald-500/40 bg-emerald-500/10 p-3 space-y-2 sm:col-span-2">
+                    <h3 className="font-bold">⏳ Exceção ativa — prorrogar</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Acesso atual até <strong>{acessoTarget.expires_at ? new Date(acessoTarget.expires_at).toLocaleDateString("pt-BR") : "—"}</strong>.
+                      Prorrogar só muda a data de fim: simulado, material e o pré-teste ficam do jeito que você deixou para esta pessoa, grupo continua desligado e nada vira venda.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {[7, 15, 30].map((dias) => (
+                        <Button key={dias} type="button" size="sm" variant="outline" disabled={prorrogando} onClick={async () => {
+                          setProrrogando(true);
+                          try {
+                            const { prorrogarExcecao } = await import("@/lib/admin-sorteio.server");
+                            const res = await prorrogarExcecao({ data: { userId: acessoTarget.id, dias } });
+                            toast.success(`Exceção prorrogada até ${new Date(res.expiresAt).toLocaleDateString("pt-BR")}. Nada mais mudou para esta pessoa.`);
+                            setAcessoTarget(null);
+                            qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Erro ao prorrogar a exceção");
+                          } finally { setProrrogando(false); }
+                        }}>Prorrogar +{dias} dias</Button>
+                      ))}
+                      <Input type="date" aria-label="Prorrogar até a data" className="w-auto" value={prorrogData} onChange={(e) => setProrrogData(e.target.value)} />
+                      <Button type="button" size="sm" disabled={prorrogando || !prorrogData} onClick={async () => {
+                        setProrrogando(true);
+                        try {
+                          const { prorrogarExcecao } = await import("@/lib/admin-sorteio.server");
+                          const res = await prorrogarExcecao({ data: { userId: acessoTarget.id, fimIso: new Date(`${prorrogData}T23:59:59-03:00`).toISOString() } });
+                          toast.success(`Exceção prorrogada até ${new Date(res.expiresAt).toLocaleDateString("pt-BR")}. Nada mais mudou para esta pessoa.`);
+                          setAcessoTarget(null);
+                          qc.invalidateQueries({ queryKey: ["admin", "profiles"] });
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Erro ao prorrogar a exceção");
+                        } finally { setProrrogando(false); }
+                      }}>Prorrogar até esta data</Button>
+                    </div>
+                  </section>
+                )}
 
                 <section className="rounded-xl border border-warning/40 bg-warning/5 p-3 space-y-2">
                   <h3 className="font-bold">Liberar grátis</h3>
@@ -4070,7 +4132,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
             <div className="space-y-4">
               <div className="rounded-xl border-2 border-primary/50 bg-primary/5 p-3 text-sm space-y-1">
                 <p><strong>Pessoa:</strong> {sorteioTarget.display_name ?? sorteioTarget.email}</p>
-                <p><strong>Libera:</strong> {[excRecursos.simulado && "simulado", excRecursos.materialFeed && "material/Feed", excRecursos.preTeste && "pré-teste", excRecursos.grupo && "grupo"].filter(Boolean).join(" + ") || "nada ligado"} por <strong>{excDuracao === "outra" ? (excFimData ? `até ${new Date(excFimData).toLocaleString("pt-BR")}` : "outra data") : excDuracao}</strong>. Pré-teste liberado na exceção; grupo não entra pelo aplicativo (só quem pagou o item, ou você manda o link manualmente depois de conversar).</p>
+                <p><strong>Libera:</strong> {[excRecursos.simulado && "simulado", excRecursos.materialFeed && "material/Feed", excRecursos.preTeste && "pré-teste", excRecursos.grupo && "grupo"].filter(Boolean).join(" + ") || "nada ligado"} por <strong>{excDuracao === "outra" ? (excFimData ? `até ${new Date(excFimData).toLocaleString("pt-BR")}` : "outra data") : excDuracao}</strong>. Pré-teste só entra se você ligar o interruptor para esta pessoa; grupo não entra pelo aplicativo (só quem pagou o item, ou você manda o link manualmente depois de conversar).</p>
                 <p><strong>Pagamento:</strong> {resumoPagamentoExcecao({ valorPagoCentavos: Math.round((parseFloat(excValor.replace(".", "").replace(",", ".")) || 0) * 100), metodo: (excMetodo || null) as MetodoPagamentoExcecao | null })}</p>
                 <p><strong>Não é vitalício</strong> e <strong>não registra venda</strong>. Ao vencer, o acesso fecha sozinho.</p>
                 {isPaid(sorteioTarget) && (
@@ -4099,11 +4161,14 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                     <Button type="button" size="sm" variant="outline" onClick={() => { setExcRecursos({ simulado: true, materialFeed: true, preTeste: true, grupo: false }); setExcConfirmou(false); }}>TUDO</Button>
                   </div>
                 </div>
-                {excRecursos.grupo && (
+                {excRecursos.preTeste && !(parseFloat(excValor.replace(".", "").replace(",", ".")) > 0) && (
                   <label className="flex items-start gap-2 text-sm font-semibold text-destructive">
                     <input type="checkbox" checked={excConfirmou} onChange={(e) => setExcConfirmou(e.target.checked)} className="mt-1 h-4 w-4" />
-                    Confirmo liberar grupo mesmo sem compra do item (fica registrado)
+                    Confirmo liberar o pré-teste para esta pessoa mesmo sem pagamento (fica registrado quem liberou, o motivo e o fim)
                   </label>
+                )}
+                {excRecursos.preTeste && (
+                  <p className="text-xs text-muted-foreground">Pré-teste ligado só para esta pessoa. Se quiser avisar na mensagem de boas-vindas abaixo, ajuste o texto do seu jeito.</p>
                 )}
                 <div className="grid grid-cols-2 gap-2">
                   <div><Label htmlFor="exc-valor">Valor pago mais barato (R$)</Label>
@@ -4151,7 +4216,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
 
               <DialogFooter className="gap-2 sm:gap-2">
                 <Button variant="outline" disabled={sorteioLoading} onClick={() => setSorteioTarget(null)}>Cancelar, não mexer</Button>
-                <Button disabled={sorteioLoading || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim()) || (excRecursos.grupo && !excConfirmou) || (excDuracao === "outra" && !excFimData)} onClick={async () => {
+                <Button disabled={sorteioLoading || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim()) || (excRecursos.preTeste && !(parseFloat(excValor.replace(".", "").replace(",", ".")) > 0) && !excConfirmou) || (excDuracao === "outra" && !excFimData)} onClick={async () => {
                   setSorteioLoading(true);
                   try {
                     const { concederSorteioKit30 } = await import("@/lib/admin-sorteio.server");

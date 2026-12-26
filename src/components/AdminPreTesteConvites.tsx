@@ -16,6 +16,7 @@ interface Convite {
   total: number | null;
   created_at: string;
   concluido_at: string | null;
+  prova_agendada: string | null;
 }
 
 const STATUS_LABEL: Record<string, { texto: string; cls: string }> = {
@@ -71,9 +72,9 @@ export function AdminPreTesteConvites() {
         Acompanhamento do pré-teste
       </h2>
       <p className="text-sm text-muted-foreground">
-        Quem foi convidado pelo pop-up (25+ no simulado) ou por link, quem
-        aceitou, quem recusou e quem concluiu com a nota. Cada link vale uma
-        vez só, para ninguém ficar refazendo sem parar.
+        Quem você chamou pelo link, quem fez e com que nota — para você
+        cutucar o povo e acompanhar como cada pessoa está, inclusive quem
+        está com prova agendada. Cada link vale uma vez só.
       </p>
       <Button onClick={carregar} disabled={loading}>
         {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
@@ -112,6 +113,7 @@ export function AdminPreTesteConvites() {
                     <th className="px-2 py-2">Status</th>
                     <th className="px-2 py-2">Simulado</th>
                     <th className="px-2 py-2">Pré-teste</th>
+                    <th className="px-2 py-2">Prova agendada</th>
                     <th className="px-2 py-2">Quando</th>
                   </tr>
                 </thead>
@@ -137,6 +139,11 @@ export function AdminPreTesteConvites() {
                         <td className="px-2 py-2">{c.nota_simulado ?? "—"}</td>
                         <td className="px-2 py-2 font-semibold">
                           {c.score !== null && c.total !== null ? `${c.score}/${c.total}` : "—"}
+                        </td>
+                        <td className="px-2 py-2 font-semibold">
+                          {c.prova_agendada
+                            ? new Date(`${String(c.prova_agendada).slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR")
+                            : "—"}
                         </td>
                         <td className="px-2 py-2 text-muted-foreground">
                           {fmtData(c.concluido_at ?? c.created_at)}

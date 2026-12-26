@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, ClipboardCheck, Link2, Loader2, Lock, Printer } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, Link2, Loader2, Printer } from "lucide-react";
 import { mintPreTesteLink, registrarConvitePreTeste, verificarPreTesteDia } from "@/lib/admin-operations.server";
 import { getQuestionBank, PRE_TESTE_IDS } from "@/data/questions";
 import { PRE_TESTE_TOTAL } from "@/lib/pre-teste";
@@ -9,8 +9,11 @@ import { baixarProvaPdf, sortearQuestoesProva, type ProvaPdfFormato } from "@/li
 import { useVerComoUsuaria } from "@/lib/ver-como";
 
 /**
- * Pré-teste na tela inicial para todos: 1 por dia.
- * Fez hoje, o cartão avisa e só libera de novo amanhã.
+ * Pré-teste na tela inicial SÓ da super admin (regra fechada dela,
+ * 2026-12-25): quem pagou e quem ela liberou via exceção também NÃO
+ * vê a opção aqui — faz pelo link de 24h que ela mandar no
+ * individual. Para todas as outras pessoas o cartão some por
+ * completo, sem cadeado nem texto.
  */
 export function PreTesteDiaCard() {
   const navigate = useNavigate();
@@ -18,7 +21,6 @@ export function PreTesteDiaCard() {
   const registrar = useServerFn(registrarConvitePreTeste);
   const gerarLink = useServerFn(mintPreTesteLink);
   const [ehSuperAdmin, setEhSuperAdmin] = useState(false);
-  const [pago, setPago] = useState<boolean | null>(null);
   const [linkGerado, setLinkGerado] = useState("");
   const [estado, setEstado] = useState<"carregando" | "disponivel" | "feito" | "erro">("carregando");
   const [codigo, setCodigo] = useState<string | null>(null);
@@ -37,7 +39,6 @@ export function PreTesteDiaCard() {
         if (!vivo) return;
         setCodigo(r.codigo);
         setEhSuperAdmin(!!r.ehSuperAdmin);
-        setPago(!!(r as any).pago);
         setEstado(r.feitoHoje ? "feito" : "disponivel");
         if (r.erro) setErro(r.erro);
       })
@@ -68,33 +69,11 @@ export function PreTesteDiaCard() {
     } finally { setBusy(false); }
   }
 
-  // Fez: some da tela inicial e só volta depois de 24h disponível.
-  // Super admin nunca some: sempre pode fazer e gerar link ilimitado.
-  if (estado === "feito" && !ehSuperAdmin) return null;
-  // Travado para quem não pagou (sorteio incluso): só cadeadinho discreto,
-  // sem texto feio. Super admin nunca vê este bloco.
-  if (pago === false && !ehSuperAdmin) {
-    return (
-      <section className="glass space-y-2 rounded-3xl p-3.5 shadow-card sm:p-4">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-            <ClipboardCheck className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 font-display text-base font-bold">
-              Pré-teste de hoje
-              <Lock aria-label="Bloqueado" className="h-4 w-4 shrink-0 text-primary/70" />
-            </h2>
-            <p className="text-sm text-muted-foreground">O pré-teste de hoje e o grupo de estudos fazem parte do kit completo.</p>
-          </div>
-        </div>
-        <button type="button" onClick={() => navigate({ to: "/checkout" })}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl gradient-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-glow active:scale-95 sm:w-auto">
-          Quero o kit completo
-        </button>
-      </section>
-    );
-  }
+  // Só a super admin vê esta opção na tela inicial. Todas as outras
+  // pessoas — pagou, exceção liberada ou não — não veem nada aqui:
+  // fazem o pré-teste pelo link de 24h que ela mandar no individual.
+  // Enquanto confere também não mostra, para não piscar para ninguém.
+  if (!ehSuperAdmin) return null;
 
   async function gerarLinkIlimitado() {
     setBusy(true); setErro("");
@@ -153,7 +132,7 @@ export function PreTesteDiaCard() {
           <p className="text-sm text-muted-foreground">
             {ehSuperAdmin
               ? "Super admin: você sempre pode fazer e gerar link ilimitado. Para as alunas, 1 a cada 24h."
-              : "Para todo mundo, 1 a cada 24h: 30 questões igual à prova, resultado no seu WhatsApp."}
+              : "1 a cada 24h para quem você mandar o link: 30 questões igual à prova, resultado no WhatsApp dela."}
           </p>
           {erro && <p role="alert" className="mt-1 text-xs font-bold text-red-600 dark:text-red-300">⚠️ {erro}</p>}
         </div>

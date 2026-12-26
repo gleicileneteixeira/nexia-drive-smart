@@ -116,7 +116,7 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
   const isSuper = isSuperReal && !verComoUsuaria;
 
   // Link válido por 24h: a conferência é no servidor (assinatura + prazo).
-  const [linkStatus, setLinkStatus] = useState<"checking" | "valid" | "expired" | "invalid" | "sem-acesso">("checking");
+  const [linkStatus, setLinkStatus] = useState<"checking" | "valid" | "expired" | "invalid" | "erro">("checking");
   useEffect(() => {
     if (authLoading) return;
     let cancelled = false;
@@ -125,22 +125,18 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
         const { validatePreTesteCodigo } = await import("@/lib/admin-operations.server");
         const res = await validatePreTesteCodigo({ data: { codigo, userId: user?.id ?? null } });
         if (cancelled) return;
-        // Link válido mas não pagou (inclui sorteio): tela de pagamento
-        // do kit completo, guardando o retorno para cair aqui depois.
-        if (res.status === "valid" && !res.acesso) {
-          try { sessionStorage.setItem("nexia:retorno_pre_teste", codigo); } catch { /* segue */ }
-          navigate({ to: "/checkout", search: { retornoPreTeste: codigo } as any, replace: true });
-          return;
-        }
-        setLinkStatus(res.status);
+        // Link válido dentro das 24h abre o pré-teste de quem recebeu,
+        // pagou ou não — é o link que a Gleice manda no individual.
+        // Não libera o resto da plataforma nem o grupo.
+        setLinkStatus(res.status === "valid" && res.acesso ? "valid" : res.status);
       } catch {
-        if (!cancelled) setLinkStatus("invalid");
+        if (!cancelled) setLinkStatus("erro");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [codigo, user?.id, authLoading, navigate]);
+  }, [codigo, user?.id, authLoading]);
 
   const [phase, setPhase] = useState<Phase>("intro");
   const [name, setName] = useState("");
@@ -263,28 +259,35 @@ export function SimuladoPreTeste({ codigo }: { codigo: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, isSuper]);
 
-  if (linkStatus !== "valid") { // sem-acesso já redirecionou ao checkout
-    const expired = linkStatus === "expired";
+  // Sem link válido não faz o pré-teste: volta para a tela inicial
+  // sem cadeado, sem texto de bloqueio e sem tela de pagamento.
+  // Quem pagou/tem exceção liberada faz pelo link que ela mandar.
+  useEffect(() => {
+    if (linkStatus === "expired" || linkStatus === "invalid") {
+      navigate({ to: "/app", replace: true });
+    }
+  }, [linkStatus, navigate]);
+
+  if (linkStatus !== "valid") {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
         <div className="glass rounded-3xl p-8 shadow-card">
           <h1 className="text-xl font-display font-bold mb-2">
-            {linkStatus === "checking" ? "Verificando o link…" : expired ? "Este link expirou" : "Link inválido"}
+            {linkStatus === "erro" ? "Não consegui conferir o link" : "Verificando o link…"}
           </h1>
           <p className="text-sm text-muted-foreground mb-6">
-            {linkStatus === "checking"
-              ? "Um instante."
-              : expired
-                ? "Este link do pré-teste valia por 24 horas e já venceu. Peça um link novo para quem te enviou."
-                : "Este link do pré-teste não existe ou foi alterado. Peça o link atualizado para quem te enviou."}
+            {linkStatus === "erro"
+              ? "Falha de conexão ao conferir. Tente de novo."
+              : "Um instante."}
           </p>
-          {linkStatus !== "checking" && (
-            <Link
-              to="/"
+          {linkStatus === "erro" && (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
               className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground shadow"
             >
-              Voltar ao início
-            </Link>
+              Tentar de novo
+            </button>
           )}
         </div>
       </div>
