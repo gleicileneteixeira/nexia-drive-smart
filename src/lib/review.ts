@@ -9,11 +9,9 @@ import { supabase } from "@/integrations/supabase/client";
  * Como funciona:
  *   • cada questão tem estado: acertos, erros, sequência (reps), facilidade
  *     (ease), intervalo atual (iv, em dias) e a data da próxima revisão (due);
- *   • ACERTO  -> intervalo cresce (7 d → 14 d → 30 d → iv × ease), sempre mais longe que o erro, ease sobe 0,05;
- *   • ERRO    -> ease cai 0,2 e a questão volta para revisão em 3 dias
- *     (amanhã seria cedo: a pessoa lembraria da letra, não do conteúdo).
- *   Ritmo pensado para um curso de ~42 horas-aula: quem estuda todo dia
- *   revê o erro dentro da mesma semana e o acerto espaça até sumir.
+ *   • ACERTO  -> intervalo cresce (7 d → 21 d → iv × ease), ease sobe 0,05;
+ *   • ERRO    -> ease cai 0,2 e a questão volta ao geral em 3 dias
+ *             (antes disso quem cuida é o Zere Suas Erradas);
  *   • o sorteio pondera o peso do estado:
  *       vencida/atrasada ....... ×4   (é a hora dela)
  *       errada há até 3 dias ... ×2,5 (erro recente pesa)
@@ -50,7 +48,7 @@ const DAY = 86_400_000;
 const EASE_INIT = 2.5;
 const EASE_MIN = 1.3;
 const EASE_MAX = 2.8;
-const RECENT_WRONG_MS = 5 * DAY;
+const RECENT_WRONG_MS = 3 * DAY;
 const MASTERED_IV = 14;
 
 // Pesos aplicados ao sorteio (ver reviewFactor).
@@ -126,7 +124,7 @@ export function registerAnswer(qid: string, correct: boolean): void {
     if (correct) {
         s.ok += 1;
         s.reps += 1;
-        s.iv = s.reps === 1 ? 7 : s.reps === 2 ? 14 : s.reps === 3 ? 30 : Math.max(30, Math.round(s.iv * s.ease));
+        s.iv = s.reps === 1 ? 7 : s.reps === 2 ? 21 : Math.max(1, Math.round(s.iv * s.ease));
         s.ease = Math.min(EASE_MAX, s.ease + 0.05);
         s.due = now + s.iv * DAY;
     } else {
@@ -134,7 +132,7 @@ export function registerAnswer(qid: string, correct: boolean): void {
         s.reps = 0;
         s.ease = Math.max(EASE_MIN, s.ease - 0.2);
         s.iv = 3;
-        s.due = now + 3 * DAY; // volta em 3 dias: esqueceu a letra, pensa no conteúdo
+        s.due = now + 3 * DAY; // geral: depois de 3 dias (e 5 simulados, histórico)
         s.lastWrong = now;
     }
     s.last = now;

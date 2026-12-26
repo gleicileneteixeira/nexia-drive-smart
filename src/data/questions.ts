@@ -20,7 +20,7 @@ import { PLACA_SVG_IDS, type PlacaId } from "@/components/Placa";
 import { urlArquivo } from "@/lib/storage-url";
 import catalogoPlacas from "./placas-catalog-named.json";
 import { supabase } from "@/integrations/supabase/client";
-import { reviewFactor, isReviewDue } from "@/lib/review";
+import { reviewFactor, isReviewDue, getReviewState } from "@/lib/review";
 import type { MaterialEstudoId } from "@/lib/materiais-estudo";
 import { classificarEtiquetas, type TemaAncora } from "./etiquetas";
 import { QUESTOES_TEXTO3 } from "./questoes-texto3";
@@ -33020,8 +33020,8 @@ export function ultimaQuedaPlaca(identidade: string | null, placasVistas?: strin
 }
 
 /**
- * Grupos (fatos) das últimas 30 questões vistas pela usuária — a prova
- * anterior. O sorteio geral/pré-teste não traz o mesmo fato de novo no dia
+ * Grupos (fatos) das últimas 90 questões vistas pela usuária — os 3
+ * simulados anteriores (fato espera 3, decisão 2026-12-25). O sorteio geral/pré-teste não traz o mesmo fato de novo no dia
  * seguinte nem por outra variante: a variante só volta depois que o fato
  * sair da janela recente, e cada variante só repete depois de todas as
  * outras do grupo terem caído (histórico por id). Sem isso, a questão de
@@ -33031,7 +33031,7 @@ export function gruposRecentes(excludeIds: string[] | undefined, banco: Question
     if (!excludeIds?.length) return [];
     const byId = new Map(banco.map((q) => [q.id, q]));
     const grupos = new Set<string>();
-    for (const id of excludeIds.slice(-30)) {
+    for (const id of excludeIds.slice(-90)) {
         const g = byId.get(id)?.group;
         if (g) grupos.add(g);
     }
@@ -33058,8 +33058,14 @@ export function getRandomizedQuestions(count: number, opts?: {
     garantirNormasCirculacaoConduta?: boolean;
     /** Histórico de placas da usuária (identidades, antiga -> recente): placa vista só volta depois de todas as outras. */
     placasVistas?: string[];
+    /** Trava dura de descanso (histórico datado): fora do pool, sem exceção. */
+    excludeHard?: string[];
 }): Question[] {
     let pool = opts?.questionsList || getQuestionBank();
+    if (opts?.excludeHard?.length) {
+        const hard = new Set(opts.excludeHard);
+        pool = pool.filter((q) => !hard.has(q.id));
+    }
     if (opts?.categories?.length) {
         pool = pool.filter((q) => opts.categories!.includes(q.category));
     }
@@ -33603,6 +33609,7 @@ export interface GeneralSimuladoOptions {
 export function getGeneralSimuladoQuestions(opts?: GeneralSimuladoOptions): Question[] {
     const total = opts?.total ?? 30;
     const ex = new Set(opts?.exclude ?? []);
+    const exHard = new Set(opts?.excludeHard ?? []);
     const reals = new Set(opts?.realIds ?? []);
 
     const nLevel3 = Math.round(total * 0.15);
@@ -33633,7 +33640,8 @@ export function getGeneralSimuladoQuestions(opts?: GeneralSimuladoOptions): Ques
         const ranked = [...arr]
             .filter(
                 (q) =>
-                    (allowSeen || !ex.has(q.id)) &&
+                    !exHard.has(q.id) &&
+            (allowSeen || !ex.has(q.id)) &&
                     !used.has(q.id) &&
                     !usedStatements.has(chaveSorteio(q)) &&
                     (!q.group || !usedGroups.has(q.group)),
@@ -33695,7 +33703,8 @@ export function getGeneralSimuladoQuestions(opts?: GeneralSimuladoOptions): Ques
                         ehQuestaoDeCena(q) &&
                         q.image_url &&
                         !imagensUsadas.has(q.image_url) &&
-                        (allowSeen || !ex.has(q.id)) &&
+                        !exHard.has(q.id) &&
+            (allowSeen || !ex.has(q.id)) &&
                         !used.has(q.id) &&
                         !usedStatements.has(chaveSorteio(q)) &&
                         (!q.group || !usedGroups.has(q.group)),
@@ -33722,7 +33731,8 @@ export function getGeneralSimuladoQuestions(opts?: GeneralSimuladoOptions): Ques
                 .filter(
                     (q) =>
                         ehQuestaoNormasCirculacaoConduta(q) &&
-                        (allowSeen || !ex.has(q.id)) &&
+                        !exHard.has(q.id) &&
+            (allowSeen || !ex.has(q.id)) &&
                         !used.has(q.id) &&
                         !usedStatements.has(chaveSorteio(q)) &&
                         (!q.group || !usedGroups.has(q.group)),
@@ -33872,6 +33882,8 @@ export interface OfficialSimuladoOptions {
     excludeGroups?: string[];
     /** Histórico de placas da usuária (identidades, antiga -> recente): 1 de cada tipo sem repetir até caírem todas. */
     placasVistas?: string[];
+    /** Trava dura de descanso (histórico datado): nem vaga garantida/reuso traz. */
+    excludeHard?: string[];
 }
 
 // Legado: sorteio com a distribuição aproximada ANTIGA por eixo
@@ -33880,6 +33892,7 @@ export interface OfficialSimuladoOptions {
 export function getOfficialSimuladoQuestions(opts?: OfficialSimuladoOptions): Question[] {
     const total = EIXOS_SIMULADO.reduce((acc, e) => acc + e.count, 0);
     const ex = new Set(opts?.exclude ?? []);
+    const exHard = new Set(opts?.excludeHard ?? []);
     const base = opts?.questionsList ? [...opts.questionsList] : getQuestionBank();
     const detranMin = opts?.detranMin ?? OFFICIAL_EXAM_DETRAN_MIN;
     const detranMax = opts?.detranMax ?? OFFICIAL_EXAM_DETRAN_MAX;
@@ -33915,6 +33928,7 @@ export function getOfficialSimuladoQuestions(opts?: OfficialSimuladoOptions): Qu
     const eligible = (q: Question, allowSeen: boolean, allowPlacaVista = false): boolean => {
         const identidade = identidadePlaca(q);
         return (
+            !exHard.has(q.id) &&
             (allowSeen || !ex.has(q.id)) &&
             !used.has(q.id) &&
             !usedStatements.has(chaveSorteio(q)) &&
@@ -34008,9 +34022,9 @@ export function getOfficialSimuladoQuestions(opts?: OfficialSimuladoOptions): Qu
     //    vêm primeiro — é elas que "voltam sozinhas". Podem ser vistas, é isso
     //    que se espera de uma revisão; respeitam eixo, teto de placas e o
     //    limite de questões da prova real (detran_*).
-    const dueCap = Math.min(10, total);
+    const dueCap = Math.min(4, total); // teto profissional: 4 vencidas/prova, só erradas
     let duePicked = 0;
-    for (const q of ordered(base.filter((q) => isReviewDue(q.id) && eligible(q, true)))) {
+    for (const q of ordered(base.filter((q) => isReviewDue(q.id) && (getReviewState(q.id)?.reps ?? 0) === 0 && eligible(q, true)))) {
         if (duePicked >= dueCap) break;
         if (q.id.startsWith("detran_") && detranPicked >= detranTarget) continue;
         if (!withinQuota(q)) continue;
@@ -34142,6 +34156,7 @@ export const ESPELHO_DIFICEIS = 4;
 export function getEspelhoSimuladoQuestions(opts?: OfficialSimuladoOptions): Question[] {
     const total = OFFICIAL_EXAM_TOTAL;
     const ex = new Set(opts?.exclude ?? []);
+    const exHard = new Set(opts?.excludeHard ?? []);
     const base = opts?.questionsList ? [...opts.questionsList] : getQuestionBank();
     const detranMin = opts?.detranMin ?? OFFICIAL_EXAM_DETRAN_MIN;
     const detranMax = opts?.detranMax ?? OFFICIAL_EXAM_DETRAN_MAX;
@@ -34179,6 +34194,7 @@ export function getEspelhoSimuladoQuestions(opts?: OfficialSimuladoOptions): Que
     const eligible = (q: Question, allowSeen: boolean, allowPlacaVista = false): boolean => {
         const identidade = identidadePlaca(q);
         return (
+            !exHard.has(q.id) &&
             (allowSeen || !ex.has(q.id)) &&
             !used.has(q.id) &&
             !usedStatements.has(chaveSorteio(q)) &&
@@ -34310,9 +34326,9 @@ export function getEspelhoSimuladoQuestions(opts?: OfficialSimuladoOptions): Que
 
     // 0d) Repetição espaçada: questões com revisão vencida entram primeiro e
     //    contam para a banda de nível delas.
-    const dueCap = Math.min(10, total);
+    const dueCap = Math.min(4, total); // teto profissional: 4 vencidas/prova, só erradas
     let duePicked = 0;
-    for (const q of ordered(base.filter((q) => isReviewDue(q.id) && eligible(q, true)))) {
+    for (const q of ordered(base.filter((q) => isReviewDue(q.id) && (getReviewState(q.id)?.reps ?? 0) === 0 && eligible(q, true)))) {
         if (duePicked >= dueCap) break;
         if (q.id.startsWith("detran_") && detranPicked >= detranTarget) continue;
         if (!withinBand(q)) continue;

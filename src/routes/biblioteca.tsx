@@ -278,7 +278,7 @@ function BibliotecaPage() {
         <Lock className="h-10 w-10 mx-auto text-primary" />
         <h1 className="text-2xl font-display font-bold">Sala de Aula</h1>
         <p className="text-sm text-muted-foreground">
-          O Feed faz parte do <b>Kit de materiais de apoio</b>. Como ele não foi
+          A Sala de Aula faz parte do <b>Kit de materiais de apoio</b>. Como ela não foi
           incluído no seu pedido, esta área fica bloqueada para você.
         </p>
         <Link to="/checkout" className="inline-block rounded-xl bg-primary px-5 py-3 font-extrabold text-primary-foreground">
@@ -506,7 +506,7 @@ function BibliotecaPage() {
         <div className="flex rounded-full border border-border/40 overflow-hidden shrink-0" role="tablist" aria-label="Ver como lista ou grade">
           <button type="button" role="tab" aria-selected={visao === "feed"} onClick={() => trocarVisao("feed")}
             className={`h-11 px-3 font-bold text-sm flex items-center gap-1.5 cursor-pointer ${visao === "feed" ? "bg-primary text-primary-foreground" : "bg-background/60 text-muted-foreground"}`}>
-            <Rows3 className="h-4 w-4" /> Feed
+            <Rows3 className="h-4 w-4" /> Lista
           </button>
           <button type="button" role="tab" aria-selected={visao === "grade"} onClick={() => trocarVisao("grade")}
             className={`h-11 px-3 font-bold text-sm flex items-center gap-1.5 cursor-pointer ${visao === "grade" ? "bg-primary text-primary-foreground" : "bg-background/60 text-muted-foreground"}`}>
@@ -553,7 +553,7 @@ function BibliotecaPage() {
             está travado naquela categoria. */}
         {categoriaTravada ? (
           <p className="mt-3 w-fit rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-bold px-3 py-1.5">
-            Feed só de {rotuloCategoriaTravada}
+            Sala de Aula só de {rotuloCategoriaTravada}
           </p>
         ) : (
         <div className="flex gap-1.5 p-1 rounded-xl bg-background/50 border border-border/20 self-start shrink-0 mt-3 w-fit max-w-full overflow-x-auto">
@@ -759,7 +759,7 @@ function BibliotecaPage() {
           <p className="font-display font-bold leading-tight">✨ Todos = conteúdos completos{categoriaTravada ? ` do ${rotuloCategoriaTravada}` : " de todas as categorias"}</p>
           <p className="text-sm text-muted-foreground leading-snug mt-1">
             Aqui só entra material com todos os conteúdos juntos, tipo resumão e
-            livrinho/manual do primeiro condutor{categoriaTravada ? ` — os do ${rotuloCategoriaTravada} e os completos ainda sem categoria, para nenhum sumir` : ""}. Não é tudo que está no Feed.
+            livrinho/manual do primeiro condutor{categoriaTravada ? ` — os do ${rotuloCategoriaTravada} e os completos ainda sem categoria, para nenhum sumir` : ""}. Não é tudo que está na Sala de Aula.
           </p>
         </div>
       )}
