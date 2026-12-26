@@ -1383,23 +1383,60 @@ export const searchProfilesAdmin = createServerFn({ method: "POST" })
     const q = (data.q || "").trim();
     if (q.length < 2) return [];
     const digits = q.replace(/\D/g, "");
+    const soNumero = !/[a-z]/i.test(q) && digits.length >= 3;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const ors = [
-      `display_name.ilike.%${q}%`,
-      `email.ilike.%${q}%`,
-      `phone.ilike.%${q}%`,
-      `cpf.ilike.%${q}%`,
-    ];
-    if (digits.length >= 3) {
-      ors.push(`phone.ilike.%${digits}%`, `cpf.ilike.%${digits}%`);
-    }
+    // Telefone gravado pode estar formatado "(31) 99177-7947" ou com 55, e a
+    // busca pode vir só dígitos, com 55, parênteses, espaço e traço. O ilike
+    // direto não casa formatado com só dígitos (e parênteses/vírgula quebram
+    // a sintaxe do .or). Padrão com % entre os dígitos casa qualquer máscara;
+    // a conferência final abaixo, só dígitos dos dois lados, tira falso positivo.
+    const variantes = (d: string): string[] => {
+      const semPais =
+        (d.length === 12 || d.length === 13) && d.startsWith("55") ? d.slice(2) : d;
+      const v = new Set([d, semPais]);
+      if (semPais.length === 11 && semPais[2] === "9") {
+        v.add(semPais.slice(0, 2) + semPais.slice(3));
+      }
+      return [...v].filter((x) => x.length >= 3);
+    };
+    const padraoDigitos = (d: string) => `%${d.split("").join("%")}%`;
+    const telefoneCasa = (phone: string | null): boolean => {
+      if (!phone) return false;
+      const gravado = variantes(phone.replace(/\D/g, ""));
+      return variantes(digits).some((buscado) =>
+        gravado.some((g) => g.includes(buscado) || (g.length >= 8 && buscado.endsWith(g))),
+      );
+    };
+    // Vírgula/parênteses na busca quebram o .or do PostgREST: tira da parte texto.
+    const qTexto = q.replace(/[,()]/g, " ").replace(/\s+/g, " ").trim();
+    const ors = soNumero
+      ? [
+          ...variantes(digits).map((v) => `phone.ilike.${padraoDigitos(v)}`),
+          `cpf.ilike.${padraoDigitos(digits)}`,
+        ]
+      : [
+          `display_name.ilike.%${qTexto}%`,
+          `email.ilike.%${qTexto}%`,
+          `phone.ilike.%${qTexto}%`,
+          `cpf.ilike.%${qTexto}%`,
+          ...(digits.length >= 3
+            ? variantes(digits).map((v) => `phone.ilike.${padraoDigitos(v)}`)
+            : []),
+        ];
     const { data: rows, error } = await supabaseAdmin
       .from("profiles")
       .select("id, display_name, email, cpf, phone")
       .or(ors.join(","))
-      .limit(8);
+      .limit(soNumero ? 200 : 8);
     if (error) throw new Error(error.message);
-    return (rows ?? []).map((r: any) => ({
+    const filtradas = soNumero
+      ? (rows ?? []).filter(
+          (r: any) =>
+            telefoneCasa(r.phone ?? null) ||
+            (r.cpf ?? "").replace(/\D/g, "").includes(digits),
+        )
+      : (rows ?? []);
+    return filtradas.slice(0, 8).map((r: any) => ({
       id: r.id as string,
       display_name: (r.display_name ?? null) as string | null,
       email: (r.email ?? null) as string | null,

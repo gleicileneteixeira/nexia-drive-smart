@@ -404,6 +404,30 @@ function phoneForWhatsApp(phone: string | null): string {
   return "";
 }
 
+// Busca por telefone comparando só dígitos, do jeito que a Gleice digitar:
+// só dígitos, com DDD, com 55 na frente, com parênteses/espaço/traço ou só
+// o final do número. O telefone gravado pode estar formatado ou com 55 —
+// normaliza os dois lados tirando o 55 do país (12/13 dígitos) e também
+// aceita a versão sem o 9 do celular, para número antigo casar com o novo.
+function variantesTelefone(digitos: string): string[] {
+  const semPais =
+    (digitos.length === 12 || digitos.length === 13) && digitos.startsWith("55")
+      ? digitos.slice(2)
+      : digitos;
+  const variantes = new Set([digitos, semPais]);
+  if (semPais.length === 11 && semPais[2] === "9") {
+    variantes.add(semPais.slice(0, 2) + semPais.slice(3));
+  }
+  return [...variantes].filter((v) => v.length >= 3);
+}
+
+function telefoneCasaBusca(phone: string | null, buscaDigitos: string): boolean {
+  if (!phone || buscaDigitos.length < 3) return false;
+  const gravado = variantesTelefone(phone.replace(/\D/g, ""));
+  const buscado = variantesTelefone(buscaDigitos);
+  return buscado.some((q) => gravado.some((g) => g.includes(q) || (g.length >= 8 && q.endsWith(g))));
+}
+
 function formatPhoneBR(phone: string | null): string {
   const wa = phoneForWhatsApp(phone);
   if (!wa) return phone ?? "—";
@@ -3320,7 +3344,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
     const qDigits = search.replace(/\D/g, "");
     if (!/[a-z]/i.test(search) && qDigits.length >= 3) {
       return (u.cpf ?? "").replace(/\D/g, "").includes(qDigits) ||
-        (u.phone ?? "").replace(/\D/g, "").includes(qDigits);
+        telefoneCasaBusca(u.phone, qDigits);
     }
     // Nome/e-mail por palavras: todas precisam estar na mesma pessoa.
     const hay = `${norm(u.display_name ?? "")} ${email}`;
@@ -3645,7 +3669,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       <div className="relative w-full max-w-[340px]">
         <Search className="h-4 w-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <Input id="search" aria-label="Buscar usuário por nome, e-mail, telefone ou CPF" title="Buscar por nome, e-mail, telefone ou CPF" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          placeholder="Buscar usuário…" className="pl-8 pr-9 h-9 text-sm" />
+          placeholder="Buscar por nome, e-mail, telefone ou CPF…" className="pl-8 pr-9 h-9 text-sm" />
         {search && (
           <button type="button" aria-label="Limpar busca" title="Limpar busca"
             onClick={() => { setSearch(""); setPage(1); }}
@@ -3655,7 +3679,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       {search.trim() && !isLoading && (
         <p className="text-sm font-semibold" role="status">
           {filtered.length === 0
-            ? <>Ninguém encontrado para “{search.trim()}”. Confira o e-mail/nome ou toque no × para limpar.</>
+            ? <>Ninguém encontrado para “{search.trim()}”. Confira o nome, e-mail ou telefone ou toque no × para limpar.</>
             : filtered.length === 1
               ? <>1 usuário encontrado para “{search.trim()}”.</>
               : <>{filtered.length} usuários encontrados para “{search.trim()}”.</>}
