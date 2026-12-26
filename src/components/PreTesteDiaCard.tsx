@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, ClipboardCheck, Link2, Loader2, Printer } from "lucide-react";
+import { Check, CheckCircle2, ClipboardCheck, Copy, Link2, Loader2, Printer } from "lucide-react";
+import { copiarTexto, gerarECopiarLink } from "@/lib/copiar-link";
 import { mintPreTesteLink, registrarConvitePreTeste, verificarPreTesteDia } from "@/lib/admin-operations.server";
 import { getQuestionBank, PRE_TESTE_IDS } from "@/data/questions";
 import { PRE_TESTE_TOTAL } from "@/lib/pre-teste";
@@ -22,6 +23,9 @@ export function PreTesteDiaCard() {
   const gerarLink = useServerFn(mintPreTesteLink);
   const [ehSuperAdmin, setEhSuperAdmin] = useState(false);
   const [linkGerado, setLinkGerado] = useState("");
+  const [linkCopiado, setLinkCopiado] = useState(false);
+  const [copiaFalhou, setCopiaFalhou] = useState(false);
+  const [gerandoLink, setGerandoLink] = useState(false);
   const [estado, setEstado] = useState<"carregando" | "disponivel" | "feito" | "erro">("carregando");
   const [codigo, setCodigo] = useState<string | null>(null);
   const [erro, setErro] = useState("");
@@ -75,16 +79,28 @@ export function PreTesteDiaCard() {
   // Enquanto confere também não mostra, para não piscar para ninguém.
   if (!ehSuperAdmin) return null;
 
+  // Um clique só: gera o link e já deixa copiado. Se o navegador
+  // barrar a cópia, o link aparece na tela para copiar na mão.
   async function gerarLinkIlimitado() {
-    setBusy(true); setErro("");
+    setGerandoLink(true); setErro(""); setLinkCopiado(false); setCopiaFalhou(false);
     try {
-      const r: any = await gerarLink();
-      const url = `${window.location.origin}/pre-teste/${r.codigo}`;
-      setLinkGerado(url);
-      try { await navigator.clipboard.writeText(url); } catch { /* link fica na tela */ }
+      const { link, copiado } = await gerarECopiarLink(async () => {
+        const r: any = await gerarLink();
+        return `${window.location.origin}/pre-teste/${r.codigo}`;
+      });
+      setLinkGerado(link);
+      setLinkCopiado(copiado);
+      setCopiaFalhou(!copiado);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível gerar o link.");
-    } finally { setBusy(false); }
+    } finally { setGerandoLink(false); }
+  }
+
+  async function copiarLinkGerado() {
+    if (!linkGerado) return;
+    const copiado = await copiarTexto(linkGerado);
+    setLinkCopiado(copiado);
+    setCopiaFalhou(!copiado);
   }
 
   // Prova escrita do pré-teste em PDF (30 questões sorteadas do banco
@@ -144,9 +160,10 @@ export function PreTesteDiaCard() {
           {ehSuperAdmin ? "Fazer pré-teste" : "Fazer meu pré-teste de hoje"}
         </button>
         {ehSuperAdmin && (
-          <button type="button" onClick={gerarLinkIlimitado} disabled={busy}
+          <button type="button" onClick={gerarLinkIlimitado} disabled={gerandoLink}
             className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-center text-xs font-semibold leading-tight disabled:opacity-60">
-            <Link2 className="h-3.5 w-3.5" /> Pegar link para mandar
+            {gerandoLink ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : linkCopiado ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+            {gerandoLink ? "Gerando…" : linkCopiado ? "Link copiado!" : "Link pré-teste"}
           </button>
         )}
         {ehSuperAdmin && !verComoUsuaria && (
@@ -165,10 +182,30 @@ export function PreTesteDiaCard() {
         )}
       </div>
       {avisoPdf && <p className="text-xs font-bold text-success">{avisoPdf}</p>}
-      {linkGerado && (
-        <p className="break-all rounded-xl border p-3 text-xs font-semibold">
-          Link copiado, é só colar e mandar: {linkGerado}
+      {linkGerado && linkCopiado && (
+        <p role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+          ✅ Link copiado — é só colar e mandar no individual.
         </p>
+      )}
+      {linkGerado && copiaFalhou && (
+        <div role="alert" className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3">
+          <p className="text-xs font-bold text-amber-700 dark:text-amber-300">
+            ⚠️ O navegador não deixou copiar sozinho. Toque em Copiar:
+          </p>
+          <div className="flex min-w-0 gap-2">
+            <input
+              value={linkGerado}
+              readOnly
+              onFocus={(e) => e.target.select()}
+              aria-label="Link do pré-teste"
+              className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-2 text-xs"
+            />
+            <button type="button" onClick={copiarLinkGerado}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg gradient-primary px-3 py-2 text-xs font-semibold text-primary-foreground">
+              <Copy className="h-3.5 w-3.5" /> Copiar
+            </button>
+          </div>
+        </div>
       )}
     </section>
   );
