@@ -44,8 +44,9 @@ export function useAcessoOferta(userId: string | undefined, accessReason: string
           material,
           preTeste: pago ? true
             : data.some((r: any) => r.recurso === "pre-teste" && String(r.origem ?? "").startsWith("excecao:")),
-          grupo: accessReason === "pago" ? recursos.has("grupo")
-            : data.some((r: any) => r.recurso === "grupo" && String(r.origem ?? "").startsWith("excecao:")),
+          // Grupo é só de quem pagou o item: exceção/sorteio nunca
+          // libera grupo no aplicativo (link só manual, pela Gleice).
+          grupo: accessReason === "pago" ? recursos.has("grupo") : false,
           // Combos: só psicotécnico não libera teórico e vice-versa;
           // material/kit (legado) mantém os dois, como hoje.
           psicotecnico: recursos.has("psicotecnico") || material,

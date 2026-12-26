@@ -1537,7 +1537,7 @@ function mensagemSorteio(nome: string, motivo: string): string {
   const primeiro = nome.trim().split(/\s+/)[0] || "aluna";
   return (
     `Oi, ${primeiro}! 🎉 Parabéns! Você ganhou o *kit completo da CNH Fora da Caixinha* por 30 dias, até ${fimSorteioLabel()} (${motivo.toLowerCase()}).\n\n` +
-    `✅ Seu acesso já está liberado: simulados e material/Feed. Aproveita ao máximo para estudar todos os dias!\n` +
+    `✅ Seu acesso já está liberado: simulados, material/Feed e pré-teste. Aproveita ao máximo para estudar todos os dias!\n` +
     `Qualquer dúvida, a gente está à disposição aqui. 💖\n\n` +
     `💬 O grupo de estudos não está incluso no prêmio. Se você quiser participar do grupo, que ajuda muito em todo o processo da primeira habilitação, o valor é *R$ 14,90* e pode fazer toda a diferença no seu estudo. Você quer que eu te mande o link para participar do grupo?\n\n` +
     `É só entrar na plataforma com seu e-mail/CPF e sua senha. Boa sorte na prova! 🚗💨`
@@ -3034,13 +3034,15 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   const [excTipo, setExcTipo] = useState<"sorteio_live" | "personalizada" | "outro">("sorteio_live");
   const [excDuracao, setExcDuracao] = useState("30 dias");
   const [excFimData, setExcFimData] = useState("");
-  const [excRecursos, setExcRecursos] = useState({ simulado: true, materialFeed: true, preTeste: false, grupo: false });
+  const [excRecursos, setExcRecursos] = useState({ simulado: true, materialFeed: true, preTeste: true, grupo: false });
   const [excValor, setExcValor] = useState("0,00");
   const [excMetodo, setExcMetodo] = useState<string>("");
   const [excConfirmou, setExcConfirmou] = useState(false);
   const abrirExcecao = (alvo: ProfileRow, tipo: "sorteio_live" | "personalizada" | "outro", duracao = "30 dias", motivo = "Vencedora do sorteio") => {
     setExcTipo(tipo); setExcDuracao(duracao); setExcFimData("");
-    setExcRecursos({ simulado: true, materialFeed: true, preTeste: false, grupo: false });
+    // Exceção/sorteio: pré-teste ligado por padrão, grupo sempre fora.
+    // Teste de 1 hora (outro) continua sem pré-teste.
+    setExcRecursos({ simulado: true, materialFeed: true, preTeste: tipo !== "outro", grupo: false });
     setExcValor("0,00"); setExcMetodo(""); setExcConfirmou(false);
     setSorteioMotivo(motivo);
     setSorteioMensagem(mensagemSorteio(alvo.display_name ?? "", motivo));
@@ -3936,7 +3938,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 <section className="rounded-xl border-2 border-primary/50 bg-primary/5 p-3 space-y-2 sm:col-span-2">
                   <h3 className="font-bold">🎁 Sorteio/presente — kit completo por 30 dias</h3>
                   <p className="text-xs text-muted-foreground">
-                    Para a sorteada da live: <strong>kit de 30 dias</strong> (simulado e material/Feed; sem grupo e sem pré-teste — os dois são só de quem pagou)
+                    Para a sorteada da live: <strong>kit de 30 dias</strong> (simulado, material/Feed e pré-teste; sem grupo — grupo é só de quem pagou, ou você manda o link manualmente)
                     por <strong>30 dias, até {fimSorteioLabel()}</strong>. <strong>Não é vitalício</strong> e{" "}
                     <strong>não registra venda</strong>. Quando acabar, o acesso fecha sozinho e ela volta para a oferta.
                   </p>
@@ -3945,7 +3947,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                     <Button variant="outline" onClick={() => abrirExcecao(acessoTarget, "personalizada", "3 dias", "Exceção personalizada")}>Exceção personalizada</Button>
                     <Button variant="outline" onClick={() => abrirExcecao(acessoTarget, "outro", "1 hora", "Teste de 1 hora")}>Teste de 1 hora</Button>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">Mesma tela: duração 1 hora a 1 ano/outra data, interruptores e valor menor pago registrado como exceção (não vira venda). Grupo/pré-teste nascem desligados.</p>
+                  <p className="text-[11px] text-muted-foreground">Mesma tela: duração 1 hora a 1 ano/outra data, interruptores e valor menor pago registrado como exceção (não vira venda). Pré-teste nasce ligado na exceção; grupo nunca entra por aqui.</p>
                 </section>
 
                 <section className="rounded-xl border border-warning/40 bg-warning/5 p-3 space-y-2">
@@ -4068,7 +4070,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
             <div className="space-y-4">
               <div className="rounded-xl border-2 border-primary/50 bg-primary/5 p-3 text-sm space-y-1">
                 <p><strong>Pessoa:</strong> {sorteioTarget.display_name ?? sorteioTarget.email}</p>
-                <p><strong>Libera:</strong> {[excRecursos.simulado && "simulado", excRecursos.materialFeed && "material/Feed", excRecursos.preTeste && "pré-teste", excRecursos.grupo && "grupo"].filter(Boolean).join(" + ") || "nada ligado"} por <strong>{excDuracao === "outra" ? (excFimData ? `até ${new Date(excFimData).toLocaleString("pt-BR")}` : "outra data") : excDuracao}</strong>. Grupo/pré-teste padrão desligados (só quem pagou o item); grupo opcional do sorteio é R$ 14,90 perguntando se quer o link.</p>
+                <p><strong>Libera:</strong> {[excRecursos.simulado && "simulado", excRecursos.materialFeed && "material/Feed", excRecursos.preTeste && "pré-teste", excRecursos.grupo && "grupo"].filter(Boolean).join(" + ") || "nada ligado"} por <strong>{excDuracao === "outra" ? (excFimData ? `até ${new Date(excFimData).toLocaleString("pt-BR")}` : "outra data") : excDuracao}</strong>. Pré-teste liberado na exceção; grupo não entra pelo aplicativo (só quem pagou o item, ou você manda o link manualmente depois de conversar).</p>
                 <p><strong>Pagamento:</strong> {resumoPagamentoExcecao({ valorPagoCentavos: Math.round((parseFloat(excValor.replace(".", "").replace(",", ".")) || 0) * 100), metodo: (excMetodo || null) as MetodoPagamentoExcecao | null })}</p>
                 <p><strong>Não é vitalício</strong> e <strong>não registra venda</strong>. Ao vencer, o acesso fecha sozinho.</p>
                 {isPaid(sorteioTarget) && (
@@ -4089,18 +4091,18 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 <div>
                   <Label>O que entra</Label>
                   <div className="mt-1 flex flex-wrap gap-3 text-sm">
-                    {([["simulado", "Simulado"], ["materialFeed", "Material/Feed"], ["preTeste", "Pré-teste"], ["grupo", "Grupo"]] as const).map(([k, rotulo]) => (
-                      <label key={k} className="flex items-center gap-1.5">
-                        <input type="checkbox" checked={excRecursos[k]} onChange={(e) => { setExcRecursos({ ...excRecursos, [k]: e.target.checked }); setExcConfirmou(false); }} className="h-4 w-4" /> {rotulo}
+                    {([["simulado", "Simulado"], ["materialFeed", "Material/Feed"], ["preTeste", "Pré-teste"], ["grupo", "Grupo (só quem pagou/manual seu)"]] as const).map(([k, rotulo]) => (
+                      <label key={k} className={`flex items-center gap-1.5 ${k === "grupo" ? "opacity-60" : ""}`}>
+                        <input type="checkbox" checked={k === "grupo" ? false : excRecursos[k]} disabled={k === "grupo"} onChange={(e) => { setExcRecursos({ ...excRecursos, [k]: e.target.checked }); setExcConfirmou(false); }} className="h-4 w-4" /> {rotulo}
                       </label>
                     ))}
-                    <Button type="button" size="sm" variant="outline" onClick={() => { setExcRecursos({ simulado: true, materialFeed: true, preTeste: true, grupo: true }); setExcConfirmou(false); }}>TUDO</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => { setExcRecursos({ simulado: true, materialFeed: true, preTeste: true, grupo: false }); setExcConfirmou(false); }}>TUDO</Button>
                   </div>
                 </div>
-                {(excRecursos.grupo || excRecursos.preTeste) && (
+                {excRecursos.grupo && (
                   <label className="flex items-start gap-2 text-sm font-semibold text-destructive">
                     <input type="checkbox" checked={excConfirmou} onChange={(e) => setExcConfirmou(e.target.checked)} className="mt-1 h-4 w-4" />
-                    Confirmo liberar grupo/pré-teste mesmo sem compra do item (fica registrado)
+                    Confirmo liberar grupo mesmo sem compra do item (fica registrado)
                   </label>
                 )}
                 <div className="grid grid-cols-2 gap-2">
@@ -4149,7 +4151,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
 
               <DialogFooter className="gap-2 sm:gap-2">
                 <Button variant="outline" disabled={sorteioLoading} onClick={() => setSorteioTarget(null)}>Cancelar, não mexer</Button>
-                <Button disabled={sorteioLoading || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim()) || ((excRecursos.grupo || excRecursos.preTeste) && !excConfirmou) || (excDuracao === "outra" && !excFimData)} onClick={async () => {
+                <Button disabled={sorteioLoading || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim()) || (excRecursos.grupo && !excConfirmou) || (excDuracao === "outra" && !excFimData)} onClick={async () => {
                   setSorteioLoading(true);
                   try {
                     const { concederSorteioKit30 } = await import("@/lib/admin-sorteio.server");
@@ -4165,7 +4167,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                         mensagem: sorteioMensagem,
                         enviarMensagem: sorteioEnviar,
                         fimIso: fimExc?.toISOString(),
-                        recursos: [excRecursos.simulado && "simulado", excRecursos.materialFeed && "feed", excRecursos.materialFeed && "material", excRecursos.preTeste && "pre-teste", excRecursos.grupo && "grupo"].filter(Boolean) as string[],
+                        recursos: [excRecursos.simulado && "simulado", excRecursos.materialFeed && "feed", excRecursos.materialFeed && "material", excRecursos.preTeste && "pre-teste"].filter(Boolean) as string[],
                         valorPagoCentavos: valorCentavos,
                         metodoPagamento: excMetodo || null,
                         confirmouSemPagamento: excConfirmou,

@@ -1,15 +1,16 @@
 // Tipos de liberação do simulado — desenho em prévia (2026-12-22).
 // EXCEÇÃO e PERSONALIZADA são a MESMA tela e a MESMA regra: uma tela só
 // ("Liberar exceção"), com duração e interruptores. O sorteio é só um atalho
-// que já preenche essa tela: 30 dias, simulado + material ligados, grupo e
-// pré-teste desligados. Mudar duração/interruptor na mesma tela = personalizada,
+// que já preenche essa tela: 30 dias, simulado + material + pré-teste
+// ligados e grupo desligado. Mudar duração/interruptor na mesma tela = personalizada,
 // sem trocar de fluxo nem de validação.
 // Exceção pode ser paga mais barata: registra valor pago + método, mas continua
 // EXCEÇÃO — não vira venda normal, não entra no total de vendas e pagar menos
-// NÃO liga grupo/pré-teste (nascem desligados; só interruptor de propósito).
-// Regra padrão: grupo e pré-teste são de quem pagou E comprou o item que
-// inclui. Exceção nasce sem os dois; ligar de propósito pede confirmação e
-// registro. Nunca rebaixar quem já pagou.
+// NÃO liga grupo (grupo é só de quem pagou o item; ganhador de live/exceção
+// entra no grupo só se a Gleice mandar o link manualmente, fora do aplicativo).
+// Pré-teste fica liberado na exceção/sorteio (regra dela, 2026-12-25; mais
+// para frente ela talvez cobre à parte dessas pessoas, hoje não).
+// Nunca rebaixar quem já pagou.
 
 export type TipoLiberacao =
   | "excecao" // sorteio/live E personalizada: mesma tela, mesma regra
@@ -70,19 +71,20 @@ export const DURACOES_EXCECAO: { rotulo: string; duracao: DuracaoLiberacao }[] =
   // "Outra data": a tela pede data/hora de fim e monta { tipo: "ate", fimIso }.
 ];
 
-/** Padrão da exceção/personalizada: estudo ligado, grupo e pré-teste fora. */
+/** Padrão da exceção/personalizada: estudo + pré-teste ligados, grupo fora. */
 export const RECURSOS_PADRAO_EXCECAO: RecursosLiberacao = {
   simulado: true,
   materialFeed: true,
-  preTeste: false,
+  preTeste: true,
   grupo: false,
 };
 
+/** "TUDO" da exceção: tudo do estudo, grupo nunca (só quem pagou/manual dela). */
 export const TUDO_LIGADO: RecursosLiberacao = {
   simulado: true,
   materialFeed: true,
   preTeste: true,
-  grupo: true,
+  grupo: false,
 };
 
 export type PresetLiberacao = {
@@ -96,10 +98,10 @@ export type PresetLiberacao = {
 
 export const PRESETS: PresetLiberacao[] = [
   {
-    // Atalho da mesma tela de exceção: preenche 30 dias + padrão sem
-    // grupo/pré-teste. Ela pode mudar duração/interruptores ali mesmo.
+    // Atalho da mesma tela de exceção: preenche 30 dias + padrão com
+    // pré-teste e sem grupo. Ela pode mudar duração/interruptores ali mesmo.
     tipo: "excecao",
-    rotulo: "Exceção — sorteio/live (atalho: 30 dias, sem grupo e sem pré-teste; pode registrar valor menor pago)",
+    rotulo: "Exceção — sorteio/live (atalho: 30 dias, com pré-teste e sem grupo; pode registrar valor menor pago)",
     duracao: { tipo: "dias", dias: 30 },
     recursos: RECURSOS_PADRAO_EXCECAO,
     viraVenda: false,
@@ -122,7 +124,7 @@ export const PRESETS: PresetLiberacao[] = [
     tipo: "teste_1h",
     rotulo: "Teste de 1 hora (sem grupo e sem pré-teste)",
     duracao: { tipo: "horas", horas: 1 },
-    recursos: RECURSOS_PADRAO_EXCECAO,
+    recursos: { ...RECURSOS_PADRAO_EXCECAO, preTeste: false },
     viraVenda: false,
   },
 ];
@@ -176,7 +178,7 @@ export function motivoRecusaLiberacao(
 
 /**
  * Estado inicial da tela única de exceção. Sorteio/live abre preenchido
- * (30 dias, sem grupo/pré-teste); personalizada abre no mesmo padrão e ela
+ * (30 dias, com pré-teste e sem grupo); personalizada abre no mesmo padrão e ela
  * ajusta duração/interruptores na mesma tela. Mesma validação nos dois.
  */
 export function estadoInicialExcecao(motivo: MotivoExcecao = "sorteio_live") {
@@ -225,15 +227,16 @@ export function resumoPagamentoExcecao(p: PagamentoExcecao): string {
 }
 
 /**
- * Grupo/pré-teste na exceção/teste só com interruptor ligado de propósito —
- * pede confirmação escrita e registra quem/motivo/fim. Vale igual para
- * sorteio e personalizada, e mesmo se a exceção foi paga mais barata:
- * pagar menos não é comprar o item que inclui grupo/pré-teste.
+ * Grupo na exceção/teste nunca entra pelo aplicativo (só quem pagou o
+ * item, ou link manual da Gleice fora daqui). Se algum fluxo tentar ligar
+ * o grupo sem pagamento, pede confirmação escrita e registra
+ * quem/motivo/fim. Pré-teste na exceção está liberado e não pede
+ * confirmação (regra dela, 2026-12-25).
  */
 export function precisaConfirmarSemPagamento(
   tipo: TipoLiberacao,
   recursos: RecursosLiberacao,
 ): boolean {
   const pago = tipo === "pago_pix_plataforma" || tipo === "pago_whatsapp_manual";
-  return !pago && (recursos.grupo || recursos.preTeste);
+  return !pago && recursos.grupo;
 }

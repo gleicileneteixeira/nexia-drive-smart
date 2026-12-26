@@ -2249,11 +2249,10 @@ export const sendViperConnectWelcome = createServerFn({ method: "POST" })
   });
 
 /**
- * Pré-teste e grupo são só para quem PAGOU (regra dela, 2026-12-21).
- * Sorteio/live é a exceção: kit 30 dias sem link do grupo e sem
- * pré-teste pelo link. Super admin sempre pode (ilimitado).
- * Pago legado sem entitlements mantém; com entitlements, precisa
- * ter comprado material/pré-teste (acesso conforme o kit comprado).
+ * Pré-teste: quem pagou pode, e ganhador de live/exceção sem pagamento
+ * também pode quando a liberação registrou o recurso (regra dela,
+ * 2026-12-25). Grupo continua só de quem pagou o item (podeGrupoPago).
+ * Super admin sempre pode (ilimitado).
  */
 async function podePreTestePago(supabaseAdmin: any, userId: string | null | undefined): Promise<boolean> {
   if (!userId) return false;
@@ -2266,7 +2265,7 @@ async function podePreTestePago(supabaseAdmin: any, userId: string | null | unde
   // Pagou destrava o pré-teste (regra dela, 2026-12-22): perfil
   // "pago" OU compra concluída, mesmo com entitlement parcial
   // (só simulado/teórico) ou perfil ainda não marcado "pago".
-  // Sorteio/manual sem compra continua sem pré-teste.
+  // Sorteio/manual sem compra: vale o entitlement de exceção abaixo.
   const { data: txPaga } = await supabaseAdmin
     .from("pix_transactions").select("id").eq("user_id", userId).eq("status", "CONCLUIDA").limit(1);
   const pago = profile.access_reason === "pago" || Boolean(txPaga && txPaga.length > 0);
@@ -2279,7 +2278,7 @@ async function podePreTestePago(supabaseAdmin: any, userId: string | null | unde
   if (profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
   const { data: ents } = await supabaseAdmin
     .from("user_entitlements").select("recurso, origem").eq("user_id", userId);
-  // Só exceção personalizada registrada com interruptor ligado de propósito.
+  // Exceção/sorteio registrado com pré-teste ligado (padrão desde 2026-12-25).
   return (ents ?? []).some((e: any) => e.recurso === "pre-teste" && String(e.origem ?? "").startsWith("excecao:"));
 }
 
@@ -2302,7 +2301,9 @@ async function podeGrupoPago(supabaseAdmin: any, userId: string | null | undefin
   const { data: ents, error } = await supabaseAdmin
     .from("user_entitlements").select("recurso, origem").eq("user_id", userId);
   if (profile.access_reason !== "pago") {
-    return (ents ?? []).some((e: any) => e.recurso === "grupo" && String(e.origem ?? "").startsWith("excecao:"));
+    // Grupo nunca por exceção/sorteio/manual: só quem pagou o item,
+    // ou a Gleice mandando o link manualmente fora do aplicativo.
+    return false;
   }
   if (error || !ents || ents.length === 0) return true; // legado pago
   return ents.some((e: any) => e.recurso === "grupo");
@@ -2325,8 +2326,9 @@ export const obterLinkGrupoInicio = createServerFn({ method: "POST" })
   });
 
 /**
- * Liberação manual/sorteio/campanha/interno nunca libera grupo nem
- * pré-teste e nunca rebaixa quem pagou. Usado por activate/release.
+ * Liberação manual/sorteio/campanha/interno nunca libera grupo e nunca
+ * rebaixa quem pagou. Pré-teste já liberado por exceção não é tirado
+ * aqui (regra dela, 2026-12-25). Usado por activate/release.
  */
 async function travarGrupoPreTesteManual(supabaseAdmin: any, userId: string, reason?: string | null) {
   if (reason === "pago") return;
@@ -2343,7 +2345,7 @@ async function travarGrupoPreTesteManual(supabaseAdmin: any, userId: string, rea
   }
   const { error } = await supabaseAdmin
     .from("user_entitlements").delete()
-    .eq("user_id", userId).in("recurso", ["grupo", "pre-teste"]);
+    .eq("user_id", userId).in("recurso", ["grupo"]);
   if (error && !/user_entitlements|relation|schema cache/i.test(error.message)) {
     throw new Error(error.message);
   }
