@@ -60,7 +60,7 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/cadastro" });
+      if (data.session) navigate({ to: "/cadastro", search: { mode: "login" } });
     });
   }, [navigate]);
 
@@ -183,37 +183,47 @@ function AuthPage() {
             error.code === "invalid_grant";
 
           if (isInvalidCredentials) {
-            try {
-              const { recordFailedLoginAttempt } = await import("@/lib/admin-operations.server");
-              const res = await recordFailedLoginAttempt({ data: { input: loginEmail } });
-              if (res.blocked) {
-                throw new Error("Usuário bloqueado por excesso de tentativas de login incorretas. Redefina sua senha ou entre em contato com o suporte.");
-              } else {
-                const remaining = 3 - res.attempts;
-                throw new Error(`E-mail/CPF ou senha incorretos. Você tem mais ${remaining} tentativa${remaining > 1 ? "s" : ""}.`);
-              }
-            } catch (blockErr) {
-              console.error("Erro ao gravar tentativa de login:", blockErr);
-              if (blockErr instanceof Error) {
-                throw blockErr;
-              }
-            }
-
-            setLoading(false);
+            // Só vai para o cadastro se a conta NÃO existir depois de tentar.
+            let contaExiste: boolean | null = null;
             try {
               const { checkLegacyAccessSecure } = await import("@/lib/admin-operations.server");
               const status = await checkLegacyAccessSecure({ data: { input: email } });
-
               if (status.found && status.isMigratedUser && (status.needsNewPassword ?? status.needsFirstAccess)) {
                 setLegacyEmail(status.userEmail);
                 setLegacyPassword("");
                 setLegacyConfirmPassword("");
                 setLegacyUserModal(true);
+                setLoading(false);
                 return;
               }
+              if (status.found) contaExiste = true;
             } catch (checkErr) {
-              console.error("Erro ao verificar status de migração:", checkErr);
+              console.error("Erro ao verificar conta existente:", checkErr);
             }
+            if (contaExiste === null) {
+              try {
+                const { checkIfEmailExists } = await import("@/lib/admin-operations.server");
+                const { exists } = await checkIfEmailExists({ data: { email: loginEmail } });
+                contaExiste = exists;
+              } catch (checkErr) {
+                console.error("Erro ao verificar email existente:", checkErr);
+              }
+            }
+            if (contaExiste === false) {
+              const msg = "Não encontramos nenhum cadastro com este e-mail/CPF. Preencha seus dados abaixo para criar sua conta!";
+              toast.info(msg, { duration: 6000 });
+              setErrorMsg(msg);
+              if (!email.includes("@")) setEmail("");
+              setPassword("");
+              setMode("signup");
+              setLoading(false);
+              return;
+            }
+            const { recordFailedLoginAttempt } = await import("@/lib/admin-operations.server");
+            const res = await recordFailedLoginAttempt({ data: { input: loginEmail } });
+            throw new Error(res.blocked
+              ? "Usuário bloqueado por excesso de tentativas de login incorretas. Redefina sua senha ou entre em contato com o suporte."
+              : `E-mail/CPF ou senha incorretos. Você tem mais ${Math.max(0, 3 - res.attempts)} tentativa${3 - res.attempts > 1 ? "s" : ""}.`);
           }
           throw error;
         }
@@ -232,7 +242,7 @@ function AuthPage() {
         toast.success("Bem-vinda(o) de volta!");
         // Pós-login: vai p/ /cadastro, que encaminha sozinho p/ /app (perfil
         // ok) ou /checkout (expirado). Sem isso a tela ficava estática.
-        navigate({ to: "/cadastro", replace: true });
+        navigate({ to: "/cadastro", search: { mode: "login" }, replace: true });
       }
     } catch (err) {
       const msg = String(err instanceof Error ? (err.message || "") : err);
