@@ -1716,7 +1716,7 @@ function EditUserModal({ user, onClose, onSaved }: { user: ProfileRow; onClose: 
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div className="bg-card rounded-2xl max-w-md w-full shadow-xl border max-h-[92dvh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <h3 className="font-display font-bold text-lg px-6 pt-6 pb-3 shrink-0">Editar usuário</h3>
         <div className="space-y-3 px-6 pb-4 overflow-y-auto flex-1 min-h-0">
@@ -2279,7 +2279,7 @@ function SimuladoPreviewModal({ q: original, onClose }: { q: Question; onClose: 
   const incMeta = INCIDENCE_META[q.incidence];
 
   return (
-    <div className="fixed inset-0 z-50 flex bg-background p-4 overflow-y-auto" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex bg-background p-4 overflow-y-auto" onClick={onClose}>
       <div className="bg-card rounded-2xl md:rounded-3xl p-4 md:p-5 max-w-2xl w-full shadow-xl border max-h-fit md:max-h-[92vh] md:overflow-y-auto relative m-auto" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} aria-label="Fechar" className="absolute top-3 right-3 inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors">
           <X className="h-4 w-4" />
@@ -3686,7 +3686,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
         />
       )}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setDeleteTarget(null)}>
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40" onClick={() => setDeleteTarget(null)}>
           <div className="bg-card rounded-2xl p-6 max-w-sm w-full mx-4 shadow-xl border" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-display font-bold text-lg mb-2 text-destructive">Excluir usuário</h3>
             <p className="text-sm text-muted-foreground mb-1">

@@ -1044,7 +1044,7 @@ export function AppShell() {
 
         {/* Main Content — o simulado gerencia o próprio espaço (altura fixa). */}
         <main
-          className={`flex-1 min-w-0 ${esconderChromeCelular ? "pb-0 lg:pb-[calc(7.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(7.5rem+env(safe-area-inset-bottom))]"}`}
+          className={`flex-1 min-w-0 ${esconderChromeCelular ? "pb-0 lg:pb-[calc(5.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(5.5rem+env(safe-area-inset-bottom))]"}`}
         >
           {isPublicPage ? (
             <Outlet />
