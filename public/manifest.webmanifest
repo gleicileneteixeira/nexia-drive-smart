@@ -4,13 +4,13 @@
   "display": "standalone",
   "icons": [
     {
-      "src": "/icons/icon.svg",
+      "src": "/icons/icon.svg?v=20261226-favicon-inteira",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable.svg",
+      "src": "/icons/icon-maskable.svg?v=20261226-favicon-inteira",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
@@ -19,7 +19,7 @@
   "id": "/",
   "lang": "pt-BR",
   "name": "Kit Minha Primeira Habilitação — CNH Fora da Caixinha",
-  "orientation": "portrait",
+  "orientation": "any",
   "scope": "/",
   "short_name": "Minha Primeira Habilitação",
   "start_url": "/?source=pwa",

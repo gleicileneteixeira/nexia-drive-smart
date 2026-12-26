@@ -115,10 +115,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:image", content: "https://nexia-drive-simulado.vercel.app/api/og-image" },
     ],
     links: [
-      { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-      { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/icons/icon.svg" },
-      { rel: "apple-touch-icon", href: "/icons/icon.svg" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=20261226-girar-psicotecnico" },
+      { rel: "icon", type: "image/svg+xml", sizes: "192x192", href: "/favicon.svg?v=20261226-favicon-inteira" },
+      { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/icons/icon.svg?v=20261226-favicon-inteira" },
+      { rel: "apple-touch-icon", href: "/icons/icon.svg?v=20261226-favicon-inteira" },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       {
