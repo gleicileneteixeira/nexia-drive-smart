@@ -189,8 +189,13 @@ function ModuleHub({
   acessoCompleto?: boolean;
 }) {
   const { profile } = useAuth();
+  // pb-20 no celular/tablet: faixa livre no fim da inicial para o
+  // ranking (último cartão) rolar inteiro acima do carrinho de dicas,
+  // que fica encostado na barra de baixo, perto da casinha — sem
+  // tampar nome nem fração de ninguém. No computador o carrinho já
+  // fica no canto (bottom-6) e o respiro volta ao normal.
   return (
-    <div className="relative mx-auto max-w-5xl space-y-5 px-4 py-4 text-center sm:py-6 md:space-y-6 md:py-8">
+    <div className="relative mx-auto max-w-5xl space-y-5 px-4 pt-4 pb-20 text-center sm:pt-6 md:space-y-6 md:pt-8 lg:pb-8">
       <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-48 w-full max-w-3xl -translate-x-1/2">
         <div className="absolute left-[20%] top-0 h-40 w-40 rounded-full bg-primary/15 blur-[80px]" />
         <div className="absolute right-[20%] top-8 h-36 w-36 rounded-full bg-success/10 blur-[70px]" />

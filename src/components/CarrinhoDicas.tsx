@@ -1326,7 +1326,13 @@ export function CarrinhoDicas() {
         .carrinho-reaparece { animation: carrinho-reaparece 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
       `}</style>
 
-      {/* Carrinho flutuante — canto inferior esquerdo; dirige até o meio */}
+      {/* Carrinho flutuante — canto inferior esquerdo; dirige até o meio.
+          Celular/tablet: encostado logo acima da barra de baixo, pertinho
+          da casinha do Início (bottom 4.5rem = 72px; a cápsula da barra
+          termina a ~68px do fundo e fica por cima dele, z-80 > z-30, então
+          a casinha nunca fica tampada). Antes era bottom-24 (96px) e ele
+          ficava em cima do ranking, tampando nome de quem estava ali.
+          Computador: bottom-6, como já estava. */}
       <button
         key={reaparece}
         ref={botaoRef}
@@ -1345,7 +1351,7 @@ export function CarrinhoDicas() {
               ? "transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease"
               : undefined,
         }}
-        className={`fixed bottom-24 left-3 lg:bottom-6 lg:left-6 flex h-20 w-24 items-end justify-center cursor-pointer ${
+        className={`fixed bottom-[4.5rem] left-3 lg:bottom-6 lg:left-6 flex h-20 w-24 items-end justify-center cursor-pointer ${
           fase === "indo"
             ? "z-[70]"
             : fase === "atras"
