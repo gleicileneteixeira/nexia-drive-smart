@@ -381,12 +381,15 @@ export interface AcessoNav {
   material: boolean;
   preTeste: boolean;
   grupo: boolean;
+  psicotecnico: boolean;
+  teorico: boolean;
 }
 
 // Botões visíveis só do que a pessoa pagou (regra dela, 2026-12-18):
 // - só simulado = Início e Simulador (geral/categorias e o hub de
 //   Placas dentro dele); os outros botões ficam ocultos;
-// - material/feed libera aulas, psicotécnico/joguinhos, Feed, carrinho
+// - psicotécnico só de quem comprou psicotécnico/kit; teórico só
+//   de quem comprou teórico/kit; material/feed libera aulas, Feed, carrinho
 //   de dicas, infrações, direção prática, turbo e conquistas;
 // - pré-teste e grupo não têm botão no menu (pop-up, já com trava);
 // - super admin e legado chegam com tudo true e veem todos os botões;
@@ -394,7 +397,6 @@ export interface AcessoNav {
 //   para não piscar botão que a pessoa não comprou.
 const ITENS_MATERIAL = new Set([
   "teorico", // Aulas da teoria (na sidebar)
-  "psicotecnico",
   "galerias", // Feed
   "carrinho-dicas",
   "pratico",
@@ -409,6 +411,7 @@ export function itemVisivelNoMenu(id: string, acesso: AcessoNav): boolean {
   // "inicio" nunca some: quem está dentro sempre pode voltar ao hub,
   // mesmo comprando só o simulador ou enquanto o acesso carrega.
   if (id === "inicio") return true;
+  if (id === "psicotecnico") return !acesso.carregando && acesso.psicotecnico;
   if (ITENS_MATERIAL.has(id)) return !acesso.carregando && acesso.material;
   // Simulador/eixos só para quem comprou o simulador (carregando
   // mantém visível: é o item base de todo pacote pago). Placas não tem
@@ -434,8 +437,8 @@ export function filtrarTabBarPorAcesso(
 ): NavItem[] {
   // Na barra inferior, "teorico" é a porta do simulado por categoria
   // (não as aulas): fica para quem pagou só o simulado.
-  return items.filter(
-    (i) => i.id === "teorico" || itemVisivelNoMenu(i.id, acesso),
+  return items.filter((i) =>
+    i.id === "teorico" ? !acesso.carregando && acesso.teorico : itemVisivelNoMenu(i.id, acesso),
   );
 }
 

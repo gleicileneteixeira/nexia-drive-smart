@@ -182,7 +182,7 @@ export async function confirmarPagamentoCartao(txid: string): Promise<ResultadoC
       try {
         const { itensDoPlanType } = await import("@/lib/oferta-servidor.server");
         const itens = itensDoPlanType(tx.plan_type);
-        if (!itens.includes("kit") && !itens.includes("grupo")) return;
+        if (!itens.includes("kit") && !itens.includes("grupo") && !itens.includes("grupo-preteste")) return;
         const viper = await import("@/lib/viperconnect");
         if (typeof viper.sendPixWelcomeForUser === "function") {
           await viper.sendPixWelcomeForUser(tx.user_id);

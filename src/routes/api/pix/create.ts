@@ -74,10 +74,12 @@ export const Route = createFileRoute("/api/pix/create")({
                 }
               }
               if (Array.isArray(itens) && itens.length) {
-                const { lerOfertaServidor, calcularPedido, planTypeOferta } =
+                const { lerOfertaServidor, calcularPedido, planTypeOferta, lerPresenteOferta } =
                   await import("@/lib/oferta-servidor.server");
                 const { cfg, cupom: cupomCfg } = await lerOfertaServidor();
-                pedido = calcularPedido(itens, profile.created_at, cfg, cupomCfg, cupom);
+                // Segunda chance do presente também vale na cobrança,
+                // sempre pelo registro do servidor.
+                pedido = calcularPedido(itens, profile.created_at, cfg, cupomCfg, cupom, await lerPresenteOferta(userId));
                 if (!pedido) {
                   return new Response(JSON.stringify({ error: "Oferta não disponível para este cadastro. Recarregue a página." }), {
                     status: 400, headers: { "Content-Type": "application/json" },

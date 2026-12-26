@@ -103,7 +103,7 @@ function DashboardGate() {
 
   return (
     <>
-      <DashboardController temMaterial={acesso.material} acessoCompleto={acesso.grupo && acesso.material} />
+      <DashboardController temMaterial={acesso.material} temPsicotecnico={acesso.psicotecnico} temTeorico={acesso.teorico} acessoCompleto={acesso.grupo && acesso.material && acesso.psicotecnico && acesso.teorico} />
       {user && profile && profile.status === "ativo" && profile.access_reason === "pago" && !appDecidido && (
         <InstalarAppPrimeiroAcesso userId={user.id} onDecidido={() => setAppDecidido(true)} />
       )}
@@ -123,7 +123,7 @@ function DashboardGate() {
   );
 }
 
-function DashboardController({ temMaterial, acessoCompleto = true }: { temMaterial: boolean; acessoCompleto?: boolean }) {
+function DashboardController({ temMaterial, temPsicotecnico, temTeorico, acessoCompleto = true }: { temMaterial: boolean; temPsicotecnico: boolean; temTeorico: boolean; acessoCompleto?: boolean }) {
   const [activeModule, setActiveModule] = useState<"hub" | "teorico" | "psicotecnico" | "direcao">(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("nexia:active_module");
@@ -151,9 +151,15 @@ function DashboardController({ temMaterial, acessoCompleto = true }: { temMateri
     window.dispatchEvent(new Event("nexia:active_module:change"));
   };
 
-  const moduloVisivel = temMaterial || activeModule === "hub" || activeModule === "teorico"
-    ? activeModule
-    : "teorico";
+  // Acesso só do comprado: só psicotécnico não cai no teórico e
+  // vice-versa; categoria não comprada volta para o hub.
+  const moduloVisivel =
+    activeModule === "hub" ||
+    (activeModule === "teorico" && temTeorico) ||
+    (activeModule === "psicotecnico" && temPsicotecnico) ||
+    (activeModule === "direcao" && temMaterial)
+      ? activeModule
+      : "hub";
   return (
     <AnimatePresence mode="wait">
       {moduloVisivel === "hub" ? (

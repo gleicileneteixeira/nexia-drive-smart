@@ -2249,7 +2249,7 @@ export const sendViperConnectWelcome = createServerFn({ method: "POST" })
   });
 
 /**
- * Pré-teste liberado na conta: quem pagou, ou pessoa para quem a
+ * Pré-teste liberado na conta: quem comprou pré-teste/kit, ou pessoa para quem a
  * Gleice ligou o interruptor via exceção (entitlement registrado).
  * Ganhador de live/exceção NÃO ganha automático (correção dela,
  * 2026-12-25 à noite). O link de 24h que ela manda é o terceiro
@@ -2272,17 +2272,18 @@ async function podePreTestePago(supabaseAdmin: any, userId: string | null | unde
   const { data: txPaga } = await supabaseAdmin
     .from("pix_transactions").select("id").eq("user_id", userId).eq("status", "CONCLUIDA").limit(1);
   const pago = profile.access_reason === "pago" || Boolean(txPaga && txPaga.length > 0);
-  if (pago) {
-    if (profile.status === "bloqueado") return false;
-    if (profile.access_reason === "pago" && profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
-    return true;
-  }
-  if (profile.status !== "ativo") return false;
-  if (profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
-  const { data: ents } = await supabaseAdmin
+  if (profile.status === "bloqueado") return false;
+  if (profile.expires_at && new Date(profile.expires_at) <= new Date() && profile.access_reason !== "pago") return false;
+  if (profile.access_reason === "pago" && profile.expires_at && new Date(profile.expires_at) <= new Date()) return false;
+  const { data: ents, error } = await supabaseAdmin
     .from("user_entitlements").select("recurso, origem").eq("user_id", userId);
-  // Só exceção com pré-teste ligado de propósito para esta pessoa.
-  return (ents ?? []).some((e: any) => e.recurso === "pre-teste" && String(e.origem ?? "").startsWith("excecao:"));
+  // Legado pago sem entitlements mantém tudo. Com entitlements, só
+  // quem comprou pré-teste/kit ou exceção ligada por ela; material
+  // ou simulado sozinhos não liberam pré-teste escondido, e
+  // registro antigo vindo do item material não conta.
+  if (pago && (error || !ents || ents.length === 0)) return profile.access_reason === "pago";
+  if (!pago && profile.status !== "ativo") return false;
+  return (ents ?? []).some((e: any) => e.recurso === "pre-teste" && !String(e.origem ?? "").includes("material"));
 }
 
 /**

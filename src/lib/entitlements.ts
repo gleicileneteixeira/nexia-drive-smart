@@ -17,10 +17,10 @@ export function useAcessoOferta(userId: string | undefined, accessReason: string
       return;
     }
     let cancelado = false;
-    // Pagou destrava o pré-teste (regra dela, 2026-12-22): perfil
-    // "pago" OU compra concluída, mesmo se o entitlement gravado
-    // ficou parcial (só simulado/teórico) e mesmo se o perfil ainda
-    // não virou "pago". Sorteio/manual sem compra: cadeado continua.
+    // Acesso só do comprado (regra dela, 2026-12-26): pré-teste só
+    // de quem comprou pré-teste/kit ou exceção ligada por ela;
+    // material/simulado sozinhos NÃO liberam pré-teste escondido.
+    // Legado pago sem entitlements mantém tudo, como antes.
     Promise.all([
       supabase.from("user_entitlements").select("recurso, origem").eq("user_id", userId),
       supabase.from("pix_transactions").select("id").eq("user_id", userId).eq("status", "CONCLUIDA").limit(1),
@@ -34,23 +34,31 @@ export function useAcessoOferta(userId: string | undefined, accessReason: string
           return;
         }
         const recursos = new Set(data.map((r: any) => r.recurso));
-        // Acesso por item comprado: só simulador = só simulador;
-        // material libera feed + pré-teste + placas/psicotécnico.
+        const origemDe = (recurso: string) => data.filter((r: any) => r.recurso === recurso).map((r: any) => String(r.origem ?? ""));
+        // Material de apoio libera só Sala de Aula/Feed. Não libera
+        // pré-teste nem o outro simulado escondido.
         const material = recursos.has("material") || recursos.has("feed");
+        // Exceção/sorteio com simulado ligado é o kit de estudo dela:
+        // mantém teórico + psicotécnico, sem grupo automático.
+        const simuladoExcecao = origemDe("simulado").some((o) => o.startsWith("excecao:"));
+        const teorico = recursos.has("teorico") || recursos.has("simulado");
         setAcesso({
           carregando: false,
-          simulado: recursos.has("simulado"),
+          simulado: teorico,
           feed: material,
           material,
-          preTeste: pago ? true
-            : data.some((r: any) => r.recurso === "pre-teste" && String(r.origem ?? "").startsWith("excecao:")),
-          // Grupo é só de quem pagou o item: exceção/sorteio nunca
-          // libera grupo no aplicativo (link só manual, pela Gleice).
-          grupo: accessReason === "pago" ? recursos.has("grupo") : false,
-          // Combos: só psicotécnico não libera teórico e vice-versa;
-          // material/kit (legado) mantém os dois, como hoje.
-          psicotecnico: recursos.has("psicotecnico") || material,
-          teorico: recursos.has("teorico") || recursos.has("simulado") || material,
+          // Pré-teste só comprado (kit/pré-teste/grupo+pré-teste) ou
+          // exceção ligada por ela. Registro antigo vindo do item
+          // material não conta: material não inclui pré-teste.
+          preTeste: origemDe("pre-teste").some((o) => !o.includes("material")),
+          // Grupo só de quem comprou o item grupo ou o kit: exceção/
+          // sorteio nunca libera, mesmo com registro antigo. Compra
+          // concluída conta mesmo se o perfil ainda não virou "pago".
+          grupo: pago && origemDe("grupo").some((o) => !o.startsWith("excecao:")),
+          // Só psicotécnico não libera teórico e vice-versa. Kit
+          // grava os dois recursos explicitamente.
+          psicotecnico: recursos.has("psicotecnico") || simuladoExcecao,
+          teorico,
         });
       });
     return () => { cancelado = true; };

@@ -8,7 +8,7 @@ import { useAcessoOferta, type Acesso } from "@/lib/entitlements";
 /** Trava por item comprado: quem pagou só o simulador não entra no
  * material/feed/pré-teste; quem comprou o item (ou Kit/legado) entra. */
 export function GateAcesso({ recurso, titulo, children }: {
-  recurso: "feed" | "material" | "preTeste" | "simulado"; titulo: string; children: ReactNode;
+  recurso: "feed" | "material" | "preTeste" | "simulado" | "psicotecnico" | "teorico"; titulo: string; children: ReactNode;
 }) {
   const { user, profile } = useAuth();
   const acesso: Acesso = useAcessoOferta(user?.id, profile?.access_reason, user?.email === SUPER_ADMIN_EMAIL);
@@ -25,15 +25,17 @@ export function GateAcesso({ recurso, titulo, children }: {
         <Lock className="h-10 w-10 mx-auto text-primary" />
         <h1 className="text-2xl font-display font-bold">{titulo}</h1>
         <p className="text-sm text-muted-foreground">
-          {recurso === "simulado" ? (
-            <>Esta área faz parte do <b>Simulador</b>, que não foi incluído no seu pedido.</>
+          {recurso === "psicotecnico" ? (
+            <>Esta área faz parte do <b>Simulado do Psicotécnico</b>, que não foi incluído no seu pedido.</>
+          ) : recurso === "teorico" || recurso === "simulado" ? (
+            <>Esta área faz parte do <b>Simulado do Teórico</b>, que não foi incluído no seu pedido.</>
           ) : (
-            <>Esta área faz parte do <b>Kit de materiais de apoio + Pré-teste</b>.
+            <>Esta área faz parte do <b>material de apoio</b>.
             Como ele não foi incluído no seu pedido, ela fica bloqueada para você.</>
           )}
         </p>
         <Link to="/checkout" className="inline-block rounded-xl bg-primary px-5 py-3 font-extrabold text-primary-foreground">
-          {recurso === "simulado" ? "Ver os pacotes" : "Ver o Kit de materiais"}</Link>
+          Ver os pacotes</Link>
       </div>
     );
   }

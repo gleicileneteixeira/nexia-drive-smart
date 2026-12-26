@@ -32,6 +32,40 @@ export function fimSorteio(agora = new Date()): Date {
 }
 
 /**
+ * Fim efetivo da liberação: nunca encurta uma data futura que já está
+ * no perfil. Data solta de pendente sem pacote (ex.: ela pôs a data na
+ * edição de dados) não bloqueia conceder os direitos: concede e vale
+ * até a data mais longa. Acesso ativo mais longo também é preservado.
+ */
+export function fimEfetivoLiberacao(fim: Date, expiresAtualIso: string | null | undefined): Date {
+  const atual = expiresAtualIso ? new Date(expiresAtualIso) : null;
+  return atual && !Number.isNaN(atual.getTime()) && atual > fim ? atual : fim;
+}
+
+export type EscolhaConflitoLiberacao = "manter" | "resetar";
+
+/**
+ * Conflito com acesso/data anterior: o sistema pergunta, ela escolhe.
+ * Sem conflito concede; sem escolha pergunta (nada acontece); manter
+ * preserva a data mais longa (pago mantém tudo, só a mensagem sai);
+ * resetar começa do zero agora, mas nunca apaga compra paga.
+ */
+export function resolverConflitoLiberacao(args: {
+  fim: Date;
+  expiresAtualIso: string | null | undefined;
+  pago: boolean;
+  escolha?: EscolhaConflitoLiberacao | null;
+}): { acao: "conceder" | "manter-pago" | "perguntar" | "recusar-reset-pago"; fimEfetivo: Date } {
+  const atual = args.expiresAtualIso ? new Date(args.expiresAtualIso) : null;
+  const conflito = args.pago || (!!atual && !Number.isNaN(atual.getTime()) && atual > args.fim);
+  if (!conflito) return { acao: "conceder", fimEfetivo: args.fim };
+  if (!args.escolha) return { acao: "perguntar", fimEfetivo: fimEfetivoLiberacao(args.fim, args.expiresAtualIso) };
+  if (args.pago && args.escolha === "resetar") return { acao: "recusar-reset-pago", fimEfetivo: args.fim };
+  if (args.pago) return { acao: "manter-pago", fimEfetivo: fimEfetivoLiberacao(args.fim, args.expiresAtualIso) };
+  return { acao: "conceder", fimEfetivo: args.escolha === "resetar" ? args.fim : fimEfetivoLiberacao(args.fim, args.expiresAtualIso) };
+}
+
+/**
  * Concede o kit completo de sorteio/presente por 30 dias.
  * Travas: nunca rebaixa quem já pagou (vitalício) nem encurta um
  * acesso que já vale por mais tempo. Não cria venda nem pagamento.
@@ -57,6 +91,8 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
     confirmouSemPagamento?: boolean;
     /** sorteio_live = atalho 30d; personalizada/outro = mesma tela ajustada. */
     motivoTipo?: string;
+    /** Conflito com acesso/data anterior: escolha explícita dela. */
+    escolhaConflito?: EscolhaConflitoLiberacao;
   }) => d)
   .handler(async ({ data, context }) => {
     await requireSuperAdmin(context);
@@ -70,10 +106,9 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
     if (profErr) throw new Error(profErr.message);
     if (!profile) throw new Error("Usuário não encontrado.");
 
-    // Quem pagou é vitalício: sorteio não pode rebaixar compradora.
-    if (profile.access_reason === "pago") {
-      throw new Error("Esta pessoa já pagou (acesso vitalício). Sorteio de 30 dias não foi aplicado para não rebaixar o acesso dela.");
-    }
+    // Quem pagou é vitalício: nunca rebaixar nem apagar compra. Com
+    // conflito ela escolhe manter (só a mensagem que faltou) ou
+    // cancelar; resetar pago é recusado, compra preservada.
     const { data: compra } = await supabaseAdmin
       .from("pix_transactions")
       .select("txid")
@@ -81,9 +116,7 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
       .eq("status", "CONCLUIDA")
       .limit(1)
       .maybeSingle();
-    if (compra) {
-      throw new Error("Esta pessoa já tem compra concluída registrada. Sorteio de 30 dias não foi aplicado para não rebaixar o acesso dela.");
-    }
+    const pago = profile.access_reason === "pago" || !!compra;
 
     const fim = data.fimIso ? new Date(data.fimIso) : fimSorteio();
     if (Number.isNaN(fim.getTime()) || fim <= new Date() || fim.getTime() > Date.now() + 400 * 24 * 3600_000) {
@@ -107,11 +140,23 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
     if (valorCentavos === 0 && metodo) {
       throw new Error("Sem valor pago é exceção grátis: deixe o método em sem pagamento.");
     }
-    if (profile.expires_at && new Date(profile.expires_at) > fim) {
-      throw new Error(
-        `O acesso atual dela já vale até ${new Date(profile.expires_at).toLocaleDateString("pt-BR")}, depois do fim do sorteio. Nada foi alterado para não encurtar o acesso.`,
-      );
+    // Data futura no perfil nunca recusa a liberação: pendente sem
+    // pacote com data solta recebe os direitos valendo até a data
+    // mais longa, sai de pendente e, se ela aprovou, recebe as
+    // boas-vindas no WhatsApp ao confirmar. Quem já tem acesso
+    // ativo mais longo também não é encurtado nem rebaixado.
+    const decisao = resolverConflitoLiberacao({ fim, expiresAtualIso: profile.expires_at, pago, escolha: data.escolhaConflito ?? null });
+    const nome = profile.display_name?.trim() || "esta pessoa";
+    if (decisao.acao === "perguntar") {
+      const ate = profile.expires_at ? new Date(profile.expires_at).toLocaleDateString("pt-BR") : null;
+      throw new Error(pago
+        ? `${nome} já pagou e tem acesso vitalício. Escolha na tela: manter o acesso atual como está (enviando a mensagem que faltou, se você aprovou) ou cancelar, não mexer. Nada foi alterado.`
+        : `${nome} já tem acesso/data até ${ate}, depois do fim desta liberação. Escolha na tela: manter o acesso atual até ${ate}, resetar e começar do zero agora, ou cancelar, não mexer. Nada foi alterado.`);
     }
+    if (decisao.acao === "recusar-reset-pago") {
+      throw new Error(`${nome} já pagou: resetar apagaria um acesso pago, então não foi feito. A compra e o histórico continuam preservados. Escolha manter o acesso atual ou cancelar, não mexer.`);
+    }
+    const fimEfetivo = decisao.fimEfetivo;
 
     // Pré-teste sem pagamento só entra com a confirmação escrita dela
     // na tela (interruptor ligado de propósito para esta pessoa).
@@ -120,7 +165,7 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
     }
     const motivo = (data.motivo ?? "").trim().slice(0, 120) || "Vencedora do sorteio";
     const motivoTipo = ["sorteio_live", "personalizada", "outro"].includes(data.motivoTipo ?? "") ? data.motivoTipo! : "sorteio_live";
-    const registro = `excecao:${motivoTipo} ${motivo} | fim ${fim.toISOString()} | ${valorCentavos > 0 ? `valor ${(valorCentavos / 100).toFixed(2)} metodo ${metodo} nao-venda` : "gratis nao-venda"}${recursos.includes("pre-teste") ? " | pre-teste-liberado-por-excecao" : ""} | por ${context.userId}`.slice(0, 240);
+    const registro = `excecao:${motivoTipo} ${motivo} | fim ${fimEfetivo.toISOString()} | ${valorCentavos > 0 ? `valor ${(valorCentavos / 100).toFixed(2)} metodo ${metodo} nao-venda` : "gratis nao-venda"}${recursos.includes("pre-teste") ? " | pre-teste-liberado-por-excecao" : ""} | por ${context.userId}`.slice(0, 240);
     // Não tirar estudo que ela já tem por exceção registrada anterior.
     // Grupo e pré-teste desligados nesta tela saem sempre: é assim que
     // ela corrige registro antigo (pré-teste automático) reabrindo a
@@ -128,10 +173,13 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
     const { data: atuais } = await supabaseAdmin.from("user_entitlements").select("recurso, origem").eq("user_id", data.userId);
     const perdidos = (atuais ?? []).filter((e: any) => permitidos.includes(e.recurso) && !recursos.includes(e.recurso)
       && e.recurso !== "grupo" && e.recurso !== "pre-teste");
-    if (perdidos.length && profile.status === "ativo" && (!profile.expires_at || new Date(profile.expires_at) > new Date())) {
-      throw new Error(`Esta liberação tiraria acesso que ela já tem: ${perdidos.map((e: any) => e.recurso).join(", ")}. Nada foi alterado.`);
+    if (perdidos.length && data.escolhaConflito !== "resetar" && decisao.acao !== "manter-pago" && profile.status === "ativo" && (!profile.expires_at || new Date(profile.expires_at) > new Date())) {
+      throw new Error(`Esta liberação tiraria acesso que ${profile.display_name?.trim() || "esta pessoa"} já tem: ${perdidos.map((e: any) => e.recurso).join(", ")}. Nada foi alterado.`);
     }
 
+    // Manter pago: acesso/direitos exatamente como estão; só a
+    // mensagem de boas-vindas aprovada pode sair, mais abaixo.
+    if (decisao.acao !== "manter-pago") {
     // Kit completo na plataforma (origem sorteio + motivo, sem venda).
     const { error: entErr } = await supabaseAdmin.from("user_entitlements").upsert(
       recursos.map((recurso) => ({ user_id: data.userId, recurso, origem: registro })),
@@ -160,12 +208,17 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
       .update({
         status: "ativo",
         access_status: "active",
-        access_reason: motivoTipo === "sorteio_live" && !data.fimIso && valorCentavos === 0 ? "sorteio" : "excecao",
-        expires_at: fim.toISOString(),
+        // Ganhador da live é "sorteio" mesmo com o fim vindo da tela
+        // (a tela sempre manda fimIso): a tabela mostra "Liberado ·
+        // ganhador da live", não exceção. Personalizada/outro ou
+        // exceção paga mais barata continua "excecao".
+        access_reason: motivoTipo === "sorteio_live" && valorCentavos === 0 ? "sorteio" : "excecao",
+        expires_at: fimEfetivo.toISOString(),
         updated_at: new Date().toISOString(),
       })
       .eq("id", data.userId);
     if (updErr) throw new Error(updErr.message);
+    }
 
     // Sem grupo do WhatsApp no sorteio: nada a adicionar/remover.
 
@@ -191,7 +244,7 @@ export const concederSorteioKit30 = createServerFn({ method: "POST" })
       }
     }
 
-    return { ok: true, expiresAt: fim.toISOString(), dias: DIAS_SORTEIO, motivo, recursos, valorPagoCentavos: valorCentavos, whatsapp, whatsappErro };
+    return { ok: true, expiresAt: decisao.acao === "manter-pago" && profile.expires_at ? new Date(profile.expires_at).toISOString() : fimEfetivo.toISOString(), preservouDataAtual: fimEfetivo > fim, escolhaConflito: data.escolhaConflito ?? null, mantevePago: decisao.acao === "manter-pago", dias: Math.max(1, Math.ceil((fimEfetivo.getTime() - Date.now()) / 86400000)), motivo, recursos, valorPagoCentavos: valorCentavos, whatsapp, whatsappErro };
   });
 
 /** Novo fim da prorrogação: soma os dias ao fim atual (não a hoje),

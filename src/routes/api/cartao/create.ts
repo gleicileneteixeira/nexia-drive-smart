@@ -67,11 +67,12 @@ export const Route = createFileRoute("/api/cartao/create")({
           let amount: number;
           let plan: string;
           if (Array.isArray(itens) && itens.length) {
-            const { lerOfertaServidor, calcularPedido, planTypeOferta } =
+            const { lerOfertaServidor, calcularPedido, planTypeOferta, lerPresenteOferta } =
               await import("@/lib/oferta-servidor.server");
             const { cfg, cupom: cupomCfg } = await lerOfertaServidor();
             const pedido = calcularPedido(
               itens as ItemOferta[], profile.created_at, cfg, cupomCfg, cupom,
+              await lerPresenteOferta(userId),
             );
             if (!pedido) {
               return json(

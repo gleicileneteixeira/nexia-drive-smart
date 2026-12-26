@@ -3,7 +3,7 @@
 // follow-up da oferta. Desligado = venda simples atual (Kit R$29,90 tudo).
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { CONFIG_PADRAO, parseConfig, gerarCodigoLive, valorTemporarioAtivo, aplicarValorTemporario, validarJanelaFollowup, validarDuracaoCodigoLive, expiracaoCodigoLive, codigoLiveExpirado, type ConfigOferta, type Cupom } from "@/lib/oferta-24h";
+import { CONFIG_PADRAO, parseConfig, gerarCodigoLive, MODOS_COBRANCA, aplicarModoCobranca, validarJanelaFollowup, validarDuracaoCodigoLive, expiracaoCodigoLive, codigoLiveExpirado, type ConfigOferta, type Cupom } from "@/lib/oferta-24h";
 import { listarFollowupOferta, statusFollowupOferta } from "@/lib/followup-oferta.server";
 import { PreviaOferta } from "@/components/PreviaOferta";
 
@@ -74,45 +74,25 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
   const num = (v: string) => { const n = parseFloat(v.replace(",", ".")); return Number.isFinite(n) ? n : null; };
   return (
     <div className="rounded-xl border p-4 space-y-4">
-      {/* Botão principal pedido por ela (2026-12-21): valor
-          temporário com relógio; carrinho em segundo plano. */}
-      <div className={`rounded-2xl border-2 p-4 space-y-2 ${valorTemporarioAtivo(cfg) ? "border-pink-500 bg-pink-500/10" : "border-border"}`}>
-        <label className="flex items-center gap-3 font-black text-base cursor-pointer">
-          <input type="checkbox" className="w-6 h-6 accent-pink-600 shrink-0"
-            checked={valorTemporarioAtivo(cfg)}
-            onChange={(e) => setCfg(aplicarValorTemporario(cfg, e.target.checked))} />
-          ⏰ Valor temporário R$ 29,90 — relógio de 3 horas na tela
-          <span>{valorTemporarioAtivo(cfg) ? "🟢 LIGADO" : "🔴 DESLIGADO"}</span>
-        </label>
-        <p className="text-sm opacity-80">
-          Ligado: a pessoa vê o Kit completo por <b>R$ 29,90</b> com o relógio de
-          <b> 3 horas</b> contando na tela. Zerou, na <b>próxima entrada</b> dela o
-          relógio começa a contar de novo sozinho. A opção carrinho que muda os
-          valores fica <b>em segundo plano, desligada por enquanto</b> — ligar ou
-          desligar aqui não liga o carrinho. Depois de mexer, toque em <b>Salvar</b> embaixo.
-        </p>
-      </div>
-      <label className="flex items-center gap-2 font-semibold">
-        <input type="checkbox" checked={cfg.ativa} onChange={(e) => setCfg({ ...cfg, ativa: e.target.checked })} />
-        Oferta 3h + Order Bump {cfg.ativa ? "(ligada)" : "(desligada = venda simples atual)"}
-      </label>
-      <div className="space-y-2 text-sm border rounded-xl p-3">
-        <p className="font-semibold">Habilitar / desabilitar cada oferta</p>
-        {([
-          ["oferta1", "Oferta 1 — Cadastro aprovado (campos com ? explicando)"],
-          ["oferta2", "Oferta 2 — Kit completo nas primeiras 3 horas (R$ 89,90 → R$ 29,90)"],
-          ["oferta3", "Carrinho que muda os valores — em segundo plano, deixar DESLIGADO por enquanto (pedido separado depois das 3 horas)"],
-        ] as const).map(([key, label]) => (
-          <label key={key} className="flex items-center gap-2">
-            <input type="checkbox" checked={cfg.ofertas[key]}
-              onChange={(e) => setCfg({ ...cfg, ofertas: { ...cfg.ofertas, [key]: e.target.checked } })} />
-            {label} {cfg.ofertas[key] ? "🟢" : "🔴"}
+      {/* Modos de cobrança (2026-12-26): um só ligado por vez.
+          O principal é o modo 1, que ela vai deixar ligado. */}
+      <div className="rounded-2xl border-2 border-pink-500 bg-pink-500/10 p-4 space-y-3">
+        <p className="font-black text-base">💰 Modo de cobrança — ligue só um</p>
+        {MODOS_COBRANCA.map(({ modo, titulo, descricao }) => (
+          <label key={modo} className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer ${cfg.modoCobranca === modo ? "border-pink-500 bg-pink-500/15" : "border-border"}`}>
+            <input type="radio" name="modo-cobranca" className="w-6 h-6 accent-pink-600 shrink-0 mt-0.5"
+              checked={cfg.modoCobranca === modo}
+              onChange={() => setCfg(aplicarModoCobranca(cfg, modo))} />
+            <span>
+              <b>{titulo} {cfg.modoCobranca === modo ? "🟢 LIGADO" : ""}</b>
+              <span className="block text-sm opacity-80">{descricao}</span>
+            </span>
           </label>
         ))}
-        <p className="text-xs opacity-70">Sem oferta 4: o grupo vai dentro do pedido do carrinho. Por enquanto o carrinho fica desligado/em segundo plano: vale o valor temporário R$ 29,90 com relógio de 3h na tela — zerou, na próxima entrada conta de novo, e na tela sempre aparece que o desconto pode acabar.</p>
+        <p className="text-sm opacity-80">Depois de escolher, toque em <b>Salvar</b> embaixo. Vale na hora para a tela da aluna e para a cobrança no servidor.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
-        <label>Material+pré-teste (bump) R$<input className="border rounded px-2 py-1 w-full" defaultValue={cfg.adicionais.material.preco ?? ""} onChange={(e) => setCfg({ ...cfg, adicionais: { ...cfg.adicionais, material: { ativo: true, preco: num(e.target.value) } } })} /></label>
+        <label>Material de apoio R$<input className="border rounded px-2 py-1 w-full" defaultValue={cfg.adicionais.material.preco ?? ""} onChange={(e) => setCfg({ ...cfg, adicionais: { ...cfg.adicionais, material: { ativo: true, preco: num(e.target.value) } } })} /></label>
         <label>Grupo no pedido R$<input className="border rounded px-2 py-1 w-full" defaultValue={cfg.adicionais.grupo.preco ?? ""} onChange={(e) => setCfg({ ...cfg, adicionais: { ...cfg.adicionais, grupo: { ativo: true, preco: num(e.target.value) } } })} /></label>
       </div>
       <div className="border-t pt-3 space-y-3">

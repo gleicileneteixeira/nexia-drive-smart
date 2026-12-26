@@ -178,20 +178,17 @@ function CheckoutPage() {
   const [ofertaCfg, setOfertaCfg] = useState<ConfigOferta>(CONFIG_PADRAO);
   // Valor temporário R$ 29,90: relógio de 3h que, depois de zerar,
   // conta de novo na próxima entrada (carrinho desligado).
+  // Presente de segunda chance: início gravado NO SERVIDOR, uma
+  // única vez por pessoa. Nada de relógio reiniciando no aparelho.
   const [ofertaAceitaEm, setOfertaAceitaEm] = useState<string | null>(null);
+  const [presenteVerificado, setPresenteVerificado] = useState(false);
+  const [presenteDialog, setPresenteDialog] = useState(false);
+  const presentePedidoRef = useRef(false);
   const [ofertaCfgCarregada, setOfertaCfgCarregada] = useState(false);
   // Zerou com a página aberta: só volta a contar na próxima entrada.
   const relogioZerouNestaEntradaRef = useRef(false);
   const [relogioZerouNestaEntrada, setRelogioZerouNestaEntrada] = useState(false);
-  useEffect(() => {
-    if (!user) return;
-    try { setOfertaAceitaEm(localStorage.getItem(`nexia:oferta_aceita_em:${user.id}`)); } catch { /* sem storage */ }
-  }, [user]);
-  const aceitarOferta = () => {
-    const agora = new Date().toISOString();
-    setOfertaAceitaEm(agora);
-    if (user) { try { localStorage.setItem(`nexia:oferta_aceita_em:${user.id}`, agora); } catch { /* segue na tela */ } }
-  };
+  const aceitarOferta = () => setPresenteDialog(false);
   const [itensComprados, setItensComprados] = useState<ItemOferta[]>(["kit"]);
   const [cardLoading, setCardLoading] = useState(false);
   const [card, setCard] = useState({ holder: "", number: "", expiry: "", cvv: "", cpf: "", phone: "", street: "", numberAddr: "", neighborhood: "", zipcode: "", city: "", state: "" });
@@ -301,17 +298,26 @@ function CheckoutPage() {
     }
   }, [user, profile, authLoading, navigate, paymentConfirmed, jaPagou]);
 
-  // Próxima entrada depois que o relógio zerou: conta de novo
-  // sozinho, sem tela de aceitar (valor temporário ligado e
-  // carrinho desligado). Quem já pagou nunca entra nisto.
+  // Ao entrar, o servidor confere o relógio: dentro das 3h do
+  // cadastro mostra o que falta; zerou e voltou, registra UMA
+  // caixinha de presente (segunda chance de 3h) e ela estoura.
+  // Quem já pagou nunca entra nisto.
   useEffect(() => {
     if (!ofertaCfgCarregada || !user || !profile || jaPagou) return;
-    if (relogioZerouNestaEntradaRef.current) return;
-    if (!relogioReiniciaAoAceitar(ofertaCfg)) return;
-    if (inicioJanelaOferta(profile.created_at, ofertaAceitaEm, ofertaCfg)) return;
-    aceitarOferta();
+    if (presentePedidoRef.current) return;
+    presentePedidoRef.current = true;
+    if (ofertaCfg.modoCobranca === 2) { setPresenteVerificado(true); return; }
+    (async () => {
+      try {
+        const { estadoPresenteOferta } = await import("@/lib/oferta-servidor.server");
+        const r = await estadoPresenteOferta();
+        setOfertaAceitaEm(r.presenteEm);
+        if (r.ganhou) setPresenteDialog(true);
+      } catch { /* sem presente: separados seguem valendo */ }
+      setPresenteVerificado(true);
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ofertaCfgCarregada, user, profile, jaPagou, ofertaCfg, ofertaAceitaEm]);
+  }, [ofertaCfgCarregada, user, profile, jaPagou, ofertaCfg]);
 
   // Reconciliação automática: se o perfil ainda está pendente/expirado mas a
   // pessoa já pagou (webhook pode não ter chegado), confirmamos de novo e
@@ -636,39 +642,15 @@ function CheckoutPage() {
   const dentroJanela = inicioJanela ? dentroDaJanela(inicioJanela, ofertaCfg) : false;
   // Carrinho desligado + relógio zerado nesta entrada = tela de
   // zerou; na próxima entrada o relógio conta de novo sozinho.
-  const aguardandoAceite = Boolean(profile) && relogioReiniciaAoAceitar(ofertaCfg) && !inicioJanela;
-  const ofertaAtiva = ofertaCfg.ativa && !aguardandoAceite && (
-    (dentroJanela && ofertaCfg.ofertas.oferta2) ||
-    (!dentroJanela && ofertaCfg.ofertas.oferta3) ||
-    (!ofertaCfg.ofertas.oferta2 && ofertaCfg.ofertas.oferta3));
+  // Conferindo o presente no servidor (só na entrada).
+  const modo = ofertaCfg.modoCobranca;
+  const aguardandoAceite = Boolean(profile) && modo === 1 && !presenteVerificado && !inicioJanela;
+  // Só duas ofertas: modo 1 kit sempre; modo 2 compra individual
+  // (escolhe psicotécnico/teórico e cai no pagamento com liberados).
+  const ofertaAtiva = !aguardandoAceite && modo === 1;
   ofertaAtivaRef.current = ofertaAtiva;
+  const modoIndividual = ofertaCfgCarregada && modo === 2 && !jaPagou && !paymentConfirmed;
 
-  const plans = [
-    {
-      id: "6_months" as const,
-      name: "Acesso Completo (1 ano)",
-      description: "Tudo que você precisa para passar no teórico, psicotécnico e prática.",
-      price: 29.90,
-      oldPrice: 59.90,
-      discount: "50% OFF",
-      badge: giftOfferActive ? "50% OFF — 1 ANO" : "PLANO ANUAL",
-      bulletPoints: [
-        "Acesso total vitalício",
-        "Simulados inteligentes ilimitados",
-        "Banco de questões atualizado do DETRAN",
-        "Módulo Psicotécnico Completo (atenção, memória e palitinhos)",
-        "Guia da Prova Prática (baliza e erros que reprovam)",
-        "Suporte via WhatsApp",
-        "Atualizações de legislação inclusas",
-      ],
-      buttonText: giftOfferActive
-        ? "Liberar com 50% OFF — R$ 29,90"
-        : "Liberar 1 ano por R$ 59,90",
-      priceLegend: giftOfferActive
-        ? "De R$ 59,90 por R$ 29,90 — pagamento único no Pix, acesso vitalício"
-        : "Pagamento único no Pix, acesso vitalício",
-    },
-  ];
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 md:py-16 space-y-8">
@@ -711,7 +693,7 @@ function CheckoutPage() {
       `}</style>
 
       {/* Top banner — ONLY after gift reveal */}
-      {isGiftOpened && (
+      {isGiftOpened && !modoIndividual && (
         <div className="animate-slide-down rounded-2xl p-5 border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)] flex flex-col md:flex-row items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-pink-400">Cadastro Realizado com Sucesso!</h2>
@@ -732,147 +714,13 @@ function CheckoutPage() {
         </p>
       </div>
 
-      {/* Gift activation banner — ONLY after reveal and while timer is active */}
-      {isGiftOpened && discountTimeLeft > 0 && (
-        <div className="animate-slide-down max-w-2xl mx-auto p-4 rounded-2xl border border-amber-500/50 bg-[#3a2410] text-white text-center space-y-2">
-          <p className="text-sm font-semibold text-amber-400 flex items-center justify-center gap-2">
-            <Sparkles className="h-4 w-4 text-amber-400 fill-amber-400" />
-            ⚡ Oferta Relâmpago: Super Desconto Ativado! ⚡
-            <Sparkles className="h-4 w-4 text-amber-400 fill-amber-400" />
-          </p>
-          <p className="text-xs text-white/85 leading-relaxed">
-            O plano anual saiu de <strong className="text-pink-400">R$ 59,90 por R$ 29,90</strong> (50% OFF). Aproveite!
-          </p>
-          <p className="text-[10px] text-amber-400 font-semibold flex items-center justify-center gap-1.5 animate-pulse">
-            <Clock className="h-3.5 w-3.5" />
-            Esta oferta especial expira em: <span className="font-mono text-xs bg-black/60 border border-white/15 text-white px-2 py-0.5 rounded font-bold">{formatTime(discountTimeLeft)}</span>
-          </p>
-        </div>
-      )}
  
       
 
       {/* Plans grid with gift box dialog on top */}
       <div className="max-w-4xl mx-auto">
 
-      {/* GIFT BOX DIALOG — centered modal with glassmorphism */}
-      <Dialog open={showGiftDialog && !isGiftOpened && !ofertaAtiva && !aguardandoAceite && !jaPagou} onOpenChange={(open) => {
-        if (!open && !isGiftOpened) {
-          return;
-        }
-        setShowGiftDialog(open);
-      }}>
-        <DialogContent
-          hideClose
-          className="sm:max-w-sm p-0 border-0 bg-transparent shadow-none"
-        >
-          <div className={`p-8 md:p-10 rounded-3xl border border-pink-500/40 max-w-sm w-full mx-auto space-y-5 text-center text-white bg-gradient-to-b from-[#17102e] to-[#0d0a1f] shadow-[0_0_40px_rgba(236,72,153,0.25)] ${isOpening ? "" : "animate-gift-entrance"}`}>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-[10px] font-bold text-white animate-pulse">
-              <Sparkles className="h-3 w-3" /> Presente de Boas-Vindas!
-            </span>
 
-            {/* Animated SVG Gift Box */}
-            <div className="py-2">
-              <div className="relative mx-auto w-28 h-28 flex items-center justify-center">
-                <div className={`relative w-24 h-24 animate-float ${isOpening ? "animate-gift-open" : ""}`}>
-                  <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_10px_20px_rgba(236,72,153,0.35)]">
-                    <g>
-                      <rect x="22" y="32" width="56" height="12" rx="3" fill="url(#gLid)" stroke="#ec4899" strokeWidth="1.5" />
-                      <rect x="45" y="32" width="10" height="12" fill="#f59e0b" />
-                      <path d="M50 32 C38 20, 36 28, 48 32 Z" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
-                      <path d="M50 32 C62 20, 64 28, 52 32 Z" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
-                    </g>
-                    <g>
-                      <rect x="25" y="44" width="50" height="42" rx="5" fill="url(#gBody)" stroke="#ec4899" strokeWidth="1.5" />
-                      <rect x="45" y="44" width="10" height="42" fill="#f59e0b" />
-                      <rect x="25" y="60" width="50" height="6" fill="#f59e0b" />
-                      <circle cx="50" cy="63" r="7" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
-                      <path d="M50 59 L52 62 L55 63 L53 65 L54 68 L50 66 L46 68 L47 65 L45 63 L48 62 Z" fill="#ffffff" />
-                    </g>
-                    <defs>
-                      <linearGradient id="gLid" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#ec4899" />
-                        <stop offset="100%" stopColor="#be185d" />
-                      </linearGradient>
-                      <linearGradient id="gBody" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#f472b6" />
-                        <stop offset="100%" stopColor="#db2777" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                  <div className="absolute inset-0 pointer-events-none">
-                    <Sparkles className="absolute -top-2 left-0 h-4 w-4 text-amber-400 animate-bounce" />
-                    <Sparkles className="absolute -bottom-1 right-0 h-3.5 w-3.5 text-amber-400 animate-ping" />
-                    <Sparkles className="absolute top-5 -right-3 h-4 w-4 text-amber-400 animate-pulse" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <p className="text-xs text-white/70 leading-relaxed">
-              Clique no presente para destravar seu <strong className="text-pink-400">Super Desconto</strong> nos planos!
-            </p>
-            <p className="text-[10px] text-amber-400 font-semibold">⚠️ Oferta especial expira em 3 horas.</p>
- 
-            <Button
-              onClick={handleOpenGift}
-              disabled={isOpening}
-              className="w-full h-11 rounded-xl font-bold bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_24px_rgba(236,72,153,0.55)] cursor-pointer"
-            >
-              {isOpening ? "Abrindo..." : "Abrir"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
- 
-
- 
-      {/* TRIAL ONBOARDING DIALOG */}
-      <Dialog open={showTrialDialog && !ofertaAtiva && !jaPagou} onOpenChange={(open) => {
-        setShowTrialDialog(open);
-      }}>
-        <DialogContent className="sm:max-w-md border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white">
-          <DialogHeader className="space-y-3 text-center">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-pink-600/20 border border-pink-500/40 flex items-center justify-center text-pink-400 animate-bounce mt-2">
-              <BookOpen className="h-6 w-6" />
-            </div>
-            <DialogTitle className="font-display text-xl text-white font-bold text-center">
-              Teste Grátis Liberado! 🚦
-            </DialogTitle>
-            <DialogDescription className="text-sm text-white/70 leading-relaxed text-center">
-              Adoramos ter você aqui! Liberamos um **mini-simulado gratuito com {freeTrialQuestions} questões** para você testar seus conhecimentos e experimentar a nossa plataforma agora mesmo.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 pt-4">
-            <Button
-              onClick={() => {
-                setShowTrialDialog(false);
-                navigate({ to: "/simulado-demo" });
-              }}
-              className="w-full h-11 rounded-xl font-bold bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_24px_rgba(236,72,153,0.55)] cursor-pointer flex items-center justify-center gap-2"
-            >
-              <Sparkles className="h-4 w-4" />
-              Fazer Teste Grátis
-            </Button>
-            
-            <Button
-              variant="ghost"
-              onClick={() => {
-                if (user) {
-                  localStorage.setItem(`nexia:trial_completed:${user.id}`, "true");
-                }
-                setShowTrialDialog(false);
-                setIsGiftOpened(false);
-                setTimeout(() => setShowGiftDialog(true), 2000);
-              }}
-              className="w-full h-11 rounded-xl font-medium text-xs text-white/70 hover:text-white cursor-pointer hover:bg-white/10"
-            >
-              Pular e Ver Planos
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
  
         {jaPagou && !paymentConfirmed && (
           <div className="max-w-md mx-auto rounded-xl border border-success/40 bg-success/10 px-4 py-6 text-center font-bold">
@@ -880,135 +728,43 @@ function CheckoutPage() {
           </div>
         )}
         {aguardandoAceite && !paymentConfirmed && !jaPagou && (
-          <div className="max-w-md mx-auto rounded-3xl border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)] p-6 space-y-4 text-center">
-            <p className="text-4xl" aria-hidden="true">⏰</p>
-            <h2 className="text-2xl font-display font-black">{relogioZerouNestaEntrada ? "O relógio zerou ⏰" : "Começando seu relógio de novo…"}</h2>
-            <p className="text-sm text-white/80 leading-relaxed">
-              {relogioZerouNestaEntrada ? (<>Seu tempo de <b className="text-pink-400">3 horas</b> do valor temporário de
-              <b className="text-pink-400"> R$ 29,90</b> acabou. Na sua próxima entrada o relógio
-              começa a contar de novo — mas <b>o desconto pode acabar a qualquer momento</b>.</>)
-              : (<>Valor temporário de <b className="text-pink-400">R$ 29,90</b> com relógio de
-              <b className="text-pink-400"> 3 horas</b> na tela. O desconto pode acabar a qualquer momento.</>)}
-            </p>
-            <Button onClick={aceitarOferta}
-              className="w-full h-14 rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
-              Começar as 3 horas de novo — R$ 29,90
-            </Button>
+          <div className="max-w-md mx-auto rounded-3xl border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white p-6 space-y-3 text-center">
+            <Loader2 className="h-6 w-6 animate-spin text-pink-500 mx-auto" />
+            <p className="text-sm text-white/80">Conferindo sua condição especial…</p>
           </div>
         )}
+        {/* Caixinha de presente da segunda chance: estoura UMA vez,
+            quando o servidor registra o presente na volta dela. */}
+        <Dialog open={presenteDialog && !jaPagou} onOpenChange={setPresenteDialog}>
+          <DialogContent hideClose className="sm:max-w-sm border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white text-center">
+            <p className="text-6xl animate-bounce" aria-hidden="true">🎁</p>
+            <DialogTitle className="font-display text-2xl font-black text-white">
+              {modo === 1 ? "🎁 Sua caixinha estourou: kit por R$ 29,90!" : "Você ganhou de novo 3 horas de desconto!"}
+            </DialogTitle>
+            <DialogDescription className="text-sm text-white/80 leading-relaxed">
+              O Kit completo continua por <b className="text-pink-400">R$ 29,90</b> pelas próximas
+              <b className="text-pink-400"> 3 horas</b>. Pagamento único, sem mensalidade.
+            </DialogDescription>
+            <Button onClick={aceitarOferta}
+              className="w-full h-14 rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
+              Ver meu kit por R$ 29,90
+            </Button>
+          </DialogContent>
+        </Dialog>
         {ofertaAtiva && profile && !paymentConfirmed && !jaPagou && (
-          <OfertaCheckout cfg={ofertaCfg} cadastroEm={(inicioJanela ?? new Date(profile.created_at)).toISOString()}
+          <OfertaCheckout cfg={ofertaCfg} modo={modo} cadastroEm={(inicioJanela ?? new Date(profile.created_at)).toISOString()}
             relogioReinicia={relogioReiniciaAoAceitar(ofertaCfg)}
-            onJanelaExpirar={() => { relogioZerouNestaEntradaRef.current = true; setRelogioZerouNestaEntrada(true); setOfertaAceitaEm(null); }}
+            onJanelaExpirar={() => {
+              // Modo 1: zerou com a página aberta, renova na hora
+              // e a caixinha estoura de novo. Modo 2 é individual, sem relógio.
+              if (modo === 1) { setOfertaAceitaEm(new Date().toISOString()); setPresenteDialog(true); }
+              else { relogioZerouNestaEntradaRef.current = true; setRelogioZerouNestaEntrada(true); setOfertaAceitaEm(null); }
+            }}
             loading={pixLoading} cardEnabled={CARD_ENABLED} onPagar={handlePagarOferta} />
         )}
-        {/* Plans grid (venda simples, oferta desligada) */}
-        {!ofertaAtiva && !aguardandoAceite && !jaPagou && (
-        <div className="grid grid-cols-1 gap-6 max-w-md mx-auto">
-          {plans.map((plan) => (
-            <Card
-              key={plan.id}
-              role="button"
-              tabIndex={0}
-              title="Clique para gerar o Pix deste plano"
-              onClick={() => selectPlanSafe(plan.id, 29.90, plan.name)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  selectPlanSafe(plan.id, 29.90, plan.name);
-                }
-              }}
-              className={`relative overflow-hidden bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white flex flex-col justify-between transition-all duration-300 cursor-pointer hover:-translate-y-1 hover:shadow-[0_0_40px_rgba(236,72,153,0.25)] ${
-                flashCards ? "flash-card" : ""
-              } ${
-                plan.id === "6_months"
-                  ? "border-pink-500/40 shadow-[0_0_40px_rgba(236,72,153,0.25)] scale-[1.01]"
-                  : "border-pink-500/40"
-              }`}
-            >
-              <CardHeader className="pb-4 pt-6">
-                {plan.badge && (
-                  <div className={`self-start inline-block mb-3 border text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider max-w-full truncate ${
-                    giftOfferActive
-                      ? "bg-pink-600 border-pink-500 text-white"
-                      : "bg-pink-600 border-pink-500 text-white"
-                  }`}>
-                    {plan.badge}
-                  </div>
-                )}
-                <CardTitle className="text-xl flex items-center gap-1.5">
-                  {plan.name}
-                  {giftOfferActive && (
-                    <Sparkles className="h-4 w-4 text-amber-400 fill-amber-400" />
-                  )}
-                </CardTitle>
-                <CardDescription className="text-white/70">{plan.description}</CardDescription>
-              </CardHeader>
- 
-              <CardContent className="space-y-4">
-                <div className="space-y-1">
-                  {giftOfferActive ? (
-                  <div className="flex flex-col">
-                    <span className="text-[11px] text-white/50 line-through">
-                      De R$ {plan.oldPrice.toFixed(2).replace(".", ",")}
-                    </span>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-4xl font-bold font-display text-pink-500">
-                        R$ {plan.price.toFixed(2).replace(".", ",")}
-                      </span>
-                      <span className="inline-block text-[10px] font-bold text-amber-400 bg-[#3a2410] border border-amber-500/50 px-1.5 py-0.5 rounded">
-                        {plan.discount}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 mb-1">
-                      <span className="inline-block bg-pink-600 text-white border border-pink-500 px-3 py-1 rounded-full font-bold text-sm">
-                        🔥 Menos de R$ 2,50 por mês
-                      </span>
-                    </div>
-                    <span className="text-xs text-white/70 block">
-                      {plan.priceLegend}
-                    </span>
-                  </div>
-                  ) : (
-                    <div className="flex flex-col">
-                      <span className="text-4xl font-bold font-display text-white">
-                        R$ {plan.oldPrice.toFixed(2).replace(".", ",")}
-                      </span>
-                      <span className="text-xs text-white/70 block mt-1">
-                        {plan.priceLegend}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <ul className="text-sm text-white/85 space-y-2 pt-2 border-t border-white/10">
-                  {plan.bulletPoints.map((bp, index) => (
-                      <li key={index} className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-pink-400 shrink-0" />
-                        {bp}
-                      </li>
-                  ))}
-                </ul>
-              </CardContent>
- 
-              <CardFooter className="pt-4 flex flex-col gap-2">
-                <Button
-                  onClick={(e) => { e.stopPropagation(); selectPlanSafe(plan.id, 29.90, plan.name); }}
-                  className="w-full h-11 rounded-xl font-bold cursor-pointer bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_24px_rgba(236,72,153,0.55)]"
-                >
-                  {plan.buttonText}
-                </Button>
-                {CARD_ENABLED && (
-                  <Button type="button"
-                    onClick={(e) => { e.stopPropagation(); selectPlanSafe(plan.id, 29.90, plan.name, "cartao"); }}
-                    className="w-full h-11 rounded-xl font-bold cursor-pointer bg-transparent border border-pink-500/60 text-pink-400 hover:bg-pink-500/10"
-                  >
-                    <CreditCard className="h-4 w-4 mr-2" /> Pagar R$ 29,90 em 1x no cartão de crédito
-                  </Button>
-                )}
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
+        {modoIndividual && profile && (
+          <OfertaCheckout cfg={ofertaCfg} modo={modo} cadastroEm={profile.created_at}
+            loading={pixLoading} cardEnabled={CARD_ENABLED} onPagar={handlePagarOferta} />
         )}
       </div>
 
@@ -1170,7 +926,7 @@ function CheckoutPage() {
           laterAt={profile?.whatsapp_invite_later_at ?? null}
           declines={(profile as any)?.whatsapp_invite_declines ?? null}
           groupStatus={profile?.group_status ?? null}
-          canInviteWhatsappGroup={itensComprados.includes("kit") || itensComprados.includes("grupo")}
+          canInviteWhatsappGroup={itensComprados.includes("kit") || itensComprados.includes("grupo") || itensComprados.includes("grupo-preteste")}
           onVisibleChange={(v) => { groupVisibleRef.current = v; }}
           onDone={() => { setGrupoDecidido(true); if (!ofertaAtiva) irParaDestino(); }}
         />

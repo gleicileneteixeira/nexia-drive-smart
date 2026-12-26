@@ -89,7 +89,7 @@ import {
 } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/simulado")({
-  component: () => (<GateAcesso recurso="simulado" titulo="Simulado"><SimuladoPage /></GateAcesso>),
+  component: () => (<GateAcesso recurso="teorico" titulo="Simulado do Teórico"><SimuladoPage /></GateAcesso>),
   validateSearch: (search: Record<string, unknown>) => ({
     categoria: typeof search.categoria === "string" ? (search.categoria as string) : undefined,
     assunto: typeof search.assunto === "string" ? (search.assunto as string) : undefined,

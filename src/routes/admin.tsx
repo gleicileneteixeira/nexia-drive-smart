@@ -1528,16 +1528,51 @@ function pacoteDosRecursos(recursos: string[] | undefined, isPaid: boolean): str
   return "";
 }
 
-function pacoteLabel(recursos: string[] | undefined, isPaid: boolean): string {
+const MOTIVOS_LIBERACAO = ["sorteio", "excecao", "campanha", "interno", "liberado", "manual"];
+
+/**
+ * Estado efetivo do acesso para a tabela mostrar a verdade numa
+ * leitura só: Pacote, Motivo e Situação derivam daqui, sem divergir.
+ * Liberado ativo = status ativo, motivo de liberação gravado ou
+ * direitos (entitlements) presentes, com expiração futura ou sem
+ * expiração. Data futura solta, sem motivo nem direitos, NÃO vira
+ * liberado: continua Pendente, porque a liberação não foi gravada.
+ * Expirado aparece como expirado, sem esconder.
+ */
+function estadoAcesso(user: ProfileRow, recursos: string[] | undefined, isPaid: boolean): "pago" | "liberado" | "pendente" | "expirado" {
+  const expirado = !!user.expires_at && new Date(user.expires_at).getTime() < Date.now();
+  const temLiberacao =
+    user.status === "ativo" ||
+    MOTIVOS_LIBERACAO.includes(user.access_reason ?? "") ||
+    (recursos?.length ?? 0) > 0;
+  if (expirado && (isPaid || temLiberacao)) return "expirado";
+  if (isPaid) return "pago";
+  if (temLiberacao) return "liberado";
+  return "pendente";
+}
+
+function pacoteLabel(recursos: string[] | undefined, isPaid: boolean, user?: ProfileRow): string {
+  // Liberado por sorteio/exceção: mostra o que foi liberado, não
+  // "sem pacote". Kit do sorteio = simulado + material/Feed.
+  if (user && !isPaid && estadoAcesso(user, recursos, isPaid) === "liberado") {
+    const tem = (r: string) => recursos?.includes(r) ?? false;
+    const material = tem("material") || tem("feed");
+    if (tem("simulado") && material) return "Kit liberado · simulado + material";
+    if (tem("simulado")) return "Simulador liberado";
+    if (material) return "Material liberado";
+    return "Acesso liberado";
+  }
   const value = pacoteDosRecursos(recursos, isPaid);
   return PACOTE_OPCOES.find((o) => o.value === value)?.label ?? "— sem pacote —";
 }
 
-function motivoAcessoLabel(user: ProfileRow, isPaid: boolean): string {
-  if (user.status !== "ativo") return "Pendente";
-  if (isPaid) return "Pago";
+function motivoAcessoLabel(user: ProfileRow, isPaid: boolean, recursos?: string[]): string {
+  const estado = estadoAcesso(user, recursos, isPaid);
+  if (estado === "expirado") return "Expirado";
+  if (estado === "pendente") return "Pendente";
+  if (estado === "pago") return "Pago";
   if (user.access_reason === "campanha") return "Liberado · campanha";
-  if (user.access_reason === "sorteio") return "Liberado · sorteio";
+  if (user.access_reason === "sorteio") return "Liberado · ganhador da live";
   if (user.access_reason === "excecao") return "Liberado · exceção";
   if (user.access_reason === "interno") return "Liberado · interno";
   return "Liberado grátis";
@@ -1716,8 +1751,8 @@ function EditUserModal({ user, onClose, onSaved }: { user: ProfileRow; onClose: 
   }
 
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-3 sm:p-4" onClick={onClose}>
-      <div className="bg-card rounded-2xl max-w-md w-full shadow-xl border max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="bg-card rounded-2xl max-w-md w-full shadow-xl border max-h-full min-h-0 flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <h3 className="font-display font-bold text-lg px-6 pt-5 pb-2 shrink-0">Editar usuário</h3>
         <div className="space-y-3 px-6 pb-4 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-1">
@@ -2280,7 +2315,7 @@ function SimuladoPreviewModal({ q: original, onClose }: { q: Question; onClose: 
 
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex bg-background p-4 overflow-y-auto" onClick={onClose}>
-      <div className="bg-card rounded-2xl md:rounded-3xl p-4 md:p-5 max-w-2xl w-full shadow-xl border max-h-fit md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto relative m-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card rounded-2xl md:rounded-3xl p-4 md:p-5 max-w-2xl w-full shadow-xl border max-h-fit md:max-h-full md:overflow-y-auto relative m-auto" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} aria-label="Fechar" className="absolute top-3 right-3 inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors">
           <X className="h-4 w-4" />
         </button>
@@ -3059,6 +3094,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   const [excValor, setExcValor] = useState("0,00");
   const [excMetodo, setExcMetodo] = useState<string>("");
   const [excConfirmou, setExcConfirmou] = useState(false);
+  const [excEscolhaConflito, setExcEscolhaConflito] = useState<"manter" | "resetar" | null>(null);
   const [prorrogando, setProrrogando] = useState(false);
   const [prorrogData, setProrrogData] = useState("");
   const abrirExcecao = (alvo: ProfileRow, tipo: "sorteio_live" | "personalizada" | "outro", duracao = "30 dias", motivo = "Vencedora do sorteio") => {
@@ -3066,11 +3102,12 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
     // Exceção/sorteio: pré-teste DESLIGADO por padrão (só liga de
     // propósito para aquela pessoa), grupo sempre fora.
     setExcRecursos({ simulado: true, materialFeed: true, preTeste: false, grupo: false });
-    setExcValor("0,00"); setExcMetodo(""); setExcConfirmou(false);
+    setExcValor("0,00"); setExcMetodo(""); setExcConfirmou(false); setExcEscolhaConflito(null);
     setSorteioMotivo(motivo);
     setSorteioMensagem(mensagemSorteio(alvo.display_name ?? "", motivo));
     setSorteioEnviar(false); setSorteioTarget(alvo); setAcessoTarget(null);
   };
+  const fimNovoExc = excDuracao === "outra" ? (excFimData ? new Date(excFimData) : null) : fimDaLiberacao(DURACOES_EXCECAO.find((d) => d.rotulo === excDuracao)?.duracao ?? { tipo: "dias", dias: 30 });
   const [releaseTarget, setReleaseTarget] = useState<ProfileRow | null>(null);
   const [releaseMode, setReleaseMode] = useState<"gratis" | "desbloquear">("gratis");
   const [releaseReason, setReleaseReason] = useState<string>("interno");
@@ -3215,11 +3252,13 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   //        e não tem acesso liberado grátis/campanha).
   const isComprador = (u: ProfileRow) =>
     isPaid(u) || salesByUser.get(u.id)?.some((x) => x.status === "CONCLUIDA") === true;
+  const isLiberadoAtivo = (u: ProfileRow) =>
+    estadoAcesso(u, pacotesUsuarios[u.id], isPaid(u)) === "liberado";
   const isPendente = (u: ProfileRow) =>
-    !isComprador(u) &&
+    !isComprador(u) && !isLiberadoAtivo(u) &&
     (u.status === "pendente_pagamento" ||
       salesByUser.get(u.id)?.some((x) => x.status !== "CONCLUIDA") === true);
-  const isLead = (u: ProfileRow) => !isComprador(u) && !isPendente(u) && u.status !== "ativo";
+  const isLead = (u: ProfileRow) => !isComprador(u) && !isPendente(u) && !isLiberadoAtivo(u) && u.status !== "ativo";
   const pessoaPredicates: Record<typeof pessoaFilter, (u: ProfileRow) => boolean> = {
     todos: () => true,
     leads: isLead,
@@ -3241,8 +3280,8 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   const filtered = users.filter((u) => {
     if (!pessoaPredicates[pessoaFilter](u)) return false;
     if (filter !== "all" && u.employment_status !== filter) return false;
-    if (statusFilter === "pago_real" && !(u.status === "ativo" && isPaid(u))) return false;
-    if (statusFilter === "liberado" && !(u.status === "ativo" && !isPaid(u))) return false;
+    if (statusFilter === "pago_real" && estadoAcesso(u, pacotesUsuarios[u.id], isPaid(u)) !== "pago") return false;
+    if (statusFilter === "liberado" && !isLiberadoAtivo(u)) return false;
     if (statusFilter !== "all" && statusFilter !== "pago_real" && statusFilter !== "liberado" && u.status !== statusFilter) return false;
     if (passwordFilter === "sem_senha" && (u.needs_new_password !== true)) return false;
     if (passwordFilter === "com_senha" && u.needs_new_password === true) return false;
@@ -3377,11 +3416,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       "E-mail": u.email ?? "",
       CPF: u.cpf ?? "",
       Telefone: u.phone ?? "",
-      Motivo: u.status === "ativo" && isPaid(u)
-        ? "Pago"
-        : u.status === "ativo"
-          ? "Liberado grátis/campanha"
-          : u.status === "pendente_pagamento" ? "Pendente de pagamento" : (u.status ?? ""),
+      Motivo: motivoAcessoLabel(u, isPaid(u), pacotesUsuarios[u.id]),
       "Situação profissional":
         u.employment_status === "outro"
           ? `Outros: ${u.employment_other ?? ""}`
@@ -3631,9 +3666,9 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
         {isLoading ? "Carregando…" : (
           <span>
             {filtered.length} de {users.length} usuários &middot;
-            <span className="text-success font-semibold"> {users.filter(u => u.status === "ativo" && isPaid(u)).length} pago</span>
+            <span className="text-success font-semibold"> {users.filter(u => estadoAcesso(u, pacotesUsuarios[u.id], isPaid(u)) === "pago").length} pago</span>
             &middot;
-            <span className="text-warning"> {users.filter(u => u.status === "ativo" && !isPaid(u)).length} liberado grátis/campanha</span>
+            <span className="text-warning"> {users.filter(u => isLiberadoAtivo(u)).length} liberado grátis/campanha</span>
             &middot;
             <span className="text-warning"> {users.filter(u => u.status === "pendente_pagamento").length} pendente</span>
             &middot;
@@ -3687,7 +3722,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       )}
       {deleteTarget && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={() => setDeleteTarget(null)}>
-          <div className="bg-card rounded-2xl p-6 max-w-sm w-full shadow-xl border max-h-[calc(100dvh-2rem)] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-card rounded-2xl p-6 max-w-sm w-full shadow-xl border max-h-full min-h-0 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-display font-bold text-lg mb-2 text-destructive">Excluir usuário</h3>
             <p className="text-sm text-muted-foreground mb-1">
               Tem certeza? Esta ação <strong>não pode ser desfeita</strong>.
@@ -3736,8 +3771,8 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
               <p>{formatPhoneBR(u.phone)}{u.cpf ? ` · CPF ${u.cpf}` : ""}</p>
               {sale && <p>{salesPlanLabel(sale.plan_type)} · {currency.format(sale.amount ?? 0)} · {sale.status === "CONCLUIDA" ? "Pago" : sale.status} · Acesso: {sale.acesso_liberado === null ? "Sem registro" : sale.acesso_liberado ? "Liberado" : "Não liberado"} · Mensagem: {{ enviada: "Enviada", pendente: "Pendente", falhou: "Falhou", sem_registro: "Sem registro" }[sale.mensagem_compra]}</p>}
               <div className="rounded-lg bg-muted/30 px-2.5 py-2 space-y-1">
-                <p><strong>Pacote:</strong> {pacoteLabel(pacotesUsuarios[u.id], isPaid(u))}</p>
-                <p><strong>Motivo:</strong> {motivoAcessoLabel(u, isPaid(u))}{u.free_trial_enabled === true ? " · Teste grátis ligado" : ""}</p>
+                <p><strong>Pacote:</strong> {pacoteLabel(pacotesUsuarios[u.id], isPaid(u), u)}</p>
+                <p><strong>Motivo:</strong> {motivoAcessoLabel(u, isPaid(u), pacotesUsuarios[u.id])}{u.free_trial_enabled === true ? " · Teste grátis ligado" : ""}</p>
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   <span className="text-muted-foreground">Situação:</span>
                   <BlockStatusSelect user={u} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} />
@@ -3816,7 +3851,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                   <td className="px-1 py-1.5 break-words font-medium">{u.display_name ?? "—"}</td>
                   <td className="px-1 py-1.5 break-all">{u.email ?? "—"}</td>
                   <td className="px-1 py-1.5">
-                    <span className="font-semibold">{pacoteLabel(pacotesUsuarios[u.id], isPaid(u))}</span>{u.free_trial_enabled === true && <span className="block text-primary font-semibold">Teste grátis ligado</span>}
+                    <span className="font-semibold">{pacoteLabel(pacotesUsuarios[u.id], isPaid(u), u)}</span>{u.free_trial_enabled === true && <span className="block text-primary font-semibold">Teste grátis ligado</span>}
                     {sale && <p className="text-muted-foreground mt-0.5">{sale.status === "CONCLUIDA" ? "Pago" : sale.status} · {sale.acesso_liberado === null ? "Acesso sem registro" : sale.acesso_liberado ? "Liberado" : "Não liberado"} · Msg: {{ enviada: "Enviada", pendente: "Pendente", falhou: "Falhou", sem_registro: "Sem registro" }[sale.mensagem_compra]}</p>}
                   </td>
                   <td className="px-1 py-1.5">{sale ? <MetodoPagamentoBadge metodo={sale.metodo_pagamento} /> : "—"}</td>
@@ -3831,7 +3866,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                       </a>
                     ) : <span className="text-muted-foreground">{u.phone ? `${u.phone} (conferir)` : "sem telefone"}</span>}
                   </td>
-                  <td className="px-1 py-1.5 whitespace-nowrap"><span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 font-bold ${isPaid(u) && u.status === "ativo" ? "text-success bg-success/10 border-success/30" : u.status === "ativo" ? "text-warning bg-warning/10 border-warning/30" : "text-muted-foreground bg-muted/40 border-border/40"}`}>{motivoAcessoLabel(u, isPaid(u))}</span></td>
+                  <td className="px-1 py-1.5 whitespace-nowrap"><span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 font-bold ${estadoAcesso(u, pacotesUsuarios[u.id], isPaid(u)) === "pago" ? "text-success bg-success/10 border-success/30" : estadoAcesso(u, pacotesUsuarios[u.id], isPaid(u)) === "liberado" ? "text-warning bg-warning/10 border-warning/30" : "text-muted-foreground bg-muted/40 border-border/40"}`}>{motivoAcessoLabel(u, isPaid(u), pacotesUsuarios[u.id])}</span></td>
                   <td className="px-1 py-1.5 whitespace-nowrap"><BlockStatusSelect user={u} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} /></td>
                   <td className="px-1 py-1.5 whitespace-nowrap">
                     <span className={u.needs_new_password ? "text-destructive font-semibold" : "text-success font-semibold"}>{u.needs_new_password ? "Sem senha" : "OK"}</span>
@@ -3895,7 +3930,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       )}
 
       <Dialog open={!!resetUser} onOpenChange={(o) => { if (!o) { setResetUser(null); setNewPassword(""); } }}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100%-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>Redefinir senha</DialogTitle>
             <DialogDescription>
@@ -3938,7 +3973,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
 
 
       <Dialog open={!!acessoTarget} onOpenChange={(o) => { if (!o) setAcessoTarget(null); }}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100%-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Acesso e pagamento</DialogTitle>
             <DialogDescription>
@@ -3951,8 +3986,8 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 <p className="font-bold">{acessoTarget.display_name ?? "Sem nome"}</p>
                 <p className="break-all text-muted-foreground">{acessoTarget.email ?? "Sem e-mail"}</p>
                 <p className="mt-1">
-                  Hoje: <strong>{motivoAcessoLabel(acessoTarget, isPaid(acessoTarget))}</strong>
-                  {" · "}Pacote: <strong>{pacoteLabel(pacotesUsuarios[acessoTarget.id], isPaid(acessoTarget))}</strong>
+                  Hoje: <strong>{motivoAcessoLabel(acessoTarget, isPaid(acessoTarget), pacotesUsuarios[acessoTarget.id])}</strong>
+                  {" · "}Pacote: <strong>{pacoteLabel(pacotesUsuarios[acessoTarget.id], isPaid(acessoTarget), acessoTarget)}</strong>
                   {acessoTarget.free_trial_enabled === true ? " · Teste grátis ligado" : ""}
                 </p>
                 {latestSale(acessoTarget) && (
@@ -4088,7 +4123,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!testeTarget} onOpenChange={(o) => { if (!o && !testeLoading) setTesteTarget(null); }}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100%-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>{testeTarget?.free_trial_enabled === true ? "Remover teste grátis" : "Liberar teste grátis"}</DialogTitle>
             <DialogDescription>Confira o resumo antes de executar.</DialogDescription>
@@ -4128,7 +4163,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!sorteioTarget} onOpenChange={(o) => { if (!o && !sorteioLoading) setSorteioTarget(null); }}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100%-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{excTipo === "sorteio_live" ? "🎁 Sorteio — kit completo por 30 dias" : "Liberar exceção / personalizada"}</DialogTitle>
             <DialogDescription>Confira tudo antes de confirmar. Nada é enviado sem você aprovar abaixo.</DialogDescription>
@@ -4141,7 +4176,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 <p><strong>Pagamento:</strong> {resumoPagamentoExcecao({ valorPagoCentavos: Math.round((parseFloat(excValor.replace(".", "").replace(",", ".")) || 0) * 100), metodo: (excMetodo || null) as MetodoPagamentoExcecao | null })}</p>
                 <p><strong>Não é vitalício</strong> e <strong>não registra venda</strong>. Ao vencer, o acesso fecha sozinho.</p>
                 {isPaid(sorteioTarget) && (
-                  <p className="font-bold text-destructive">⚠️ Esta pessoa já pagou (vitalício). O sorteio será recusado para não rebaixar o acesso dela.</p>
+                  <p className="font-bold text-destructive">⚠️ Esta pessoa já pagou (vitalício). Escolha abaixo: manter o acesso atual como está ou cancelar. Resetar não apaga compra paga.</p>
                 )}
               </div>
 
@@ -4210,7 +4245,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                   className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
                 <label className="mt-2 flex items-start gap-2 text-sm font-semibold">
                   <input type="checkbox" checked={sorteioEnviar} onChange={(e) => setSorteioEnviar(e.target.checked)} className="mt-1 h-4 w-4" />
-                  Aprovo enviar esta mensagem no WhatsApp dela ao confirmar
+                  Aprovo enviar esta mensagem no WhatsApp desta pessoa ao confirmar
                 </label>
                 <p className="text-xs text-muted-foreground">
                   {sorteioEnviar
@@ -4219,9 +4254,25 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 </p>
               </div>
 
+              {sorteioTarget && (isPaid(sorteioTarget) || (!!sorteioTarget.expires_at && !!fimNovoExc && new Date(sorteioTarget.expires_at) > fimNovoExc)) && (
+                <div className="space-y-2 rounded-xl border-2 border-amber-500/60 bg-amber-500/10 p-3 text-sm">
+                  <p className="font-bold">Já existe acesso/data anterior{sorteioTarget.expires_at ? ` até ${new Date(sorteioTarget.expires_at).toLocaleDateString("pt-BR")}` : ""}. O que você quer fazer?</p>
+                  <label className="flex items-start gap-2">
+                    <input type="radio" name="exc-conflito" checked={excEscolhaConflito === "manter"} onChange={() => setExcEscolhaConflito("manter")} className="mt-1 h-4 w-4" />
+                    <span><strong>1) Manter o acesso atual como está</strong>{sorteioTarget.expires_at ? `, valendo até ${new Date(sorteioTarget.expires_at).toLocaleDateString("pt-BR")}` : ""}. Os direitos dos interruptores são concedidos e, se você aprovou a caixinha acima, a mensagem de boas-vindas que faltou é enviada ao confirmar.</span>
+                  </label>
+                  <label className={`flex items-start gap-2 ${isPaid(sorteioTarget) ? "opacity-50" : ""}`}>
+                    <input type="radio" name="exc-conflito" disabled={isPaid(sorteioTarget)} checked={excEscolhaConflito === "resetar"} onChange={() => setExcEscolhaConflito("resetar")} className="mt-1 h-4 w-4" />
+                    <span><strong>2) Resetar o acesso anterior e começar do zero agora</strong>: novo prazo a partir de hoje, direitos como você deixou nos interruptores, grupo desligado sem pagamento e mensagem enviada se aprovada.{isPaid(sorteioTarget) ? " Não vale para quem já pagou: compra paga nunca é apagada." : ""}</span>
+                  </label>
+                  <Button type="button" variant="outline" size="sm" disabled={sorteioLoading} onClick={() => setSorteioTarget(null)}>3) Cancelar, não mexer</Button>
+                  {!excEscolhaConflito && <p className="text-xs font-semibold">Escolha 1 ou 2 para poder confirmar. Nada acontece sem você escolher.</p>}
+                </div>
+              )}
+
               <DialogFooter className="gap-2 sm:gap-2 sticky bottom-0 bg-card pt-3 pb-1 z-10">
                 <Button variant="outline" disabled={sorteioLoading} onClick={() => setSorteioTarget(null)}>Cancelar, não mexer</Button>
-                <Button disabled={sorteioLoading || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim()) || (excRecursos.preTeste && !(parseFloat(excValor.replace(".", "").replace(",", ".")) > 0) && !excConfirmou) || (excDuracao === "outra" && !excFimData)} onClick={async () => {
+                <Button disabled={sorteioLoading || ((isPaid(sorteioTarget) || (!!sorteioTarget.expires_at && !!fimNovoExc && new Date(sorteioTarget.expires_at) > fimNovoExc)) && !excEscolhaConflito) || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim()) || (excRecursos.preTeste && !(parseFloat(excValor.replace(".", "").replace(",", ".")) > 0) && !excConfirmou) || (excDuracao === "outra" && !excFimData)} onClick={async () => {
                   setSorteioLoading(true);
                   try {
                     const { concederSorteioKit30 } = await import("@/lib/admin-sorteio.server");
@@ -4242,6 +4293,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                         metodoPagamento: excMetodo || null,
                         confirmouSemPagamento: excConfirmou,
                         motivoTipo: excTipo,
+                        escolhaConflito: excEscolhaConflito ?? undefined,
                       },
                     });
                     const fim = new Date(res.expiresAt).toLocaleDateString("pt-BR");
@@ -4280,7 +4332,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!releaseTarget} onOpenChange={(o) => { if (!o && !releaseLoading) { setReleaseTarget(null); } }}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100%-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>{releaseMode === "gratis" ? "Liberar grátis" : "Desbloquear e liberar acesso"}</DialogTitle>
             <DialogDescription>
@@ -4359,7 +4411,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!pixTarget} onOpenChange={(o) => { if (!o && !pixLoading) { setPixTarget(null); } }}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100%-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>Registrar Pix/manual</DialogTitle>
             <DialogDescription>
@@ -4465,7 +4517,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={bulkModal !== null} onOpenChange={(o) => { if (!o) setBulkModal(null); }}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100%-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>
               {bulkModal === "release" && "Liberar acesso em massa"}

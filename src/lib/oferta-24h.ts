@@ -4,13 +4,30 @@
 // material de apoio+pré-teste R$14,90 no carrinho;
 // grupo R$9,90 dentro do pedido (sem oferta de grupo sozinho). Total R$54,70.
 // Preços configuráveis no admin; oferta desligada = nada muda.
-export type ItemOferta = "kit" | "simulado" | "material" | "grupo" | "psicotecnico" | "teorico" | "preteste";
+// Complementos flagados antigos (grupo/pré-teste/aulão junto do
+// simulador): desligados. No modo 2, grupo de estudo e material
+// de apoio aparecem como "liberados para você" no pagamento.
+export const COMPLEMENTOS_FLAGADOS_ATIVOS = false;
+export type ItemOferta = "kit" | "simulado" | "material" | "grupo" | "psicotecnico" | "teorico" | "preteste" | "grupo-preteste";
 // Combos da tela inicial (2026-12-21): só psicotécnico R$29,90, só
 // teórico R$29,90, ou Kit completo (precoKit) — o mais vantajoso,
 // foguetinho: as duas partes + material/pré-teste/grupo por menos
 // que as duas partes separadas (R$59,80). Preço sempre no servidor.
+/** Modos de cobrança selecionáveis no Admin (2026-12-26), um só
+ *  ligado por vez. 1 = carro-forte: kit R$29,90 com urgência na
+ *  tela, mas nunca vence (entrou/voltou, caixinha estoura e o
+ *  relógio de 3h recomeça). 2 = compra individual: escolhe
+ *  psicotécnico ou teórico e cai no pagamento com grupo de
+ *  estudo + material de apoio liberados e marcados. Só duas
+ *  ofertas, sem terceiro modo (simplificação dela, 2026-12-26). */
+export type ModoCobranca = 1 | 2;
+export const MODOS_COBRANCA: { modo: ModoCobranca; titulo: string; descricao: string }[] = [
+  { modo: 1, titulo: "Modo 1 — Kit sempre R$ 29,90 (principal)", descricao: "A caixinha estoura e o relógio de 3 horas recomeça a cada entrada. Fala que vence, mas ninguém perde o kit de R$ 29,90." },
+  { modo: 2, titulo: "Modo 2 — Compra individual", descricao: "A pessoa clica psicotécnico ou teórico, escolhe um e cai no pagamento: simulado escolhido em cima e, embaixo, grupo de estudo e material de apoio liberados para ela, marcados e desmarcáveis. Sem kit: kit completo por R$ 29,90 é só o modo 1." },
+];
 export interface ConfigOferta {
-  ativa: boolean; // chave geral; desligada = venda simples atual
+  modoCobranca: ModoCobranca;
+  ativa: boolean; // chave geral legada, mantida sincronizada ao modo
   // Liga/desliga cada oferta separadamente (admin super):
   // oferta1 = cadastro aprovado, oferta2 = Kit 3h,
   // oferta3 = pedido depois das 3h (grupo DENTRO do pedido,
@@ -21,7 +38,8 @@ export interface ConfigOferta {
   precoSimulado: number;
   precoPsicotecnico: number;
   precoTeorico: number;
-  precoPreTeste: number; // adicional R$19,90, só com simulado/teórico
+  precoPreTeste: number; // adicional R$20,20, só com simulado/teórico
+  precoGrupoPreTeste: number; // complemento grupo+pré-teste (interno R$30,10 = grupo 9,90 + pré-teste 20,20; nunca exibido como preço único), NUNCA sozinho: só junto do simulador ou incluso no kit
   precoAncora: number; // valor cheio exibido na caixinha
   adicionais: Record<"material" | "grupo", { ativo: boolean; preco: number | null }>;
   followupAtivo: boolean; // follow-up da oferta, desligado por padrão
@@ -64,21 +82,21 @@ export const FOLLOWUP_PADRAO: ConfigFollowup = {
   ],
 };
 export const CONFIG_PADRAO: ConfigOferta = {
+  modoCobranca: 1,
   ativa: true, ofertas: { oferta1: true, oferta2: true, oferta3: true },
-  followupAtivo: false, followup: FOLLOWUP_PADRAO, janelaHoras: 3, precoKit: 29.9, precoSimulado: 29.9, precoPsicotecnico: 29.9, precoTeorico: 29.9, precoPreTeste: 19.9, precoAncora: 89.6,
+  followupAtivo: false, followup: FOLLOWUP_PADRAO, janelaHoras: 3, precoKit: 29.9, precoSimulado: 29.9, precoPsicotecnico: 29.9, precoTeorico: 29.9, precoPreTeste: 20.2, precoGrupoPreTeste: 30.1, precoAncora: 89.9,
   adicionais: {
     material: { ativo: true, preco: 14.9 },
     grupo: { ativo: true, preco: 9.9 },
   },
 };
-// Catálogo exibido no checkout (material inclui o pré-teste).
+// Catálogo exibido no checkout (material NÃO inclui pré-teste).
 export const CATALOGO: Record<ItemOferta, { nome: string; inclui: string[] }> = {
   kit: { nome: "Kit CNH Fora da Caixinha", inclui: ["Simulado completo", "Material de apoio", "Pré-teste", "Feed de Aprendizado", "Grupo de estudo"] },
   simulado: { nome: "Simulado", inclui: ["Mais de 2.000 questões"] },
   material: {
-    nome: "Material de apoio + Pré-teste",
+    nome: "Material de apoio",
     inclui: [
-      "Pré-teste só com questões de prova",
       "Mais de 50 pegadinhas que mais caem no Detran",
       "Vira e Aprende — Palavras do Detran (jogo de cartas)",
       "Manual do Primeiro Condutor digital",
@@ -90,14 +108,25 @@ export const CATALOGO: Record<ItemOferta, { nome: string; inclui: string[] }> = 
   psicotecnico: { nome: "Só Psicotécnico", inclui: ["Treino psicotécnico completo", "Raciocínio lógico, atenção e memória"] },
   teorico: { nome: "Só Teórico", inclui: ["Simulado com mais de 2.000 questões", "Quiz de placas de trânsito"] },
   preteste: { nome: "Pré-teste", inclui: ["Pré-teste com questões de prova", "Só junto do simulado"] },
+  "grupo-preteste": { nome: "Grupo de apoio + Pré-teste", inclui: ["Grupo de estudo no WhatsApp", "Pré-teste com questões de prova", "Complemento: só junto do simulador, não vende sozinho"] },
 };
 // Combos exibidos na inicial/checkout; kit = mais vantajoso (🚀).
 export function combosOferta(cfg: ConfigOferta) {
+  // Comparação da segunda tela (2026-12-26) fechando em
+  // R$ 89,90: psicotécnico 29,90 + teórico 29,90 + grupo 9,90 +
+  // pré-teste 20,20 = 89,90 separado; kit 29,90; economia
+  // 60,00. O pré-teste absorveu os R$ 0,30 (19,90 -> 20,20)
+  // para a conta bater sem número feio na tela.
+  // Grupo/pré-teste/aulão individual são
+  // complementos flagados junto do simulador, nunca avulsos.
+  // Aulão individual ainda não tem valor no catálogo: pendente
+  // de decisão dela, não entra no total nem no pedido.
   const separado = Math.round((cfg.precoPsicotecnico + cfg.precoTeorico + cfg.precoPreTeste + (cfg.adicionais.grupo.preco ?? 9.9)) * 100) / 100;
   return [
-    { item: "psicotecnico" as const, titulo: "Só Psicotécnico", preco: cfg.precoPsicotecnico, destaque: false },
-    { item: "teorico" as const, titulo: "Só Teórico", preco: cfg.precoTeorico, destaque: false },
-    { item: "kit" as const, titulo: "Kit Completo", preco: cfg.precoKit, destaque: true,
+    { item: "psicotecnico" as const, titulo: "Só Psicotécnico", preco: cfg.precoPsicotecnico, destaque: false, complemento: false },
+    { item: "teorico" as const, titulo: "Só Teórico", preco: cfg.precoTeorico, destaque: false, complemento: false },
+    { item: "grupo-preteste" as const, titulo: "Grupo de apoio + Pré-teste", preco: Math.round((cfg.precoPreTeste + (cfg.adicionais.grupo.preco ?? 9.9)) * 100) / 100, destaque: false, complemento: true },
+    { item: "kit" as const, titulo: "Kit Completo", preco: cfg.precoKit, destaque: true, complemento: false,
       economia: Math.max(0, Math.round((separado - cfg.precoKit) * 100) / 100), separado },
   ];
 }
@@ -126,9 +155,19 @@ export function parseConfig(raw: unknown): ConfigOferta {
   // Combos: config antiga sem os preços volta ao padrão R$29,90.
   if (!(c.precoPsicotecnico > 0)) c.precoPsicotecnico = 29.9;
   if (!(c.precoTeorico > 0)) c.precoTeorico = 29.9;
-  if (!(c.precoPreTeste > 0)) c.precoPreTeste = 19.9;
+  if (!(c.precoPreTeste > 0)) c.precoPreTeste = 20.2;
+  if (!(c.precoGrupoPreTeste > 0)) c.precoGrupoPreTeste = 30.1;
+  // Migração da conta antiga (2026-12-26): config salva com os
+  // valores que somavam 89,60 sobe para os que somam 89,90.
+  if (c.precoPreTeste === 19.9) c.precoPreTeste = 20.2;
+  if (c.precoGrupoPreTeste === 29.8) c.precoGrupoPreTeste = 30.1;
+  if (c.precoAncora === 89.6) c.precoAncora = 89.9;
   if (!(c.adicionais.grupo.preco! > 0)) c.adicionais.grupo.preco = 9.9;
   c.janelaHoras = 3; // janela fechada por ela em 2026-12-16 (era 24h)
+  // Modo de cobrança: config antiga sem o campo cai no modo 1,
+  // o principal que ela vai deixar ligado (2026-12-26).
+  c.modoCobranca = (raw as any)?.modoCobranca === 2 || (raw as any)?.modoCobranca === 3 ? 2 : 1; // config antiga no 3 migra para o 2
+  Object.assign(c, sincronizarModo(c));
   // Conversão (cadastrou e não comprou / pendente): horário fixo
   // editável pela admin, padrão 08h–20h Brasília; inválido volta ao
   // padrão. Compra e reset são transacionais: qualquer hora.
@@ -139,13 +178,25 @@ export function dentroDaJanela(cadastroEm: string | Date, cfg: ConfigOferta, ago
   const inicio = new Date(cadastroEm).getTime();
   return Number.isFinite(inicio) && agora.getTime() - inicio <= cfg.janelaHoras * 3600_000;
 }
+/** Sincroniza as chaves legadas ao modo escolhido, sem tocar
+ *  em preços/follow-up. Carrinho (oferta3) segue desligado. */
+export function sincronizarModo(cfg: ConfigOferta): ConfigOferta {
+  return { ...cfg, ativa: true, janelaHoras: 3, precoKit: 29.9,
+    ofertas: { ...cfg.ofertas, oferta2: cfg.modoCobranca === 1, oferta3: false } };
+}
+export function aplicarModoCobranca(cfg: ConfigOferta, modo: ModoCobranca): ConfigOferta {
+  return sincronizarModo({ ...cfg, modoCobranca: modo });
+}
 export function itensPermitidos(dentro: boolean, cfg: ConfigOferta): ItemOferta[] {
-  if (!cfg.ativa) return ["kit"]; // venda simples atual
-  // Combos valem junto do valor temporário e do carrinho, sem
-  // ligar/desligar nenhum dos dois.
-  if (dentro && cfg.ofertas.oferta2) return ["kit", "psicotecnico", "teorico"];
-  if (cfg.ofertas.oferta3) return ["simulado", "material", "grupo", "psicotecnico", "teorico", "preteste", "kit"];
-  return ["kit", "psicotecnico", "teorico"];
+  // Grupo/pré-teste/aulão nunca avulsos: regra em totalServidor.
+  // Modo 1: kit sempre dentro da janela renovada a cada entrada.
+  // Modo 2: só Simulado Psicotécnico ou Simulado Teórico, com
+  // grupo de estudo e material de apoio liberados no pagamento.
+  // SEM kit (2026-12-26): o modo 2 é quando acabou a primeira
+  // opção do kit completo; kit por R$ 29,90 é só o modo 1.
+  if (cfg.modoCobranca === 2)
+    return ["psicotecnico", "teorico", "grupo", "material"];
+  return ["kit", "psicotecnico", "teorico", "grupo", "preteste", "grupo-preteste"];
 }
 // Lista aprovada na prévia (tela oferta 2).
 export const LISTA_KIT = [
@@ -167,28 +218,57 @@ export function precoServidor(item: ItemOferta, cfg: ConfigOferta): number | nul
   if (item === "psicotecnico") return cfg.precoPsicotecnico > 0 ? cfg.precoPsicotecnico : null;
   if (item === "teorico") return cfg.precoTeorico > 0 ? cfg.precoTeorico : null;
   if (item === "preteste") return cfg.precoPreTeste > 0 ? cfg.precoPreTeste : null;
+  if (item === "grupo-preteste") return cfg.precoGrupoPreTeste > 0 ? cfg.precoGrupoPreTeste : null;
   const a = cfg.adicionais[item];
   return a.ativo && a.preco && a.preco > 0 ? a.preco : null; // sem preço = não vende
 }
 export function totalServidor(itens: ItemOferta[], cfg: ConfigOferta): number | null {
   const unicos = new Set(itens);
-  // Pré-teste nunca sozinho: só adicional de simulado/teórico/kit.
-  if (unicos.has("preteste") && !unicos.has("simulado") && !unicos.has("teorico") && !unicos.has("kit")) return null;
+  // Grupo e pré-teste NUNCA sozinhos (regra dela, 2026-12-26):
+  // só como complemento junto do simulador/teórico, ou inclusos
+  // no kit. Servidor recusa grupo/pré-teste sem simulador/kit.
+  // Terceira estrutura desligada: complemento flagado (pré-teste/
+  // aulão) não entra em pedido nenhum por enquanto (kit incluso
+  // não é afetado). No modo 2 (2026-12-26): grupo de
+  // estudo e material de apoio flegados junto do Simulado
+  // Psicotécnico ou do Simulado Teórico, na mesma tela do Pix.
+  const modoIndividual = cfg.modoCobranca === 2;
+  // Kit é pedido fechado: nunca junto de outro item, e no
+  // modo 2 nem sozinho (kit R$ 29,90 é só o modo 1). Modo 2 é
+  // um simulado com os liberados, sem os dois juntos.
+  if (unicos.has("kit") && unicos.size > 1) return null;
+  if (modoIndividual && (unicos.has("kit") || unicos.has("simulado")
+      || (unicos.has("psicotecnico") && unicos.has("teorico")))) return null;
+  if (!COMPLEMENTOS_FLAGADOS_ATIVOS
+      && (unicos.has("preteste") || unicos.has("grupo-preteste") || (unicos.has("grupo") && !modoIndividual))) return null;
+  const temBase = unicos.has("simulado") || unicos.has("teorico") || unicos.has("kit")
+    || (modoIndividual && unicos.has("psicotecnico"));
+  if ((unicos.has("preteste") || unicos.has("grupo") || unicos.has("grupo-preteste")) && !temBase) return null;
+  // Material de apoio também não vende sozinho: só junto de um
+  // dos simulados (ou incluso no kit).
+  if (unicos.has("material") && !temBase) return null;
   let total = 0;
   for (const i of new Set(itens)) { const p = precoServidor(i, cfg); if (p === null) return null; total += p; }
   return Math.round(total * 100) / 100;
 }
-// Total separado depois das 3h: psicotécnico 29,90 + teórico/simulado
-// 29,90 + pré-teste 19,90 (só com simulado) + grupo 9,90 = 89,60.
+// Comparação fechando em R$ 89,90: psicotécnico 29,90 +
+// teórico 29,90 + grupo 9,90 + pré-teste 20,20 = 89,90
+// separado; kit completo 29,90; economia 60,00. Aulão
+// individual sem valor no catálogo: fora da conta até ela decidir.
 export function totalSeparado(cfg: ConfigOferta): number | null {
-  return totalServidor(["psicotecnico", "teorico", "preteste", "grupo"], cfg);
+  // Comparação de valores (não é pedido): soma do catálogo mesmo
+  // com os complementos flagados desligados.
+  const partes = [precoServidor("psicotecnico", cfg), precoServidor("teorico", cfg),
+    precoServidor("grupo", cfg), precoServidor("preteste", cfg)];
+  if (partes.some((v) => v === null)) return null;
+  return Math.round(partes.reduce((a, b) => a! + b!, 0) * 100) / 100;
 }
 export function valoresItensKit(cfg: ConfigOferta) {
   return [
     { item: "psicotecnico" as const, titulo: "Psicotécnico", preco: cfg.precoPsicotecnico },
     { item: "teorico" as const, titulo: "Teórico + simulado", preco: cfg.precoTeorico },
-    { item: "preteste" as const, titulo: "Pré-teste (só com simulado)", preco: cfg.precoPreTeste },
-    { item: "grupo" as const, titulo: "Grupo de estudos", preco: cfg.adicionais.grupo.preco ?? 9.9 },
+    { item: "grupo" as const, titulo: "Grupo de estudo (complemento do simulador)", preco: cfg.adicionais.grupo.preco ?? 9.9 },
+    { item: "preteste" as const, titulo: "Pré-teste (complemento do simulador)", preco: cfg.precoPreTeste },
   ];
 }
 export const ENTITLEMENTS: Record<ItemOferta, string[]> = {
@@ -197,9 +277,13 @@ export const ENTITLEMENTS: Record<ItemOferta, string[]> = {
   psicotecnico: ["psicotecnico"],
   teorico: ["teorico", "simulado"],
   simulado: ["simulado"],
-  material: ["feed", "material", "pre-teste"],
+  material: ["feed", "material"],
   grupo: ["grupo"],
   preteste: ["pre-teste"],
+  // Complemento junto do simulador: só grupo + pré-teste, sem
+  // simulado/material liberado escondido (o simulador vem do
+  // item teórico/simulado do mesmo pedido).
+  "grupo-preteste": ["grupo", "pre-teste"],
 };
 export function temAcesso(entitlements: string[], recurso: string, legadoPago: boolean): boolean {
   if (legadoPago) return true; // quem já pagou kit mantém tudo
@@ -299,41 +383,66 @@ export function textoFollowup(nome: string, restamHoras: number, cfg: ConfigOfer
 
 // ── Valor temporário R$ 29,90 + relógio de 3h (2026-12-21) ──────
 // Botão no admin liga/desliga este modo. Ligado: Kit completo por
-// R$ 29,90 com o relógio de 3h na tela; zerou, na PRÓXIMA ENTRADA
-// da pessoa o relógio começa a contar de novo sozinho (sem tela
-// de aceitar). A opção carrinho que muda os valores (oferta 3)
+// R$ 29,90 com o relógio de 3h contando do cadastro (sair não
+// pausa, voltar não zera). Zerou e voltou: UMA caixinha de
+// presente recomeça 3h, registrada no servidor. A opção
+// carrinho que muda os valores (oferta 3)
 // fica em segundo plano, DESLIGADA por enquanto, ligada ou
 // desligada esta chave — ela não volta sozinha. Na tela sempre
 // aparece que o desconto pode acabar a qualquer momento.
 export function relogioReiniciaAoAceitar(cfg: ConfigOferta): boolean {
-  return cfg.ativa && cfg.ofertas.oferta2 && !cfg.ofertas.oferta3;
+  return cfg.modoCobranca === 1;
 }
 /** O botão "Valor temporário R$ 29,90" está ligado? */
 export function valorTemporarioAtivo(cfg: ConfigOferta): boolean {
-  return relogioReiniciaAoAceitar(cfg);
+  return cfg.modoCobranca === 1;
 }
 /** Liga/desliga o valor temporário sem tocar no carrinho (oferta 3
  *  continua desligada/em segundo plano nos dois casos). Desligado
  *  = sem relógio na tela (venda simples), nunca o pedido separado. */
 export function aplicarValorTemporario(cfg: ConfigOferta, ligado: boolean): ConfigOferta {
-  return {
-    ...cfg,
-    ativa: ligado,
-    janelaHoras: 3,
-    precoKit: ligado ? 29.9 : cfg.precoKit,
-    ofertas: { ...cfg.ofertas, oferta2: ligado ? true : cfg.ofertas.oferta2, oferta3: false },
-  };
+  // Compatibilidade: o botão antigo vira o seletor de modos.
+  return aplicarModoCobranca(cfg, ligado ? 1 : 3);
 }
-/** Início válido da janela atual, ou null se expirou aguardando aceite. */
-export function inicioJanelaOferta(
-  cadastroEm: string | Date, aceitaEm: string | Date | null | undefined,
+/** Estado do relógio da primeira estrutura (2026-12-26):
+ *  3h contando do cadastro no servidor — sair não pausa, voltar
+ *  não zera, mostra o que falta. Zerou e a pessoa voltou: UMA
+ *  caixinha de presente recomeça 3h (segunda chance, registrada
+ *  no servidor). Segunda chance zerou: separados + WhatsApp,
+ *  sem presente infinito. */
+export type FaseRelogioOferta = "janela" | "presente-disponivel" | "segunda-chance" | "expirado";
+export function estadoRelogioOferta(
+  cadastroEm: string | Date, presenteEm: string | Date | null | undefined,
   cfg: ConfigOferta, agora = new Date(),
-): Date | null {
+): { fase: FaseRelogioOferta; inicio: Date | null; fim: Date | null; restamSeg: number } {
   const janelaMs = cfg.janelaHoras * 3600_000;
   const cadastro = new Date(cadastroEm).getTime();
-  if (Number.isFinite(cadastro) && agora.getTime() - cadastro <= janelaMs) return new Date(cadastro);
-  if (!relogioReiniciaAoAceitar(cfg)) return Number.isFinite(cadastro) ? new Date(cadastro) : null;
-  const aceite = aceitaEm ? new Date(aceitaEm).getTime() : NaN;
-  if (Number.isFinite(aceite) && agora.getTime() - aceite <= janelaMs) return new Date(aceite);
-  return null; // zerou: na próxima entrada o relógio conta de novo
+  const presente = presenteEm ? new Date(presenteEm).getTime() : NaN;
+  const monta = (fase: FaseRelogioOferta, inicioMs: number) => ({
+    fase, inicio: new Date(inicioMs), fim: new Date(inicioMs + janelaMs),
+    restamSeg: Math.max(0, Math.floor((inicioMs + janelaMs - agora.getTime()) / 1000)),
+  });
+  // Modo 1 nunca vence: a janela é a da última entrada
+  // (presenteEm = entrada registrada no servidor); sem registro,
+  // vale o cadastro. Zerou com a página aberta, a tela renova.
+  if (cfg.modoCobranca === 1) {
+    const inicio = Number.isFinite(presente) ? presente : cadastro;
+    return Number.isFinite(inicio) ? monta("janela", inicio) : monta("janela", agora.getTime());
+  }
+  if (Number.isFinite(cadastro) && agora.getTime() - cadastro < janelaMs) return monta("janela", cadastro);
+  if (Number.isFinite(presente)) {
+    return agora.getTime() - presente < janelaMs
+      ? monta("segunda-chance", presente)
+      : { fase: "expirado", inicio: null, fim: new Date(presente + janelaMs), restamSeg: 0 };
+  }
+  return { fase: "presente-disponivel", inicio: null, fim: null, restamSeg: 0 };
+}
+/** Início válido da janela atual (cadastro ou presente de segunda
+ *  chance), ou null se o prazo acabou. Nunca reinicia sozinho:
+ *  o presente é registrado uma única vez no servidor. */
+export function inicioJanelaOferta(
+  cadastroEm: string | Date, presenteEm: string | Date | null | undefined,
+  cfg: ConfigOferta, agora = new Date(),
+): Date | null {
+  return estadoRelogioOferta(cadastroEm, presenteEm, cfg, agora).inicio;
 }

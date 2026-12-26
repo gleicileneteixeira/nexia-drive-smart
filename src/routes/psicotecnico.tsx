@@ -37,7 +37,7 @@ export const Route = createFileRoute("/psicotecnico")({
     const test = typeof search.test === "string" ? search.test : undefined;
     return { test };
   },
-  component: () => (<GateAcesso recurso="material" titulo="Psicotécnico"><PsicoPage /></GateAcesso>),
+  component: () => (<GateAcesso recurso="psicotecnico" titulo="Psicotécnico"><PsicoPage /></GateAcesso>),
   head: () => ({
     meta: [
       { title: "Simulador Psicotécnico DETRAN — CNH Fora da Caixinha" },

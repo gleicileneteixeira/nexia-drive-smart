@@ -805,12 +805,12 @@ export function AppShell() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="glass-strong w-56 border border-white/15 p-1.5">
                   <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Trocar de categoria</p>
-                  <DropdownMenuItem onClick={() => void trocarCategoria("psicotecnico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Brain className="h-4 w-4" /><span className="flex-1">Psicotécnico</span>{activeModule === "psicotecnico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void trocarCategoria("teorico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><BookOpen className="h-4 w-4" /><span className="flex-1">Teórico</span>{activeModule === "teorico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void trocarCategoria("direcao")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Car className="h-4 w-4" /><span className="flex-1">Prática</span>{activeModule === "direcao" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
+                  {!acesso.carregando && acesso.psicotecnico && (<DropdownMenuItem onClick={() => void trocarCategoria("psicotecnico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Brain className="h-4 w-4" /><span className="flex-1">Psicotécnico</span>{activeModule === "psicotecnico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>)}
+                  {!acesso.carregando && acesso.teorico && (<DropdownMenuItem onClick={() => void trocarCategoria("teorico")} className="flex items-center gap-2 cursor-pointer rounded-xl"><BookOpen className="h-4 w-4" /><span className="flex-1">Teórico</span>{activeModule === "teorico" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>)}
+                  {!acesso.carregando && acesso.material && (<DropdownMenuItem onClick={() => void trocarCategoria("direcao")} className="flex items-center gap-2 cursor-pointer rounded-xl"><Car className="h-4 w-4" /><span className="flex-1">Prática</span>{activeModule === "direcao" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>)}
                   <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "toxicologico" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Flame className="h-4 w-4" /><span className="flex-1">Toxicológico</span></DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "todas" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Video className="h-4 w-4" /><span className="flex-1">Sala de Aula — todas as categorias</span></DropdownMenuItem>
+                  {!acesso.carregando && acesso.feed && (<DropdownMenuItem onClick={() => navigate({ to: "/biblioteca", search: { module_type: "todas" } })} className="flex items-center gap-2 cursor-pointer rounded-xl"><Video className="h-4 w-4" /><span className="flex-1">Sala de Aula — todas as categorias</span></DropdownMenuItem>)}
                   <DropdownMenuItem onClick={goHome} className="flex items-center gap-2 cursor-pointer rounded-xl"><Home className="h-4 w-4" /><span className="flex-1">Início</span>{activeModule === "hub" && <Check className="h-4 w-4 text-primary" />}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -941,7 +941,7 @@ export function AppShell() {
                           { mod: "psicotecnico", rotulo: "Psicotécnico", Icone: Brain },
                           { mod: "direcao", rotulo: "Prático", Icone: Car },
                         ] as const
-                      ).map(({ mod, rotulo, Icone }) => (
+                      ).filter(({ mod }) => acesso.carregando || (mod === "teorico" ? acesso.teorico : mod === "psicotecnico" ? acesso.psicotecnico : acesso.material)).map(({ mod, rotulo, Icone }) => (
                         <DropdownMenuItem
                           key={mod}
                           onClick={() => void trocarCategoria(mod)}
