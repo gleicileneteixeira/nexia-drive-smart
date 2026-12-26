@@ -227,7 +227,7 @@ function ModuleHub({
 
       {/* Inicial compacta: grupo + pré-teste lado a lado no computador,
           empilhados no celular; ranking top 5 logo abaixo. */}
-      <div className="mx-auto grid max-w-4xl gap-3 text-left md:grid-cols-2">
+      <div className="mx-auto grid w-full min-w-0 max-w-4xl gap-3 text-left [&>*]:min-w-0 md:grid-cols-2">
         <GrupoInicioCard />
         <PreTesteDiaCard />
       </div>

@@ -80,8 +80,8 @@ export function GrupoInicioCard() {
   if (mostrarCard !== true) return null;
 
   return (
-    <section className="glass space-y-2 rounded-3xl p-3.5 shadow-card sm:p-4">
-      <div className="flex items-center gap-3">
+    <section className="glass w-full min-w-0 max-w-full space-y-2.5 overflow-hidden rounded-3xl p-3.5 shadow-card sm:p-4">
+      <div className="flex min-w-0 items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-success/15 text-success">
           <Users className="h-5 w-5" />
         </span>
@@ -92,45 +92,49 @@ export function GrupoInicioCard() {
               <Lock aria-label="Bloqueado" className="h-3.5 w-3.5 shrink-0 text-primary/70" />
             )}
           </h2>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="break-words text-xs leading-snug text-muted-foreground">
             {liberado
               ? "Dúvidas, dicas e companhia até a aprovação. 💖"
               : "O grupo faz parte do kit completo."}
           </p>
         </div>
-        {liberado ? (
-          <div className="flex shrink-0 gap-1.5">
-            {link ? (
-              <a href={link} target="_blank" rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl gradient-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground shadow-glow active:scale-95">
-                Entrar no grupo <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            ) : (
-              !ehSuperAdmin && <span className="text-xs font-semibold text-muted-foreground">Link em breve</span>
-            )}
-            {ehSuperAdmin && !editando && (
-              <button type="button" aria-label="Editar link do grupo" title="Editar link do grupo"
-                onClick={() => { setRascunho(link); setEditando(true); setSalvo(false); }}
-                className="inline-flex items-center gap-1 rounded-xl border px-3 py-2.5 text-xs font-semibold active:scale-95">
-                <Pencil className="h-3.5 w-3.5" /> Editar link
-              </button>
-            )}
-          </div>
-        ) : (
-          // Pagou sem o grupo: oferta continua como hoje.
-          <button type="button" onClick={() => navigate({ to: "/checkout" })}
-            className="shrink-0 rounded-xl border px-3.5 py-2.5 text-xs font-semibold active:scale-95">
-            Quero o kit
-          </button>
-        )}
       </div>
+
+      {/* Botões embaixo do título, ocupando a largura do card: na
+          mesma linha eles espremiam o texto e cortavam no celular,
+          principalmente para a super admin (Entrar + Editar link). */}
+      {liberado ? (
+        <div className="flex min-w-0 flex-wrap gap-1.5">
+          {link ? (
+            <a href={link} target="_blank" rel="noreferrer"
+              className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl gradient-primary px-3 py-2.5 text-center text-xs font-semibold text-primary-foreground shadow-glow active:scale-95">
+              Entrar no grupo <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+            </a>
+          ) : (
+            !ehSuperAdmin && <span className="text-xs font-semibold text-muted-foreground">Link em breve</span>
+          )}
+          {ehSuperAdmin && !editando && (
+            <button type="button" aria-label="Editar link do grupo" title="Editar link do grupo"
+              onClick={() => { setRascunho(link); setEditando(true); setSalvo(false); }}
+              className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border px-3 py-2.5 text-center text-xs font-semibold active:scale-95">
+              <Pencil className="h-3.5 w-3.5 shrink-0" /> Editar link
+            </button>
+          )}
+        </div>
+      ) : (
+        // Pagou sem o grupo: oferta continua como hoje.
+        <button type="button" onClick={() => navigate({ to: "/checkout" })}
+          className="w-full rounded-xl border px-3.5 py-2.5 text-xs font-semibold active:scale-95">
+          Quero o kit
+        </button>
+      )}
 
       {ehSuperAdmin && editando && (
         <div className="space-y-2">
           <label className="block text-xs font-semibold" htmlFor="link-grupo-inicio">
             Link do grupo de WhatsApp
           </label>
-          <div className="flex gap-1.5">
+          <div className="flex min-w-0 gap-1.5">
             <input id="link-grupo-inicio" value={rascunho} onChange={(e) => setRascunho(e.target.value)}
               placeholder="https://chat.whatsapp.com/…" inputMode="url"
               className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-2.5 text-sm" />

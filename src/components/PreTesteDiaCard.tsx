@@ -122,14 +122,14 @@ export function PreTesteDiaCard() {
   }
 
   return (
-    <section className="glass space-y-2 rounded-3xl p-3.5 shadow-card sm:p-4">
-      <div className="flex items-start gap-3">
+    <section className="glass w-full min-w-0 max-w-full space-y-2.5 overflow-hidden rounded-3xl p-3.5 shadow-card sm:p-4">
+      <div className="flex min-w-0 items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
           {estado === "feito" ? <CheckCircle2 className="h-5 w-5" /> : <ClipboardCheck className="h-5 w-5" />}
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-base font-bold">Pré-teste de hoje</h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="break-words text-sm leading-snug text-muted-foreground">
             {ehSuperAdmin
               ? "Super admin: você sempre pode fazer e gerar link ilimitado. Para as alunas, 1 a cada 24h."
               : "1 a cada 24h para quem você mandar o link: 30 questões igual à prova, resultado no WhatsApp dela."}
@@ -137,27 +137,27 @@ export function PreTesteDiaCard() {
           {erro && <p role="alert" className="mt-1 text-xs font-bold text-red-600 dark:text-red-300">⚠️ {erro}</p>}
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid min-w-0 grid-cols-2 gap-2">
         <button type="button" onClick={fazer} disabled={busy || estado === "carregando"}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl gradient-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-glow transition-transform active:scale-95 disabled:opacity-60 sm:w-auto">
+          className="col-span-2 inline-flex min-w-0 w-full items-center justify-center gap-2 rounded-xl gradient-primary px-3 py-2.5 text-center text-xs font-semibold leading-tight text-primary-foreground shadow-glow transition-transform active:scale-95 disabled:opacity-60">
           {busy || estado === "carregando" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {ehSuperAdmin ? "Fazer pré-teste" : "Fazer meu pré-teste de hoje"}
         </button>
         {ehSuperAdmin && (
           <button type="button" onClick={gerarLinkIlimitado} disabled={busy}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold disabled:opacity-60">
+            className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-center text-xs font-semibold leading-tight disabled:opacity-60">
             <Link2 className="h-3.5 w-3.5" /> Pegar link para mandar
           </button>
         )}
         {ehSuperAdmin && !verComoUsuaria && (
           <>
             <button type="button" onClick={() => imprimirProva("a4")} disabled={!!imprimindo}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold disabled:opacity-60">
+              className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-center text-xs font-semibold leading-tight disabled:opacity-60">
               {imprimindo === "a4" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
               {imprimindo === "a4" ? "Gerando PDF…" : "Imprimir prova A4"}
             </button>
             <button type="button" onClick={() => imprimirProva("vertical-video")} disabled={!!imprimindo}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold disabled:opacity-60">
+              className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-center text-xs font-semibold leading-tight disabled:opacity-60">
               {imprimindo === "vertical-video" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
               {imprimindo === "vertical-video" ? "Gerando PDF…" : "Prova vertical p/ vídeo"}
             </button>

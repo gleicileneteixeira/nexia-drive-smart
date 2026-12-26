@@ -3832,15 +3832,18 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
           as colunas nem estourar a tela; datas no começo. */}
       <p className="hidden md:block text-[11px] text-muted-foreground -mb-2">↔ Arraste a tabela para o lado para ver todas as colunas. A coluna Ações fica fixa à direita.</p>
       <div className="hidden md:block max-w-full rounded-lg border border-border/40 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
-        <table className="w-full min-w-[1816px] table-fixed text-[13px] leading-snug">
+        <table className="w-full min-w-[1934px] table-fixed text-[13px] leading-snug">
           {/* Larguras mínimas por coluna: a pílula do telefone e os selos
               de Motivo/Situação/Senha cabem inteiros, sem invadir a coluna
-              vizinha. Se não couber na tela, rola na horizontal. */}
+              vizinha. Motivo tem 248px porque "Liberado · ganhador da
+              live" é o selo mais comprido; Situação 140px para "Trial
+              expirado" e Senha 92px para "Sem senha". Se não couber na
+              tela, rola na horizontal. */}
           <colgroup>
             <col className="w-[36px]" /><col className="w-[92px]" /><col className="w-[92px]" />
             <col className="w-[130px]" /><col className="w-[190px]" /><col className="w-[150px]" />
             <col className="w-[96px]" /><col className="w-[76px]" /><col className="w-[168px]" />
-            <col className="w-[168px]" /><col className="w-[118px]" /><col className="w-[76px]" />
+            <col className="w-[248px]" /><col className="w-[140px]" /><col className="w-[92px]" />
             <col className="w-[128px]" /><col className="w-[128px]" /><col className="w-[168px]" />
           </colgroup>
           <thead className="bg-background/50 text-[10px] uppercase text-muted-foreground">
@@ -3890,7 +3893,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                       </a>
                     ) : <span className="text-muted-foreground">{u.phone ? `${u.phone} (conferir)` : "sem telefone"}</span>}
                   </td>
-                  <td className="px-1 py-1.5 whitespace-nowrap"><span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 font-bold ${estadoAcesso(u, pacotesUsuarios[u.id], isPaid(u)) === "pago" ? "text-success bg-success/10 border-success/30" : estadoAcesso(u, pacotesUsuarios[u.id], isPaid(u)) === "liberado" ? "text-warning bg-warning/10 border-warning/30" : "text-muted-foreground bg-muted/40 border-border/40"}`}>{motivoAcessoLabel(u, isPaid(u), pacotesUsuarios[u.id])}</span></td>
+                  <td className="px-1 py-1.5 whitespace-nowrap overflow-hidden"><span title={motivoAcessoLabel(u, isPaid(u), pacotesUsuarios[u.id])} className={`inline-flex max-w-full whitespace-nowrap rounded-full border px-2 py-0.5 font-bold ${estadoAcesso(u, pacotesUsuarios[u.id], isPaid(u)) === "pago" ? "text-success bg-success/10 border-success/30" : estadoAcesso(u, pacotesUsuarios[u.id], isPaid(u)) === "liberado" ? "text-warning bg-warning/10 border-warning/30" : "text-muted-foreground bg-muted/40 border-border/40"}`}>{motivoAcessoLabel(u, isPaid(u), pacotesUsuarios[u.id])}</span></td>
                   <td className="px-1 py-1.5 whitespace-nowrap"><BlockStatusSelect user={u} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} /></td>
                   <td className="px-1 py-1.5 whitespace-nowrap">
                     <span className={u.needs_new_password ? "text-destructive font-semibold" : "text-success font-semibold"}>{u.needs_new_password ? "Sem senha" : "OK"}</span>
