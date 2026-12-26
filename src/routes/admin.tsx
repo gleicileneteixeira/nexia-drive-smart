@@ -1716,9 +1716,9 @@ function EditUserModal({ user, onClose, onSaved }: { user: ProfileRow; onClose: 
   }
 
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="bg-card rounded-2xl max-w-md w-full shadow-xl border max-h-[92dvh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <h3 className="font-display font-bold text-lg px-6 pt-6 pb-3 shrink-0">Editar usuário</h3>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-3 sm:p-4" onClick={onClose}>
+      <div className="bg-card rounded-2xl max-w-md w-full shadow-xl border max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <h3 className="font-display font-bold text-lg px-6 pt-5 pb-2 shrink-0">Editar usuário</h3>
         <div className="space-y-3 px-6 pb-4 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-1">
             <Label className="text-xs">Nome</Label>
@@ -1762,7 +1762,7 @@ function EditUserModal({ user, onClose, onSaved }: { user: ProfileRow; onClose: 
             <Input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
           </div>
         </div>
-        <div className="flex gap-3 px-6 py-4 shrink-0 border-t border-border bg-card">
+        <div className="flex gap-3 px-6 py-3 shrink-0 border-t border-border bg-card">
           <Button variant="outline" className="flex-1" onClick={onClose} disabled={saving}>Cancelar</Button>
           <Button className="flex-1" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}
@@ -2280,7 +2280,7 @@ function SimuladoPreviewModal({ q: original, onClose }: { q: Question; onClose: 
 
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex bg-background p-4 overflow-y-auto" onClick={onClose}>
-      <div className="bg-card rounded-2xl md:rounded-3xl p-4 md:p-5 max-w-2xl w-full shadow-xl border max-h-fit md:max-h-[92vh] md:overflow-y-auto relative m-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card rounded-2xl md:rounded-3xl p-4 md:p-5 max-w-2xl w-full shadow-xl border max-h-fit md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto relative m-auto" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} aria-label="Fechar" className="absolute top-3 right-3 inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors">
           <X className="h-4 w-4" />
         </button>
@@ -3686,8 +3686,8 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
         />
       )}
       {deleteTarget && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40" onClick={() => setDeleteTarget(null)}>
-          <div className="bg-card rounded-2xl p-6 max-w-sm w-full mx-4 shadow-xl border" onClick={(e) => e.stopPropagation()}>
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={() => setDeleteTarget(null)}>
+          <div className="bg-card rounded-2xl p-6 max-w-sm w-full shadow-xl border max-h-[calc(100dvh-2rem)] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-display font-bold text-lg mb-2 text-destructive">Excluir usuário</h3>
             <p className="text-sm text-muted-foreground mb-1">
               Tem certeza? Esta ação <strong>não pode ser desfeita</strong>.
@@ -3771,9 +3771,9 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
 
       {/* Computador: tabela com rolagem horizontal própria, sem espremer
           as colunas nem estourar a tela; datas no começo. */}
-      <p className="hidden md:block text-[11px] text-muted-foreground -mb-2">↔ Arraste a tabela para o lado para ver todas as colunas.</p>
+      <p className="hidden md:block text-[11px] text-muted-foreground -mb-2">↔ Arraste a tabela para o lado para ver todas as colunas. A coluna Ações fica fixa à direita.</p>
       <div className="hidden md:block max-w-full rounded-lg border border-border/40 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
-        <table className="w-full min-w-[1780px] table-fixed text-[13px] leading-snug">
+        <table className="w-full min-w-[1816px] table-fixed text-[13px] leading-snug">
           {/* Larguras mínimas por coluna: a pílula do telefone e os selos
               de Motivo/Situação/Senha cabem inteiros, sem invadir a coluna
               vizinha. Se não couber na tela, rola na horizontal. */}
@@ -3782,7 +3782,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
             <col className="w-[130px]" /><col className="w-[190px]" /><col className="w-[150px]" />
             <col className="w-[96px]" /><col className="w-[76px]" /><col className="w-[168px]" />
             <col className="w-[168px]" /><col className="w-[118px]" /><col className="w-[76px]" />
-            <col className="w-[128px]" /><col className="w-[128px]" /><col className="w-[132px]" />
+            <col className="w-[128px]" /><col className="w-[128px]" /><col className="w-[168px]" />
           </colgroup>
           <thead className="bg-background/50 text-[10px] uppercase text-muted-foreground">
             <tr>
@@ -3800,7 +3800,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
               <SortableTh field="password" label="Senha" />
               <th className="text-left px-1 py-2">CPF / Ocupação</th>
               <th className="text-left px-1 py-2">Como conheceu / Expira</th>
-              <th className="text-right px-1 py-2">Ações</th>
+              <th className="sticky right-0 z-20 bg-background text-right px-2 py-2 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.45)]">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -3838,22 +3838,24 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                   </td>
                   <td className="px-1 py-1.5 break-words">{u.cpf ?? "—"}<br /><span className="text-muted-foreground">{u.employment_status === "outro" ? `Outro: ${u.employment_other ?? ""}` : EMPLOYMENT_LABELS[u.employment_status ?? ""] ?? (u.employment_status ?? "—")}</span></td>
                   <td className="px-1 py-1.5 break-words">{comoConheceuLabel(u.como_conheceu)}<br /><span className="text-muted-foreground">{u.expires_at ? new Date(u.expires_at).toLocaleDateString("pt-BR") : "—"}</span></td>
-                  <td className="px-1 py-1.5 text-right">
-                    <div className="flex flex-wrap justify-end gap-0.5">
-                      <button title="Abrir Acesso e pagamento desta pessoa" onClick={() => setAcessoTarget(u)} className="inline-flex items-center gap-1 h-7 px-2 rounded-md bg-primary text-primary-foreground text-[10px] font-bold hover:opacity-90"><BadgeDollarSign className="h-3.5 w-3.5" /> Acesso</button>
+                  <td className="sticky right-0 z-10 bg-card px-2 py-1.5 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.45)]">
+                    <div className="flex flex-col gap-1.5">
+                      <button title="Abrir Acesso e pagamento desta pessoa" onClick={() => setAcessoTarget(u)} className="inline-flex w-full items-center justify-center gap-1.5 h-9 px-2 rounded-md bg-primary text-primary-foreground text-xs font-bold hover:opacity-90"><BadgeDollarSign className="h-4 w-4" /> Acesso</button>
+                      <div className="flex gap-1">
                       {u.status === "ativo" && (
-                        <button title="Desativar acesso" onClick={async () => {
+                        <button title="Desativar acesso" aria-label="Desativar acesso" onClick={async () => {
                           if (!window.confirm(`Confira antes de desativar\n\nPessoa: ${u.display_name ?? u.email}\nEfeito: ela perde o acesso e volta para pendente.\n\nConfirmar a desativação?`)) return;
                           try { await deactivateUser({ data: { userId: u.id } }); toast.success("Usuário desativado"); qc.invalidateQueries({ queryKey: ["admin", "profiles"] }); }
                           catch (err) { toast.error(err instanceof Error ? err.message : "Erro ao desativar"); }
-                        }} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-success hover:bg-success/10"><CheckCircle2 className="h-4 w-4" /></button>
+                        }} className="inline-flex items-center justify-center h-9 flex-1 min-w-9 rounded-md border border-border/50 bg-background/60 text-success hover:bg-success/10"><CheckCircle2 className="h-4 w-4" /></button>
                       )}
                       {u.access_status === "blocked" && (
-                        <button title="Desbloquear conta" onClick={() => { setReleaseMode("desbloquear"); setReleaseReason(u.access_reason ?? "interno"); setReleaseDate(u.expires_at ? new Date(u.expires_at).toISOString().slice(0, 10) : ""); setReleaseTarget(u); }} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-warning hover:bg-warning/10"><LockOpen className="h-4 w-4" /></button>
+                        <button title="Desbloquear conta" aria-label="Desbloquear conta" onClick={() => { setReleaseMode("desbloquear"); setReleaseReason(u.access_reason ?? "interno"); setReleaseDate(u.expires_at ? new Date(u.expires_at).toISOString().slice(0, 10) : ""); setReleaseTarget(u); }} className="inline-flex items-center justify-center h-9 flex-1 min-w-9 rounded-md border border-border/50 bg-background/60 text-warning hover:bg-warning/10"><LockOpen className="h-4 w-4" /></button>
                       )}
-                      <button title="Editar dados (nome, e-mail, CPF, telefone, ocupação, expiração)" onClick={() => setEditTarget(u)} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:bg-background/80"><Pencil className="h-4 w-4" /></button>
-                      <button title="Redefinir senha" onClick={() => { setResetUser(u); setNewPassword(""); }} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:bg-background/80"><KeyRound className="h-4 w-4" /></button>
-                      <button title="Excluir usuário" onClick={() => setDeleteTarget(u)} className="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-background/80"><UserX className="h-4 w-4" /></button>
+                      <button title="Editar dados (nome, e-mail, CPF, telefone, ocupação, expiração)" aria-label="Editar dados (nome, e-mail, CPF, telefone, ocupação, expiração)" onClick={() => setEditTarget(u)} className="inline-flex items-center justify-center h-9 flex-1 min-w-9 rounded-md border border-border/50 bg-background/60 text-muted-foreground hover:bg-background/80"><Pencil className="h-4 w-4" /></button>
+                      <button title="Redefinir senha" aria-label="Redefinir senha" onClick={() => { setResetUser(u); setNewPassword(""); }} className="inline-flex items-center justify-center h-9 flex-1 min-w-9 rounded-md border border-border/50 bg-background/60 text-muted-foreground hover:bg-background/80"><KeyRound className="h-4 w-4" /></button>
+                      <button title="Excluir usuário" aria-label="Excluir usuário" onClick={() => setDeleteTarget(u)} className="inline-flex items-center justify-center h-9 flex-1 min-w-9 rounded-md border border-border/50 bg-background/60 text-muted-foreground hover:text-destructive hover:bg-background/80"><UserX className="h-4 w-4" /></button>
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -3893,7 +3895,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       )}
 
       <Dialog open={!!resetUser} onOpenChange={(o) => { if (!o) { setResetUser(null); setNewPassword(""); } }}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>Redefinir senha</DialogTitle>
             <DialogDescription>
@@ -3936,7 +3938,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
 
 
       <Dialog open={!!acessoTarget} onOpenChange={(o) => { if (!o) setAcessoTarget(null); }}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Acesso e pagamento</DialogTitle>
             <DialogDescription>
@@ -4086,7 +4088,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!testeTarget} onOpenChange={(o) => { if (!o && !testeLoading) setTesteTarget(null); }}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>{testeTarget?.free_trial_enabled === true ? "Remover teste grátis" : "Liberar teste grátis"}</DialogTitle>
             <DialogDescription>Confira o resumo antes de executar.</DialogDescription>
@@ -4126,7 +4128,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!sorteioTarget} onOpenChange={(o) => { if (!o && !sorteioLoading) setSorteioTarget(null); }}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{excTipo === "sorteio_live" ? "🎁 Sorteio — kit completo por 30 dias" : "Liberar exceção / personalizada"}</DialogTitle>
             <DialogDescription>Confira tudo antes de confirmar. Nada é enviado sem você aprovar abaixo.</DialogDescription>
@@ -4278,7 +4280,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!releaseTarget} onOpenChange={(o) => { if (!o && !releaseLoading) { setReleaseTarget(null); } }}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>{releaseMode === "gratis" ? "Liberar grátis" : "Desbloquear e liberar acesso"}</DialogTitle>
             <DialogDescription>
@@ -4357,7 +4359,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!pixTarget} onOpenChange={(o) => { if (!o && !pixLoading) { setPixTarget(null); } }}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>Registrar Pix/manual</DialogTitle>
             <DialogDescription>
@@ -4463,7 +4465,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={bulkModal !== null} onOpenChange={(o) => { if (!o) setBulkModal(null); }}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>
               {bulkModal === "release" && "Liberar acesso em massa"}
