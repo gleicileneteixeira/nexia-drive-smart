@@ -17,7 +17,12 @@ import { trackSite } from "@/lib/track-site";
 
 export const Route = createFileRoute("/cadastro")({
   component: CadastroPage,
-  head: () => ({ meta: [{ title: "Criar Conta — Nexia DETRAN" }] }),
+  // mode vem da URL já na primeira renderização (servidor e cliente):
+  // "Acessar conta" (?mode=login) abre direto no login, sem piscar o cadastro.
+  validateSearch: (search: Record<string, unknown>): { mode?: "login" | "signup" } => ({
+    mode: search.mode === "login" ? "login" : search.mode === "signup" ? "signup" : undefined,
+  }),
+  head: () => ({ meta: [{ title: "Minha Primeira Habilitação — CNH Fora da Caixinha" }] }),
 });
 
 type Employment =
@@ -62,12 +67,8 @@ function CadastroPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
   
-  const [mode, setMode] = useState<"signup" | "login">(() =>
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("mode") === "login"
-      ? "login"
-      : "signup",
-  );
+  const search = Route.useSearch();
+  const [mode, setMode] = useState<"signup" | "login">(search.mode === "login" ? "login" : "signup");
   const [campoFocado, setCampoFocado] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -422,31 +423,12 @@ function CadastroPage() {
             signInError.code === "invalid_grant";
 
           if (isInvalidCredentials) {
-            try {
-              const { recordFailedLoginAttempt } = await import("@/lib/admin-operations.server");
-              const res = await recordFailedLoginAttempt({ data: { input: loginEmail } });
-              if (res.blocked) {
-                const msg = "Usuário bloqueado por excesso de tentativas de login incorretas. Redefina sua senha ou entre em contato com o suporte.";
-                setErrorMsg(msg);
-                toast.error(msg);
-                setLoading(false);
-                return;
-              } else {
-                const remaining = 3 - res.attempts;
-                const msg = `E-mail/CPF ou senha incorretos. Você tem mais ${remaining} tentativa${remaining > 1 ? "s" : ""}.`;
-                setErrorMsg(msg);
-                toast.error(msg);
-                setLoading(false);
-                return;
-              }
-            } catch (blockErr) {
-              console.error("Erro ao gravar tentativa de login:", blockErr);
-            }
-
+            // Só vai para o cadastro se a conta NÃO existir depois de tentar.
+            // Conta existente com senha errada fica no login (e conta tentativa).
+            let contaExiste: boolean | null = null;
             try {
               const { checkLegacyAccessSecure } = await import("@/lib/admin-operations.server");
               const status = await checkLegacyAccessSecure({ data: { input: email } });
-
               if (status.found && status.isMigratedUser && (status.needsNewPassword ?? status.needsFirstAccess)) {
                 setLegacyEmail(status.userEmail);
                 setLegacyPassword("");
@@ -454,26 +436,48 @@ function CadastroPage() {
                 setLegacyUserModal(true);
                 setLoading(false);
                 return;
-              } else {
+              }
+              if (status.found) contaExiste = true;
+            } catch (checkErr) {
+              console.error("Erro ao verificar conta existente:", checkErr);
+            }
+            if (contaExiste === null) {
+              try {
                 const { checkIfEmailExists } = await import("@/lib/admin-operations.server");
                 const { exists } = await checkIfEmailExists({ data: { email: loginEmail } });
-                if (exists) {
-                  const msg = "E-mail/CPF ou senha incorretos.";
-                  setErrorMsg(msg);
-                  toast.error(msg);
-                  setLoading(false);
-                  return;
-                }
+                contaExiste = exists;
+              } catch (checkErr) {
+                console.error("Erro ao verificar email existente:", checkErr);
               }
-            } catch (checkErr) {
-              console.error("Erro ao verificar email existente:", checkErr);
             }
-
-            const msg = "Não encontramos nenhum cadastro com este e-mail. Preencha seus dados abaixo para criar sua conta!";
-            toast.info(msg, { duration: 6000 });
-            setMode("signup");
-            setLoading(false);
-            return;
+            if (contaExiste === false) {
+              const msg = "Não encontramos nenhum cadastro com este e-mail/CPF. Preencha seus dados abaixo para criar sua conta!";
+              toast.info(msg, { duration: 6000 });
+              setErrorMsg(msg);
+              if (!email.includes("@")) setEmail("");
+              setPassword("");
+              setMode("signup");
+              setLoading(false);
+              return;
+            }
+            try {
+              const { recordFailedLoginAttempt } = await import("@/lib/admin-operations.server");
+              const res = await recordFailedLoginAttempt({ data: { input: loginEmail } });
+              const msg = res.blocked
+                ? "Usuário bloqueado por excesso de tentativas de login incorretas. Redefina sua senha ou entre em contato com o suporte."
+                : `E-mail/CPF ou senha incorretos. Você tem mais ${Math.max(0, 3 - res.attempts)} tentativa${3 - res.attempts > 1 ? "s" : ""}.`;
+              setErrorMsg(msg);
+              toast.error(msg);
+              setLoading(false);
+              return;
+            } catch (blockErr) {
+              console.error("Erro ao gravar tentativa de login:", blockErr);
+              const msg = "E-mail/CPF ou senha incorretos.";
+              setErrorMsg(msg);
+              toast.error(msg);
+              setLoading(false);
+              return;
+            }
           }
 
           const msg = "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.";
@@ -615,6 +619,8 @@ function CadastroPage() {
       </Link>
 
       <div className="rounded-3xl px-4 py-3 md:px-5 md:py-4 shadow-[0_20px_60px_rgba(255,46,136,0.25)] border border-pink-400/30 bg-black/60 backdrop-blur-xl bg-gradient-to-b from-pink-500/15 via-white/5 to-transparent">
+          <img src="/kit-login.svg" alt="Kit CNH Fora da Caixinha — caixa, livro e tablet com simulado"
+            className="mb-2 w-full rounded-2xl object-cover" />
           {mode === "signup" && (
             <div className="-mb-1">
               <CelularesCadastro pausado={campoFocado} />
