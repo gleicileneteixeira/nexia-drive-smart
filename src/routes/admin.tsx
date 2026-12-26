@@ -1716,10 +1716,10 @@ function EditUserModal({ user, onClose, onSaved }: { user: ProfileRow; onClose: 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="bg-card rounded-2xl p-6 max-w-md w-full shadow-xl border max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <h3 className="font-display font-bold text-lg mb-4">Editar usuário</h3>
-        <div className="space-y-3">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="bg-card rounded-2xl max-w-md w-full shadow-xl border max-h-[92dvh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <h3 className="font-display font-bold text-lg px-6 pt-6 pb-3 shrink-0">Editar usuário</h3>
+        <div className="space-y-3 px-6 pb-4 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-1">
             <Label className="text-xs">Nome</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome completo" />
@@ -1762,7 +1762,7 @@ function EditUserModal({ user, onClose, onSaved }: { user: ProfileRow; onClose: 
             <Input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
           </div>
         </div>
-        <div className="flex gap-3 mt-5">
+        <div className="flex gap-3 px-6 py-4 shrink-0 border-t border-border bg-card">
           <Button variant="outline" className="flex-1" onClick={onClose} disabled={saving}>Cancelar</Button>
           <Button className="flex-1" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}
@@ -3773,13 +3773,16 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
           as colunas nem estourar a tela; datas no começo. */}
       <p className="hidden md:block text-[11px] text-muted-foreground -mb-2">↔ Arraste a tabela para o lado para ver todas as colunas.</p>
       <div className="hidden md:block max-w-full rounded-lg border border-border/40 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
-        <table className="w-full min-w-[1280px] table-fixed text-[13px] leading-snug">
+        <table className="w-full min-w-[1780px] table-fixed text-[13px] leading-snug">
+          {/* Larguras mínimas por coluna: a pílula do telefone e os selos
+              de Motivo/Situação/Senha cabem inteiros, sem invadir a coluna
+              vizinha. Se não couber na tela, rola na horizontal. */}
           <colgroup>
-            <col className="w-[2.5%]" /><col className="w-[6.5%]" /><col className="w-[6.5%]" />
-            <col className="w-[8%]" /><col className="w-[11%]" /><col className="w-[9%]" />
-            <col className="w-[5.5%]" /><col className="w-[5%]" /><col className="w-[7%]" />
-            <col className="w-[7%]" /><col className="w-[7%]" /><col className="w-[5%]" />
-            <col className="w-[6%]" /><col className="w-[6%]" /><col className="w-[8%]" />
+            <col className="w-[36px]" /><col className="w-[92px]" /><col className="w-[92px]" />
+            <col className="w-[130px]" /><col className="w-[190px]" /><col className="w-[150px]" />
+            <col className="w-[96px]" /><col className="w-[76px]" /><col className="w-[168px]" />
+            <col className="w-[168px]" /><col className="w-[118px]" /><col className="w-[76px]" />
+            <col className="w-[128px]" /><col className="w-[128px]" /><col className="w-[132px]" />
           </colgroup>
           <thead className="bg-background/50 text-[10px] uppercase text-muted-foreground">
             <tr>
@@ -3828,9 +3831,9 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                       </a>
                     ) : <span className="text-muted-foreground">{u.phone ? `${u.phone} (conferir)` : "sem telefone"}</span>}
                   </td>
-                  <td className="px-1 py-1.5"><span className={`inline-flex rounded-full border px-2 py-0.5 font-bold ${isPaid(u) && u.status === "ativo" ? "text-success bg-success/10 border-success/30" : u.status === "ativo" ? "text-warning bg-warning/10 border-warning/30" : "text-muted-foreground bg-muted/40 border-border/40"}`}>{motivoAcessoLabel(u, isPaid(u))}</span></td>
-                  <td className="px-1 py-1.5"><BlockStatusSelect user={u} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} /></td>
-                  <td className="px-1 py-1.5">
+                  <td className="px-1 py-1.5 whitespace-nowrap"><span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 font-bold ${isPaid(u) && u.status === "ativo" ? "text-success bg-success/10 border-success/30" : u.status === "ativo" ? "text-warning bg-warning/10 border-warning/30" : "text-muted-foreground bg-muted/40 border-border/40"}`}>{motivoAcessoLabel(u, isPaid(u))}</span></td>
+                  <td className="px-1 py-1.5 whitespace-nowrap"><BlockStatusSelect user={u} onRefresh={() => qc.invalidateQueries({ queryKey: ["admin", "profiles"] })} /></td>
+                  <td className="px-1 py-1.5 whitespace-nowrap">
                     <span className={u.needs_new_password ? "text-destructive font-semibold" : "text-success font-semibold"}>{u.needs_new_password ? "Sem senha" : "OK"}</span>
                   </td>
                   <td className="px-1 py-1.5 break-words">{u.cpf ?? "—"}<br /><span className="text-muted-foreground">{u.employment_status === "outro" ? `Outro: ${u.employment_other ?? ""}` : EMPLOYMENT_LABELS[u.employment_status ?? ""] ?? (u.employment_status ?? "—")}</span></td>
@@ -3890,7 +3893,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       )}
 
       <Dialog open={!!resetUser} onOpenChange={(o) => { if (!o) { setResetUser(null); setNewPassword(""); } }}>
-        <DialogContent>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>Redefinir senha</DialogTitle>
             <DialogDescription>
@@ -3904,7 +3907,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Ex: Nexi@2026!" />
             </div>
-            <DialogFooter>
+            <DialogFooter className="sticky bottom-0 bg-card pt-3 pb-1 z-10">
               <Button type="submit" disabled={resetLoading} className="w-full">
                 {resetLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 Confirmar
@@ -3933,7 +3936,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
 
 
       <Dialog open={!!acessoTarget} onOpenChange={(o) => { if (!o) setAcessoTarget(null); }}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Acesso e pagamento</DialogTitle>
             <DialogDescription>
@@ -4083,7 +4086,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!testeTarget} onOpenChange={(o) => { if (!o && !testeLoading) setTesteTarget(null); }}>
-        <DialogContent>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>{testeTarget?.free_trial_enabled === true ? "Remover teste grátis" : "Liberar teste grátis"}</DialogTitle>
             <DialogDescription>Confira o resumo antes de executar.</DialogDescription>
@@ -4096,7 +4099,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 <p><strong>Depois:</strong> {testeTarget.free_trial_enabled === true ? "volta a valer a configuração geral do teste" : "teste grátis ligado só para ela"}</p>
                 <p className="text-muted-foreground">Isso não registra pagamento, não muda o pacote e não libera o acesso pago.</p>
               </div>
-              <DialogFooter className="gap-2 sm:gap-2">
+              <DialogFooter className="gap-2 sm:gap-2 sticky bottom-0 bg-card pt-3 pb-1 z-10">
                 <Button variant="outline" disabled={testeLoading} onClick={() => setTesteTarget(null)}>Cancelar, não mexer</Button>
                 <Button disabled={testeLoading} onClick={async () => {
                   setTesteLoading(true);
@@ -4123,7 +4126,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!sorteioTarget} onOpenChange={(o) => { if (!o && !sorteioLoading) setSorteioTarget(null); }}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0 sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{excTipo === "sorteio_live" ? "🎁 Sorteio — kit completo por 30 dias" : "Liberar exceção / personalizada"}</DialogTitle>
             <DialogDescription>Confira tudo antes de confirmar. Nada é enviado sem você aprovar abaixo.</DialogDescription>
@@ -4214,7 +4217,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 </p>
               </div>
 
-              <DialogFooter className="gap-2 sm:gap-2">
+              <DialogFooter className="gap-2 sm:gap-2 sticky bottom-0 bg-card pt-3 pb-1 z-10">
                 <Button variant="outline" disabled={sorteioLoading} onClick={() => setSorteioTarget(null)}>Cancelar, não mexer</Button>
                 <Button disabled={sorteioLoading || !sorteioMotivo.trim() || (sorteioEnviar && !sorteioMensagem.trim()) || (excRecursos.preTeste && !(parseFloat(excValor.replace(".", "").replace(",", ".")) > 0) && !excConfirmou) || (excDuracao === "outra" && !excFimData)} onClick={async () => {
                   setSorteioLoading(true);
@@ -4275,7 +4278,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!releaseTarget} onOpenChange={(o) => { if (!o && !releaseLoading) { setReleaseTarget(null); } }}>
-        <DialogContent>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>{releaseMode === "gratis" ? "Liberar grátis" : "Desbloquear e liberar acesso"}</DialogTitle>
             <DialogDescription>
@@ -4342,7 +4345,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
               <p><strong>Motivo:</strong> {{ pago: "Pagou", interno: "Liberado internamente", campanha: "Campanha", sorteio: "Sorteio" }[releaseReason] ?? releaseReason}</p>
               <p><strong>Vale até:</strong> {releaseDate ? new Date(`${releaseDate}T12:00:00`).toLocaleDateString("pt-BR") : "data atual/plano"}</p>
             </div>
-            <DialogFooter className="gap-2 sm:gap-2">
+            <DialogFooter className="gap-2 sm:gap-2 sticky bottom-0 bg-card pt-3 pb-1 z-10">
               <Button type="button" variant="outline" disabled={releaseLoading} onClick={() => setReleaseTarget(null)}>Cancelar, não mexer</Button>
               <Button type="submit" disabled={releaseLoading}>
                 {releaseLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
@@ -4354,7 +4357,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={!!pixTarget} onOpenChange={(o) => { if (!o && !pixLoading) { setPixTarget(null); } }}>
-        <DialogContent>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>Registrar Pix/manual</DialogTitle>
             <DialogDescription>
@@ -4448,7 +4451,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
               <p><strong>Vale até:</strong> {pixDate ? new Date(`${pixDate}T12:00:00`).toLocaleDateString("pt-BR") : "calculado pelo plano"}</p>
               <p className="text-muted-foreground">Efeito: cria a compra concluída e libera o acesso desta pessoa.</p>
             </div>
-            <DialogFooter className="gap-2 sm:gap-2">
+            <DialogFooter className="gap-2 sm:gap-2 sticky bottom-0 bg-card pt-3 pb-1 z-10">
               <Button type="button" variant="outline" disabled={pixLoading} onClick={() => setPixTarget(null)}>Cancelar, não mexer</Button>
               <Button type="submit" disabled={pixLoading}>
                 {pixLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
@@ -4460,7 +4463,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
       </Dialog>
 
       <Dialog open={bulkModal !== null} onOpenChange={(o) => { if (!o) setBulkModal(null); }}>
-        <DialogContent>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto flex flex-col [&>*]:shrink-0">
           <DialogHeader>
             <DialogTitle>
               {bulkModal === "release" && "Liberar acesso em massa"}
@@ -4493,7 +4496,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 <Input id="bulk-release-date" type="date" value={bulkReleaseDate} onChange={(e) => setBulkReleaseDate(e.target.value)} />
                 <p className="text-xs text-muted-foreground mt-1">Em branco = calcula 1 ano a partir de hoje.</p>
               </div>
-              <DialogFooter>
+              <DialogFooter className="sticky bottom-0 bg-card pt-3 pb-1 z-10">
                 <Button type="submit" disabled={bulkLoading} className="w-full">
                   {bulkLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Liberar acesso
@@ -4508,7 +4511,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                 <Input id="bulk-expiry-date" type="date" value={bulkExpiryDate} onChange={(e) => setBulkExpiryDate(e.target.value)} />
                 <p className="text-xs text-muted-foreground mt-1">Deixe em branco para remover a expiração (acesso sem data limite).</p>
               </div>
-              <DialogFooter>
+              <DialogFooter className="sticky bottom-0 bg-card pt-3 pb-1 z-10">
                 <Button type="submit" disabled={bulkLoading} className="w-full">
                   {bulkLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Atualizar data
@@ -4519,7 +4522,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
           {bulkModal === "expire" && (
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">Os usuários selecionados terão o acesso expirado (status pendente de pagamento).</p>
-              <DialogFooter>
+              <DialogFooter className="sticky bottom-0 bg-card pt-3 pb-1 z-10">
                 <Button variant="destructive" disabled={bulkLoading} className="w-full" onClick={() => runBulk("expire")}>
                   {bulkLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Confirmar expiração
@@ -4530,7 +4533,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
           {bulkModal === "block" && (
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">Bloquear o login dos usuários selecionados?</p>
-              <DialogFooter>
+              <DialogFooter className="sticky bottom-0 bg-card pt-3 pb-1 z-10">
                 <Button variant="destructive" disabled={bulkLoading} className="w-full" onClick={() => runBulk("block")}>
                   {bulkLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Confirmar bloqueio
@@ -4541,7 +4544,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
           {bulkModal === "unblock" && (
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">Desbloquear o login dos usuários selecionados?</p>
-              <DialogFooter>
+              <DialogFooter className="sticky bottom-0 bg-card pt-3 pb-1 z-10">
                 <Button disabled={bulkLoading} className="w-full" onClick={() => runBulk("unblock")}>
                   {bulkLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Confirmar desbloqueio
@@ -4554,7 +4557,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
               <p className="text-sm text-muted-foreground">
                 Excluir definitivamente <strong>{selected.size}</strong> usuário(s)? Esta ação <strong>não pode ser desfeita</strong>.
               </p>
-              <DialogFooter>
+              <DialogFooter className="sticky bottom-0 bg-card pt-3 pb-1 z-10">
                 <Button variant="destructive" disabled={bulkLoading} className="w-full" onClick={() => runBulk("delete")}>
                   {bulkLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Excluir definitivamente

@@ -86,7 +86,7 @@ export function AdminLandingEditor() {
       {/* Prévia simples do topo */}
       <div className="rounded-2xl border border-pink-300/50 bg-[#fff7fb] p-4 text-center space-y-2">
         <p className="text-[11px] font-bold uppercase tracking-wide text-pink-600">Prévia do topo</p>
-        <span className="inline-block rounded-full bg-pink-600 text-white text-xs font-bold px-3 py-1">🇧🇷 {textos.landing_frase_estados}</span>
+        <span className="inline-block rounded-full bg-pink-600 text-white text-xs font-bold px-3 py-1">{textos.landing_frase_estados}</span>
         <p className="font-display font-extrabold text-xl leading-tight text-neutral-900">{textos.landing_titulo}</p>
         <p className="text-sm text-neutral-600">{textos.landing_subtitulo}</p>
         <span className="inline-block rounded-full bg-pink-600 text-white text-sm font-extrabold px-5 py-2.5">{textos.landing_botao}</span>

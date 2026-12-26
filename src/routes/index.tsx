@@ -33,7 +33,7 @@ function aplicarTextos(doc: Document, t: LandingTextos) {
   if (h1 && !doc.querySelector("[data-landing-estados]")) {
     const pill = doc.createElement("div");
     pill.setAttribute("data-landing-estados", "1");
-    pill.textContent = `🇧🇷 ${t.landing_frase_estados}`;
+    pill.textContent = t.landing_frase_estados;
     pill.style.cssText =
       "display:inline-block;background:#db2777;color:#fff;font-weight:700;font-size:13px;" +
       "padding:5px 14px;border-radius:999px;margin:0 auto 10px;";

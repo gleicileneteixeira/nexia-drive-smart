@@ -2312,7 +2312,13 @@ async function podeGrupoPago(supabaseAdmin: any, userId: string | null | undefin
   return ents.some((e: any) => e.recurso === "grupo");
 }
 
-/** Link do grupo só para quem pagou o grupo (ou super admin). */
+/**
+ * Link do grupo só para quem pagou o grupo (ou super admin).
+ * O card da tela inicial só aparece para super admin e para quem pagou
+ * (com grupo: entra; sem grupo: continua vendo a oferta como hoje).
+ * Quem não pagou — exceção, sorteio/prêmio de live, manual, campanha,
+ * sem compra concluída — não vê card nenhum, igual ao pré-teste.
+ */
 export const obterLinkGrupoInicio = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -2321,11 +2327,26 @@ export const obterLinkGrupoInicio = createServerFn({ method: "POST" })
     const { SUPER_ADMIN_EMAIL } = await import("@/lib/library");
     const ehSuperAdmin = authUser?.user?.email === SUPER_ADMIN_EMAIL;
     const pago = ehSuperAdmin || (await podeGrupoPago(supabaseAdmin, context.userId));
-    if (!pago) return { pago: false, ehSuperAdmin, link: null as string | null };
+    if (!pago) {
+      // Pagou outra coisa mas não o grupo: card continua aparecendo
+      // com a oferta, como hoje. Sem pagamento, card some da tela.
+      let mostrarCard = false;
+      const { data: profile } = await supabaseAdmin
+        .from("profiles").select("access_reason").eq("id", context.userId).maybeSingle();
+      if (profile?.access_reason === "pago") {
+        mostrarCard = true;
+      } else {
+        const { data: compra } = await supabaseAdmin
+          .from("pix_transactions").select("txid")
+          .eq("user_id", context.userId).eq("status", "CONCLUIDA").limit(1).maybeSingle();
+        mostrarCard = !!compra;
+      }
+      return { pago: false, ehSuperAdmin, link: null as string | null, mostrarCard };
+    }
     const { data, error } = await supabaseAdmin
       .from("app_settings").select("value").eq("key", "whatsapp_group_link").maybeSingle();
     if (error) throw new Error(`Não consegui ler o link do grupo: ${error.message}`);
-    return { pago: true, ehSuperAdmin, link: (data?.value as string | undefined) ?? "" };
+    return { pago: true, ehSuperAdmin, link: (data?.value as string | undefined) ?? "", mostrarCard: true };
   });
 
 /**

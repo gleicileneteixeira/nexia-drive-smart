@@ -7,17 +7,21 @@ import { obterLinkGrupoInicio } from "@/lib/admin-operations.server";
 
 /**
  * Grupo de estudos na tela inicial, compacto.
- * - Quem pagou: botão "Entrar no grupo" (link de app_settings.whatsapp_group_link,
- *   mesma fonte do popup do grupo e do Admin).
+ * - Quem pagou o grupo: botão "Entrar no grupo" (link de
+ *   app_settings.whatsapp_group_link, mesma fonte do popup e do Admin).
+ * - Quem pagou outra coisa, sem o grupo: card continua como hoje,
+ *   com a oferta do kit.
  * - Super admin: entrar + editar o link ali mesmo, sem ir ao Admin.
- * - Quem não pagou o grupo (sorteio/manual inclusos): só cadeadinho
- *   discreto, sem link — o servidor nem manda o link para a tela.
+ * - Quem não pagou (exceção, sorteio/prêmio de live, manual, campanha,
+ *   sem compra concluída): card NÃO aparece, igual ao pré-teste — sem
+ *   cadeado, sem texto, sem botão. O servidor nem manda o link.
  */
 export function GrupoInicioCard() {
   const navigate = useNavigate();
   const verificar = useServerFn(obterLinkGrupoInicio);
   const [ehSuperAdmin, setEhSuperAdmin] = useState(false);
   const [pago, setPago] = useState<boolean | null>(null);
+  const [mostrarCard, setMostrarCard] = useState<boolean | null>(null);
   const [link, setLink] = useState("");
   const [editando, setEditando] = useState(false);
   const [rascunho, setRascunho] = useState("");
@@ -34,11 +38,15 @@ export function GrupoInicioCard() {
         if (!vivo) return;
         setEhSuperAdmin(!!r.ehSuperAdmin);
         setPago(!!r.pago);
+        setMostrarCard(!!r.mostrarCard);
         setLink(r.link ?? "");
       })
       .catch((e) => {
         if (!vivo) return;
+        // Sem conferir, card não aparece: nada de cadeado nem piscar
+        // para quem não pagou por causa de uma falha de rede.
         setPago(false);
+        setMostrarCard(false);
         setErro(e instanceof Error ? e.message : "Não consegui conferir o grupo.");
       });
     return () => { vivo = false; };
@@ -67,6 +75,10 @@ export function GrupoInicioCard() {
 
   const liberado = ehSuperAdmin || pago === true;
 
+  // Enquanto confere e para quem não pagou, o card simplesmente não
+  // existe na tela inicial — sem cadeado, sem texto, sem piscar.
+  if (mostrarCard !== true) return null;
+
   return (
     <section className="glass space-y-2 rounded-3xl p-3.5 shadow-card sm:p-4">
       <div className="flex items-center gap-3">
@@ -76,7 +88,7 @@ export function GrupoInicioCard() {
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 font-display text-base font-bold">
             Grupo de estudos
-            {!liberado && pago !== null && (
+            {!liberado && (
               <Lock aria-label="Bloqueado" className="h-3.5 w-3.5 shrink-0 text-primary/70" />
             )}
           </h2>
@@ -104,13 +116,12 @@ export function GrupoInicioCard() {
               </button>
             )}
           </div>
-        ) : pago !== null ? (
+        ) : (
+          // Pagou sem o grupo: oferta continua como hoje.
           <button type="button" onClick={() => navigate({ to: "/checkout" })}
             className="shrink-0 rounded-xl border px-3.5 py-2.5 text-xs font-semibold active:scale-95">
             Quero o kit
           </button>
-        ) : (
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-label="Carregando" />
         )}
       </div>
 
