@@ -114,7 +114,7 @@ function LandingPage() {
   return (
     <iframe
       ref={frameRef}
-      src="/landing-kit.html?v=20261222-identidade"
+      src="/landing-kit.html?v=20261226-landing-login-logo"
       title="Kit Minha Primeira Habilitação — CNH Fora da Caixinha"
       className="fixed inset-0 z-50 h-dvh w-full border-0 bg-[#fff7fb]"
       onLoad={aoCarregar}

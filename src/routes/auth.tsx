@@ -16,7 +16,7 @@ import { BRAZILIAN_STATES, isBrazilianUf } from "@/lib/brazilian-states";
 
 export const Route = createFileRoute("/auth")({
   component: AuthPage,
-  head: () => ({ meta: [{ title: "Entrar — Nexia DETRAN" }] }),
+  head: () => ({ meta: [{ title: "Fazer Login — CNH Fora da Caixinha" }] }),
 });
 
 type Employment = "carteira_assinada" | "autonomo" | "estudante" | "trabalha_estuda" | "desempregado" | "outro";
@@ -311,18 +311,21 @@ function AuthPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-10">
-      <Link to="/" className="text-xs text-muted-foreground flex items-center gap-1 mb-3 hover:text-foreground">
-        <ArrowLeft className="h-3 w-3" /> Início
+    <div className="min-h-dvh bg-[#fff7fb] px-4 py-5 sm:py-10">
+      <div className="mx-auto w-full max-w-md">
+      <Link to="/" className="text-sm font-semibold text-pink-700 flex items-center gap-1.5 mb-3 hover:text-pink-800 w-fit">
+        <ArrowLeft className="h-4 w-4" /> Voltar ao início
       </Link>
 
-      <div className="glass rounded-3xl p-7">
-        <h1 className="text-2xl font-display font-bold mb-1">
-          {mode === "login" ? "Entrar" : "Criar conta"}
+      <div className="rounded-3xl border border-pink-100 bg-white p-5 shadow-[0_18px_45px_-20px_rgba(219,39,119,.45)] sm:p-7">
+        <img src="/kit-login.svg" alt="Kit CNH Fora da Caixinha — caixa, livro e tablet com simulado"
+          className="mb-4 aspect-[3/2] w-full rounded-2xl object-cover" />
+        <h1 className="text-center text-2xl font-display font-bold mb-1">
+          {mode === "login" ? "Fazer Login" : "Criar conta"}
         </h1>
-        <p className="text-sm text-muted-foreground mb-5">
+        <p className="text-center text-sm text-muted-foreground mb-5">
           {mode === "login"
-            ? "Acesse sua conta"
+            ? "Usuário: CPF ou e-mail cadastrado · Senha: a que você criou"
             : "Cadastro rápido — comece agora"}
         </p>
         <form onSubmit={onSubmit} className="space-y-4">
@@ -389,25 +392,25 @@ function AuthPage() {
           <div>
             <Label htmlFor="email">{mode === "signup" ? "E-mail *" : "CPF ou E-mail *"}</Label>
             <Input id="email" type={mode === "signup" ? "email" : "text"} required autoComplete="email"
-              placeholder={mode === "signup" ? "seuemail@exemplo.com" : "000.000.000-00 ou seuemail@exemplo.com"}
-              value={email} onChange={(e) => setEmail(e.target.value)} />
+              placeholder={mode === "signup" ? "seuemail@exemplo.com" : "CPF ou seu e-mail"}
+              value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 text-base" />
           </div>
           <div>
             <Label htmlFor="password">Senha *</Label>
             <div className="relative">
               <Input id="password" type={showPw ? "text" : "password"} required minLength={6}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
-                value={password} onChange={(e) => setPassword(e.target.value)} className="pr-10" />
+                value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 pr-12 text-base" placeholder="Sua senha" />
               <button type="button" onClick={() => setShowPw((s) => !s)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
                 aria-label={showPw ? "Ocultar senha" : "Mostrar senha"}>
                 {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
             {mode === "login" && (
               <button type="button" onClick={() => { setForgotEmail(email); setForgotDone(null); setForgotOpen(true); }}
-                className="mt-2 text-xs text-primary hover:underline">
-                Esqueceu sua senha?
+                className="mt-2 block ml-auto text-sm font-semibold text-pink-700 hover:underline">
+                Resgatar minha senha
               </button>
             )}
           </div>
@@ -416,15 +419,17 @@ function AuthPage() {
               {errorMsg}
             </div>
           ) : null}
-          <Button type="submit" className="w-full" disabled={loading}>
+          <Button type="submit" disabled={loading}
+            className="h-12 w-full rounded-xl bg-pink-600 text-base font-bold text-white hover:bg-pink-700">
             {loading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            {mode === "login" ? "Entrar" : "Criar conta"}
+            {loading ? (mode === "login" ? "Entrando…" : "Criando…") : (mode === "login" ? "Entrar" : "Criar conta")}
           </Button>
         </form>
         <button type="button" onClick={() => setMode(mode === "login" ? "signup" : "login")}
           className="mt-4 text-sm text-muted-foreground hover:text-foreground w-full text-center">
-          {mode === "login" ? "Não tem conta? Criar uma" : "Já tem conta? Entrar"}
+          {mode === "login" ? <>Ainda não tem conta? <span className="font-bold text-pink-700">Cadastrar-se</span></> : "Já tem conta? Entrar"}
         </button>
+      </div>
       </div>
 
       <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
