@@ -217,8 +217,13 @@ export function itensPermitidos(dentro: boolean, cfg: ConfigOferta): ItemOferta[
   // Kit por R$ 29,90 é só o modo 1. No modo 2, o kit completo
   // volta na terceira tela por R$ 39,90 (kit39), com caixinha
   // balançando e selo de desconto, sem falar que perdeu a oferta.
+  // Modo 2 (expira): dentro das 3h, igual já é hoje, só o kit
+  // completo por R$ 29,90. Passou de 3h: individual por
+  // R$ 29,90 (psicotécnico ou teórico) com grupo/material
+  // liberados, ou o kit completo por R$ 39,90 (kit39) direto
+  // embaixo, sem outra caixinha para clicar revelando.
   if (cfg.modoCobranca === 2)
-    return ["psicotecnico", "teorico", "grupo", "material", "kit39"];
+    return dentro ? ["kit"] : ["psicotecnico", "teorico", "grupo", "material", "kit39"];
   return ["kit", "psicotecnico", "teorico", "grupo", "preteste", "grupo-preteste"];
 }
 // Lista aprovada na prévia (tela oferta 2).
@@ -246,7 +251,7 @@ export function precoServidor(item: ItemOferta, cfg: ConfigOferta): number | nul
   const a = cfg.adicionais[item];
   return a.ativo && a.preco && a.preco > 0 ? a.preco : null; // sem preço = não vende
 }
-export function totalServidor(itens: ItemOferta[], cfg: ConfigOferta): number | null {
+export function totalServidor(itens: ItemOferta[], cfg: ConfigOferta, dentro?: boolean): number | null {
   const unicos = new Set(itens);
   // Grupo e pré-teste NUNCA sozinhos (regra dela, 2026-12-26):
   // só como complemento junto do simulador/teórico, ou inclusos
@@ -262,7 +267,12 @@ export function totalServidor(itens: ItemOferta[], cfg: ConfigOferta): number | 
   // terceira tela do modo 2, recusado fora dali. Modo 2 é um
   // simulado com os liberados, sem os dois juntos, ou o kit39.
   if ((unicos.has("kit") || unicos.has("kit39")) && unicos.size > 1) return null;
-  if (modoIndividual && (unicos.has("kit") || unicos.has("simulado")
+  // Modo 2: kit R$ 29,90 só dentro das 3h; individual e kit39
+  // só depois que passou o prazo. Sem relógio informado, vale
+  // o comportamento antigo (individual, sem kit de R$ 29,90).
+  if (modoIndividual && dentro === true
+      && [...unicos].some((i) => i !== "kit")) return null;
+  if (modoIndividual && dentro !== true && (unicos.has("kit") || unicos.has("simulado")
       || (unicos.has("psicotecnico") && unicos.has("teorico")))) return null;
   if (!modoIndividual && unicos.has("kit39")) return null;
   if (!COMPLEMENTOS_FLAGADOS_ATIVOS

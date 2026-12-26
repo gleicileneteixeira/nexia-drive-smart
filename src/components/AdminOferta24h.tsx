@@ -78,21 +78,21 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
           flegado = oferta expira (modo 2, válvula de escape);
           não flegado = não expira (modo 1, principal, padrão). */}
       <div className="rounded-2xl border-2 border-pink-500 bg-pink-500/10 p-4 space-y-3">
-        <p className="font-black text-base">💰 A oferta expira?</p>
+        <p className="font-black text-base">💰 Depois que vencer, vai para a segunda tela de oferta?</p>
         <label className="flex items-start gap-3 rounded-xl border border-pink-500 bg-pink-500/15 p-3 cursor-pointer">
           <input type="checkbox" className="w-6 h-6 accent-pink-600 shrink-0 mt-0.5"
             checked={cfg.ofertaExpira}
             onChange={(e) => setCfg(aplicarModoCobranca(cfg, e.target.checked ? 2 : 1))} />
           <span>
-            <b>{cfg.ofertaExpira ? "⏰ EXPIRA — flag marcada" : "🎁 NÃO EXPIRA — flag desmarcada (principal)"}</b>
+            <b>{cfg.ofertaExpira ? "⏰ ATIVADO — vai para a segunda tela" : "🎁 DESATIVADO — só a primeira tela (principal, como está)"}</b>
             <span className="block text-sm opacity-80">
               {cfg.ofertaExpira
-                ? "Válvula de escape: segunda tela só psicotécnico ou teórico; terceira com o escolhido, grupo e material liberados marcados e kit completo por R$ 39,90 embaixo."
-                : "Kit sempre R$ 29,90: a caixinha estoura e o relógio de 3 horas recomeça a cada entrada. Fala que vence, mas ninguém perde."}
+                ? "Começa igual, kit completo por R$ 29,90 nas 3 horas. Venceu o prazo, vai para a segunda tela só psicotécnico ou teórico; depois, terceira com o escolhido, grupo e material liberados marcados e kit completo por R$ 39,90 direto embaixo."
+                : "Não vai para a segunda tela. Fica só na primeira: toda vez que a pessoa chegar ali, a caixa de surpresa estoura de novo, o relógio de 3 horas recomeça e o kit continua R$ 29,90."}
             </span>
           </span>
         </label>
-        <p className="text-sm opacity-80">Marque só se um dia quiser testar a oferta expirando. Depois toque em <b>Salvar</b> embaixo. Vale na hora para a tela da aluna e para a cobrança no servidor.</p>
+        <p className="text-sm opacity-80">Deixe desativado para ficar como está. Ative só se um dia quiser testar a segunda tela. Depois toque em <b>Salvar</b> embaixo. Vale na hora para a tela da aluna e para a cobrança no servidor.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <label>Material de apoio R$<input className="border rounded px-2 py-1 w-full" defaultValue={cfg.adicionais.material.preco ?? ""} onChange={(e) => setCfg({ ...cfg, adicionais: { ...cfg.adicionais, material: { ativo: true, preco: num(e.target.value) } } })} /></label>

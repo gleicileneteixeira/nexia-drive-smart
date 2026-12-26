@@ -131,7 +131,10 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
   // Grupo/material não vendem sozinhos. SEM kit no modo 2
   // (2026-12-26): kit completo por R$ 29,90 é só o modo 1;
   // o modo 2 é justamente quando acabou essa primeira opção. ──
-  if (modo === 2) {
+  // Modo 2 dentro das 3h: igual já é hoje, kit R$ 29,90 com
+  // caixinha e relógio (painel abaixo). Passou de 3h: compra
+  // individual, segunda tela só psicotécnico ou teórico.
+  if (modo === 2 && !dentro) {
     const grupoDisp = cfg.adicionais.grupo.ativo && (cfg.adicionais.grupo.preco ?? 0) > 0;
     const materialDisp = cfg.adicionais.material.ativo && (cfg.adicionais.material.preco ?? 0) > 0;
     // Tela 1: marcar psicotécnico ou teórico.
@@ -202,7 +205,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
             <p className="flex justify-between gap-2"><span className="min-w-0 break-words">{tituloSel}</span><b className="whitespace-nowrap">{fmt(precoSel)}</b></p>
             {grupoEfetivo && <p className="flex justify-between gap-2"><span className="min-w-0 break-words">👥 Grupo de estudo</span><b className="whitespace-nowrap">{fmt(cfg.adicionais.grupo.preco ?? 9.9)}</b></p>}
             {materialEfetivo && <p className="flex justify-between gap-2"><span className="min-w-0 break-words">📚 Material de apoio</span><b className="whitespace-nowrap">{fmt(cfg.adicionais.material.preco ?? 14.9)}</b></p>}
-            <p className="flex flex-wrap justify-between gap-x-2 gap-y-1 border-t border-white/15 pt-2 text-xl font-black"><span>Você vai pagar</span><span className="text-pink-500 whitespace-nowrap">{fmt(totalSel)}</span></p>
+            <p className="flex flex-wrap justify-between gap-x-2 gap-y-1 border-t border-white/15 pt-2 text-xl font-black"><span>{kit39Sel ? "Kit completo — você vai pagar" : "Você vai pagar"}</span><span className="text-pink-500 whitespace-nowrap">{fmt(kit39Sel ? cfg.precoKitSegundaTela : totalSel)}</span></p>
           </div>
           {/* Kit completo R$ 39,90 embaixo (HTML aprovado): caixinha
               pequenininha balançando na beirada, selo de desconto
@@ -229,7 +232,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
             </span>
             <span className="mt-1.5 block text-[13px] font-semibold text-[#e9c9da]">Comprando separado sairia {fmt(separadoTotal)}. No kit, tudo junto por {fmt(cfg.precoKitSegundaTela)}.</span>
             <span className={`mt-4 block rounded-xl py-3.5 text-center text-base font-extrabold ${kit39Sel ? "bg-[#ec1c7c] text-white" : "bg-white text-[#c40e63]"}`}>
-              {kit39Sel ? "✓ Kit completo escolhido" : "Quero o kit completo"}
+              {kit39Sel ? "✓ Kit completo escolhido" : "Quero meu kit completo"}
             </span>
           </button>
           <Button disabled={loading} onClick={() => onPagar(kit39Sel ? ["kit39"] : itensSel, "", kit39Sel ? cfg.precoKitSegundaTela : totalSel, "pix")}
@@ -305,7 +308,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
           <small className="block text-[13px] font-extrabold tracking-wide uppercase text-[#6f5a68]">Essa oferta fica por</small>
           <span className="text-5xl sm:text-6xl font-black tracking-wide inline-flex items-center gap-2 whitespace-nowrap text-[#c40e63] tabular-nums">
             <Clock className="h-8 w-8" />{relogio}</span>
-          <small className="block text-[13px] font-bold text-[#6f5a68]">Sua condição especial expira em 3 horas — entrou de novo, a caixinha estoura e renova.</small>
+          <small className="block text-[13px] font-bold text-[#6f5a68]">{modo === 1 ? "Sua condição especial expira em 3 horas — entrou de novo, a caixinha estoura e renova." : "Sua condição especial vale por 3 horas. Aproveite enquanto o relógio está contando."}</small>
         </div>) : (
         <p className="rounded-2xl border border-white/15 bg-black/60 text-center py-3 text-sm font-bold">✅ Código da live aplicado: Kit completo por {fmt(cfg.precoKit)} enquanto a live estiver aberta.</p>)}
         <Button disabled={loading} onClick={() => onPagar(["kit"], kitLive ? cupom : "", cfg.precoKit, "pix")}

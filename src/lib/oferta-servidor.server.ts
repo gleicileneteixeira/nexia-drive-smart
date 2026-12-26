@@ -79,7 +79,9 @@ export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: Con
   const fase = estadoRelogioOferta(cadastroEm, presenteEm, cfg).fase;
   // Modo 1: sempre dentro da janela renovada. Modo 2: sem kit,
   // só compra individual (kit R$ 29,90 é só o modo 1).
-  const dentro = cfg.modoCobranca === 1 || fase === "janela" || fase === "segunda-chance";
+  // Modo 2: dentro só nas 3h do cadastro. Passou, é individual
+  // + kit39, sem segunda chance de kit por R$ 29,90.
+  const dentro = cfg.modoCobranca === 1 || fase === "janela";
   const codigoLiveOk = Boolean(codigoCupom && cupomValido(cupom, codigoCupom));
   // Código da live ligado: Kit R$29,90 mesmo depois das 3h.
   const permitidos = codigoLiveOk && cfg.modoCobranca === 1
@@ -102,7 +104,7 @@ export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: Con
   const temBase = unicos.some((i) => ["kit","kit39","simulado","teorico"].includes(i))
     || (cfg.modoCobranca === 2 && unicos.includes("psicotecnico"));
   if (unicos.some((i) => ["grupo","material","preteste","grupo-preteste"].includes(i)) && !temBase) return null;
-  const subtotal = totalServidor(unicos, cfg);
+  const subtotal = totalServidor(unicos, cfg, dentro);
   if (subtotal === null || subtotal <= 0) return null;
   // Código da live SÓ libera o Kit a R$29,90: nenhum desconto extra,
   // mesmo se um cupom antigo salvo tiver valor percentual/fixo.

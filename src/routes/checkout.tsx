@@ -306,14 +306,26 @@ function CheckoutPage() {
     if (!ofertaCfgCarregada || !user || !profile || jaPagou) return;
     if (presentePedidoRef.current) return;
     presentePedidoRef.current = true;
-    if (ofertaCfg.modoCobranca === 2) { setPresenteVerificado(true); return; }
+    if (ofertaCfg.modoCobranca === 2) {
+      // Expira: igual já é hoje no começo — dentro das 3h a
+      // caixinha aparece e abre o kit por R$ 29,90. Passou o
+      // prazo, sem caixinha nova: compra individual.
+      if (dentroDaJanela(profile.created_at, ofertaCfg)) setPresenteDialog(true);
+      setPresenteVerificado(true); return;
+    }
+    // Modo 1, igual já é hoje (reforço da Gleice em 2026-12-26):
+    // aparece o valor e JÁ aparece a caixa explodindo por cima,
+    // substituindo a imagem, revelando o kit por R$ 29,90 — sem
+    // a pessoa apertar na caixa para revelar e sem ficar parada
+    // vendo o valor alto. Abre na hora, sem esperar o servidor;
+    // o servidor só registra a renovação do relógio em seguida.
+    setPresenteDialog(true);
     (async () => {
       try {
         const { estadoPresenteOferta } = await import("@/lib/oferta-servidor.server");
         const r = await estadoPresenteOferta();
         setOfertaAceitaEm(r.presenteEm);
-        if (r.ganhou) setPresenteDialog(true);
-      } catch { /* sem presente: separados seguem valendo */ }
+      } catch { /* caixa já estourou na tela; kit segue R$ 29,90 */ }
       setPresenteVerificado(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -647,9 +659,11 @@ function CheckoutPage() {
   const aguardandoAceite = Boolean(profile) && modo === 1 && !presenteVerificado && !inicioJanela;
   // Só duas ofertas: modo 1 kit sempre; modo 2 compra individual
   // (escolhe psicotécnico/teórico e cai no pagamento com liberados).
-  const ofertaAtiva = !aguardandoAceite && modo === 1;
+  // Modo 2 dentro das 3h mostra o kit igual ao modo 1; passou
+  // o prazo, vira compra individual com kit de R$ 39,90 embaixo.
+  const ofertaAtiva = !aguardandoAceite && (modo === 1 || (modo === 2 && dentroJanela));
   ofertaAtivaRef.current = ofertaAtiva;
-  const modoIndividual = ofertaCfgCarregada && modo === 2 && !jaPagou && !paymentConfirmed;
+  const modoIndividual = ofertaCfgCarregada && modo === 2 && !dentroJanela && !jaPagou && !paymentConfirmed;
 
 
   return (
@@ -733,17 +747,18 @@ function CheckoutPage() {
             <p className="text-sm text-white/80">Conferindo sua condição especial…</p>
           </div>
         )}
-        {/* Caixinha de presente da segunda chance: estoura UMA vez,
-            quando o servidor registra o presente na volta dela. */}
+        {/* Caixinha que já aparece explodindo por cima ao entrar,
+            substituindo a imagem e revelando o kit por R$ 29,90,
+            sem clique para revelar (igual já é hoje). */}
         <Dialog open={presenteDialog && !jaPagou} onOpenChange={setPresenteDialog}>
           <DialogContent hideClose className="sm:max-w-sm border-[#ec1c7c]/50 bg-[#161016] text-white text-center shadow-[0_18px_40px_-18px_rgba(196,14,99,.55)]">
             <p className="text-6xl animate-bounce" aria-hidden="true">🎁</p>
             <DialogTitle className="font-display text-2xl font-black text-white">
-              {modo === 1 ? "🎁 Sua caixinha estourou: kit completo por R$ 29,90!" : "Você ganhou de novo 3 horas de desconto!"}
+              🎁 Sua caixinha estourou: kit completo por R$ 29,90!
             </DialogTitle>
             <DialogDescription className="text-sm text-white/80 leading-relaxed">
               <span className="mb-2 inline-block rotate-3 rounded-full bg-[#ffc61a] px-3 py-1 text-xs font-extrabold text-[#161016]">Oferta especial</span>
-              <span className="block">O Kit completo continua por <b className="text-[#ff7ab5]">R$ 29,90</b> pelas próximas
+              <span className="block">O Kit completo está por <b className="text-[#ff7ab5]">R$ 29,90</b> na sua oferta de
               <b className="text-[#ff7ab5]"> 3 horas</b>. Pagamento único, sem mensalidade.</span>
             </DialogDescription>
             <Button onClick={aceitarOferta}
