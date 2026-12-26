@@ -32,6 +32,7 @@ import {
   type Category,
 } from "@/data/questions";
 import { registerAnswer, scheduleReviewSync, reviewStats, getReviewState } from "@/lib/review";
+import { carregarHistorico, calcularDescansos, registrarProvaHistorico, carregarHistoricoServidor, DESCANSO } from "@/lib/historico-simulado";
 import { useServerFn } from "@tanstack/react-start";
 import { getIndiceVideos, registrarRespostasDiarias, getVideosQuestoes, setVideoQuestao } from "@/lib/indice-videos.functions";
 import { registrarPontosRanking } from "@/lib/ranking.functions";
@@ -119,6 +120,30 @@ const seenKey = (userId?: string) =>
 const placasVistasKey = (userId?: string) =>
   `nexia:simulado:placas-vistas:v1:${userId ?? "anon"}`;
 const SESSION_SEEN_KEY = "nexia:simulado:session:v1";
+// Par certa/casca (regra dela): nunca no mesmo simulado NEM no seguinte.
+// Guarda os groups de par casca do último simulado/rodada da pessoa; o
+// próximo sorteio barra as duas versões desses fatos.
+const ultimoParCascaKey = (userId?: string) =>
+  `nexia:simulado:ultimo-par-casca:v1:${userId ?? "anon"}`;
+function loadUltimoParCasca(userId?: string): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(ultimoParCascaKey(userId));
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch { return []; }
+}
+function saveUltimoParCasca(qs: Question[], userId?: string) {
+  if (typeof window === "undefined") return;
+  const groups = [...new Set(qs.filter((q) => q.casca && q.group).map((q) => q.group as string))];
+  try { window.localStorage.setItem(ultimoParCascaKey(userId), JSON.stringify(groups)); } catch {}
+}
+// Ids barrados no próximo simulado: as duas versões dos pares casca que
+// caíram no simulado anterior (mesmo group, id diferente).
+function idsParCascaAnterior(userId?: string): string[] {
+  const groups = new Set(loadUltimoParCasca(userId));
+  if (!groups.size) return [];
+  return getQuestionBank().filter((q) => q.group && groups.has(q.group)).map((q) => q.id);
+}
 const LETTERS = ['A', 'B', 'C', 'D'];
 
 // Balão/cartinha da resposta comentada NUNCA derruba a página (erro dela
@@ -348,7 +373,13 @@ function buildFresh(
     ...placasVistas,
     ...qs.map((q) => identidadePlaca(q)).filter((i): i is string => !!i),
   ];
-  const allExcluded = [...seen, ...sessionSeen];
+  const parAnterior = idsParCascaAnterior(userId);
+  // Repetição profissional: histórico com data/número manda nos descansos
+  // (acertou 10 simulados+7d; errou 5+3d; fato 3; casca 3/48h; enunciado
+  // igual = exata). Trava dura: nem vaga garantida nem reuso traz.
+  const descansos = calcularDescansos(carregarHistorico(userId), getQuestionBank());
+  const hard = [...new Set([...descansos.excluirIds, ...parAnterior])];
+  const allExcluded = [...seen, ...sessionSeen, ...hard];
   // Groups das perguntas já escolhidas: o fill/retry não pode trazer o
   // mesmo fato com outro enunciado (mesmo group) para a mesma prova.
   const groupsOf = (qs: Question[]): string[] => [
@@ -365,7 +396,7 @@ function buildFresh(
     // varia a cada sorteio), mix típico de ~15 fáceis / 11 médias /
     // 4 difíceis, 5 a 8 do lote oficial (detran_*) e 20 acertos para passar.
     // A diferença está DURANTE a prova: só o Inteligente adapta (ver next()).
-    fresh = getEspelhoSimuladoQuestions({ exclude: allExcluded, placasVistas });
+    fresh = getEspelhoSimuladoQuestions({ exclude: allExcluded, excludeHard: hard, excludeGroups: descansos.excluirGroups, excludeStatements: descansos.excluirChaves, placasVistas });
   } else if (mode === "prova-real") {
     // Pool validado (bônus "caiu na prova"): só validadas, sem repetir.
     // Como o pool é limitado, ao esgotar permite repetir SÓ reais da sessão
@@ -374,6 +405,9 @@ function buildFresh(
     fresh = getRandomizedQuestions(TOTAL, {
       questionsList: realPool,
       exclude: allExcluded,
+      excludeHard: hard,
+      excludeGroups: descansos.excluirGroups,
+      excludeStatements: descansos.excluirChaves,
       placasVistas,
     });
     if (fresh.length < TOTAL) {
@@ -383,9 +417,10 @@ function buildFresh(
       const freshKeys = new Set(fresh.map((q) => chaveSorteio(q)));
       const retry = getRandomizedQuestions(TOTAL, {
         questionsList: realPool,
-        exclude: sessionSeen,
-        excludeStatements: [...freshKeys],
-        excludeGroups: groupsOf(fresh),
+        exclude: [...sessionSeen, ...hard],
+        excludeHard: hard,
+        excludeStatements: [...freshKeys, ...descansos.excluirChaves],
+        excludeGroups: [...groupsOf(fresh), ...descansos.excluirGroups],
         placasVistas: vistasCom(fresh),
         placasComImagemJaSorteadas: placasImgOf(fresh),
       });
@@ -410,9 +445,10 @@ function buildFresh(
     if (fresh.length < TOTAL) {
       const picked = new Set(fresh.map((q) => q.id));
       const reuse = getStateSimuladoQuestions(uf, {
-        exclude: sessionSeen,
-        excludeStatements: fresh.map((q) => chaveSorteio(q)),
-        excludeGroups: groupsOf(fresh),
+        exclude: [...sessionSeen, ...hard],
+        excludeHard: hard,
+        excludeStatements: [...fresh.map((q) => chaveSorteio(q)), ...descansos.excluirChaves],
+        excludeGroups: [...groupsOf(fresh), ...descansos.excluirGroups],
         placasVistas: vistasCom(fresh),
       });
       for (const q of reuse) {
@@ -432,15 +468,19 @@ function buildFresh(
     fresh = getRandomizedQuestions(TOTAL, {
       questionsList: pool,
       exclude: allExcluded,
+      excludeHard: hard,
+      excludeGroups: descansos.excluirGroups,
+      excludeStatements: descansos.excluirChaves,
       placasVistas,
     });
     if (fresh.length < TOTAL) {
       const picked = new Set(fresh.map((q) => q.id));
       const reuse = getRandomizedQuestions(TOTAL - fresh.length, {
         questionsList: pool,
-        exclude: Array.from(picked),
-        excludeStatements: fresh.map((q) => chaveSorteio(q)),
-        excludeGroups: groupsOf(fresh),
+        exclude: [...picked, ...hard],
+        excludeHard: hard,
+        excludeStatements: [...fresh.map((q) => chaveSorteio(q)), ...descansos.excluirChaves],
+        excludeGroups: [...groupsOf(fresh), ...descansos.excluirGroups],
         placasVistas: vistasCom(fresh),
       });
       fresh = [...fresh, ...reuse].slice(0, TOTAL);
@@ -450,6 +490,9 @@ function buildFresh(
     // Se as não vistas acabarem, reusa só da mesma categoria.
     fresh = getRandomizedQuestions(TOTAL, {
       exclude: allExcluded,
+      excludeHard: hard,
+      excludeGroups: descansos.excluirGroups,
+      excludeStatements: descansos.excluirChaves,
       categories: [mode],
       placasVistas,
     });
@@ -459,10 +502,11 @@ function buildFresh(
       // o primeiro lote já trouxe (mesmo com outro id), nem o mesmo fato
       // com outro enunciado (mesmo group).
       const reuse = getRandomizedQuestions(TOTAL - fresh.length, {
-        exclude: Array.from(picked),
+        exclude: [...picked, ...hard],
+        excludeHard: hard,
         categories: [mode],
-        excludeStatements: fresh.map((q) => chaveSorteio(q)),
-        excludeGroups: groupsOf(fresh),
+        excludeStatements: [...fresh.map((q) => chaveSorteio(q)), ...descansos.excluirChaves],
+        excludeGroups: [...groupsOf(fresh), ...descansos.excluirGroups],
         placasVistas: vistasCom(fresh),
       });
       fresh = [...fresh, ...reuse].slice(0, TOTAL);
@@ -480,30 +524,51 @@ function buildFresh(
       // com outro enunciado (mesmo group).
       const fillQuestions = getRandomizedQuestions(needed, {
         questionsList: remainingPool,
-        excludeStatements: fresh.map((q) => chaveSorteio(q)),
-        excludeGroups: groupsOf(fresh),
+        excludeStatements: [...fresh.map((q) => chaveSorteio(q)), ...descansos.excluirChaves],
+        excludeGroups: [...groupsOf(fresh), ...descansos.excluirGroups],
         placasVistas: vistasCom(fresh),
         placasComImagemJaSorteadas: placasImgOf(fresh),
       });
       fresh = [...fresh, ...fillQuestions].slice(0, TOTAL);
     }
     if (fresh.length < TOTAL) {
-      const freshIds = new Set(fresh.map((q) => q.id));
-      const anyPool = getQuestionBank().filter((q) => !freshIds.has(q.id));
-      const fillSeen = getRandomizedQuestions(TOTAL - fresh.length, {
-        questionsList: anyPool,
-        excludeStatements: fresh.map((q) => chaveSorteio(q)),
-        excludeGroups: groupsOf(fresh),
-        placasVistas: vistasCom(fresh),
-        placasComImagemJaSorteadas: placasImgOf(fresh),
-      });
-      fresh = [...fresh, ...fillSeen].slice(0, TOTAL);
+      // Reservatório de inéditas esgotou: reusar a MAIS ANTIGA primeiro,
+      // no máximo 3 repetidas por prova — nunca vista recente sorteada.
+      // Emergência (nem assim fecha 30): segue pela mais antiga, fora de
+      // descanso, para a prova não ficar curta.
+      const porId = new Map(getQuestionBank().map((q) => [q.id, q]));
+      const seenSet = new Set(seen);
+      let repetidas = fresh.filter((q) => seenSet.has(q.id)).length;
+      const groupsUsados = new Set([...groupsOf(fresh), ...descansos.excluirGroups]);
+      const chavesUsadas = new Set([...fresh.map((q) => chaveSorteio(q)), ...descansos.excluirChaves]);
+      const idsUsados = new Set(fresh.map((q) => q.id));
+      const candidatas = descansos.reusaveisMaisAntigas
+        .map((id) => porId.get(id))
+        .filter((q): q is Question => !!q && !idsUsados.has(q.id) && !hard.includes(q.id)
+          && !(q.group && groupsUsados.has(q.group)) && !chavesUsadas.has(chaveSorteio(q)));
+      for (const q of candidatas) {
+        if (fresh.length >= TOTAL || repetidas >= DESCANSO.maxRepetidasPorProva) break;
+        fresh.push(q); repetidas++;
+        if (q.group) groupsUsados.add(q.group);
+        chavesUsadas.add(chaveSorteio(q));
+      }
+      if (fresh.length < TOTAL) {
+        for (const q of candidatas) {
+          if (fresh.length >= TOTAL) break;
+          if (fresh.some((f) => f.id === q.id)) continue;
+          if (q.group && groupsUsados.has(q.group)) continue;
+          fresh.push(q);
+          if (q.group) groupsUsados.add(q.group);
+        }
+      }
+      fresh = fresh.slice(0, TOTAL);
     }
   }
 
   // Salva IDs na memória global e na sessão
   const newSeen = Array.from(new Set([...seen, ...fresh.map((q) => q.id)]));
   saveSeen(newSeen, userId);
+  saveUltimoParCasca(fresh, userId);
   saveSessionSeen(fresh.map((q) => q.id), mode, userId);
   savePlacasVistas(userId, placasVistas, fresh);
   return fresh.filter((q) => !questaoSemVisualNecessario(q));
@@ -791,6 +856,22 @@ function SimuladoPage() {
       registerAnswer(q.id, a === q.correctIndex);
     });
     scheduleReviewSync(user?.id);
+    // Histórico datado/numerado (descansos): só respondidas, número avança
+    // uma vez por prova — abandono não queima inédita.
+    registrarProvaHistorico(
+      user?.id,
+      String(startedAtRef.current || Date.now()),
+      lista
+        .map((a, i) => ({ q: qs[i], a }))
+        .filter((x) => x.q && x.a !== null && x.a !== undefined)
+        .map((x) => ({
+          qid: x.q.id,
+          group: x.q.group ?? null,
+          chave: chaveSorteio(x.q),
+          acertou: x.a === x.q.correctIndex,
+          casca: Boolean(x.q.casca),
+        })),
+    );
     // Agregado diário leve do ranking Erradas (30 dias). O treino da
     // super admin não entra, para não sujar o dado das alunas.
     if (user?.email !== SUPER_ADMIN_EMAIL && !verComoUsuaria) {
@@ -1043,7 +1124,16 @@ function SimuladoPage() {
       // errou 28 -> joga as 28; mais de 30 guardadas -> joga 30 e o resto
       // espera a próxima rodada. Acertou sai da lista; errou continua.
       const pendentes = erradasPendentesTurbo();
-      const fresh = pendentes.slice(0, 30);
+      // Par certa/casca nunca junto: se as duas versões estão erradas
+      // guardadas, só uma entra nesta rodada; a outra espera a próxima.
+      const groupsRodada = new Set<string>();
+      const semParJunto = pendentes.filter((q) => {
+        if (!q.group) return true;
+        if (groupsRodada.has(q.group)) return false;
+        groupsRodada.add(q.group);
+        return true;
+      });
+      const fresh = semParJunto.slice(0, 30);
       if (!fresh.length) {
         toast.info("Sua lista do Zere Suas Erradas está limpa: nenhuma errada guardada. Faça um simulado — as que você errar entram aqui, e as que acertar saem.");
         return;
@@ -1053,6 +1143,7 @@ function SimuladoPage() {
           ? `Zere Suas Erradas: 30 das suas ${pendentes.length} erradas guardadas. Acertou sai da lista, errou continua.`
           : `Zere Suas Erradas: só as suas ${fresh.length} errada${fresh.length > 1 ? "s" : ""} guardada${fresh.length > 1 ? "s" : ""}. Acertou sai da lista, errou continua.`,
       );
+      saveUltimoParCasca(fresh, user?.id);
       clearPersisted();
       reviewDoneRef.current = false;
       prontidaoSavedRef.current = false;
@@ -1108,6 +1199,7 @@ function SimuladoPage() {
       return;
     }
     clearPersisted();
+    await carregarHistoricoServidor(user?.id); // descansos valem entre aparelhos
     const fresh = buildFresh(mode === "completo" ? undefined : mode, user?.id);
     if (!fresh.length) return;
     reviewDoneRef.current = false; // nova prova: libera o registro de revisão
@@ -1260,7 +1352,7 @@ function SimuladoPage() {
           const seenAtual = loadSeen(user?.id);
           const placasVistasAtual = loadPlacasVistas(user?.id, seenAtual);
           const replacement = getAdaptiveReplacement(current, {
-            excludeIds: [...questions.map((q) => q.id), ...seenAtual],
+            excludeIds: [...questions.map((q) => q.id), ...seenAtual, ...idsParCascaAnterior(user?.id), ...calcularDescansos(carregarHistorico(user?.id), getQuestionBank()).excluirIds, ...getQuestionBank().filter((q) => q.group && questions.some((e) => e.group === q.group)).map((q) => q.id)],
             examQuestions: questions,
             replace: questions[swapAt],
             placasVistas: placasVistasAtual,
