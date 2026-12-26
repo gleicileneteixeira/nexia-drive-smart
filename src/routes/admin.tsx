@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { checkIsAdmin, SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { QUESTIONS, CATEGORY_LABELS, INCIDENCE_META, getQuestionBank, getDisabledQuestionIds, setQuestionOverrides, shuffleOptions, PRE_TESTE_IDS, MATERIAIS_ESTUDO, MATERIAL_ESTUDO_LABELS, materialDaQuestao, contarMateriais, isMaterialEstudoId, materialEstudoDeValor, type MaterialEstudoId, type Question, type Category } from "@/data/questions";
 import { PRE_TESTE_TOTAL, PRE_TESTE_PASS_SCORE } from "@/lib/pre-teste";
+import { copiarTexto as copiarTextoSeguro, gerarECopiarLink } from "@/lib/copiar-link";
 import { definirVerComo } from "@/lib/ver-como";
 import { useQuestionBank } from "@/hooks/use-question-bank";
 import { Placa, PLACA_SVG_IDS, type PlacaId } from "@/components/Placa";
@@ -449,54 +450,41 @@ function dayKey(iso: string): string {
 // morrem junto). Gerar outro link não cancela os anteriores.
 export function PreTestePanel() {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState<{ link: string; expiresAt: string } | null>(null);
   const mintLinkFn = useServerFn(mintPreTesteLink);
 
-  async function generateLink() {
-    setGenerating(true);
-    try {
-      const res = await mintLinkFn();
-      setGenerated({ link: `${window.location.origin}/pre-teste/${res.codigo}`, expiresAt: res.expiresAt });
-      setCopied(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível gerar o link.");
-    } finally {
-      setGenerating(false);
+  function avisarCopia(copiou: boolean) {
+    setCopied(copiou);
+    setCopyFailed(!copiou);
+    if (copiou) {
+      toast.success("Link copiado — é só colar e mandar no individual");
+    } else {
+      toast.error("O navegador não deixou copiar sozinho. O link está na tela: toque em Copiar.");
     }
-  }
-
-  async function copiarTexto(link: string) {
-    try {
-      await navigator.clipboard.writeText(link);
-    } catch {
-      // Fallback para navegadores sem acesso à área de transferência.
-      const ta = document.createElement("textarea");
-      ta.value = link;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
-    setCopied(true);
-    toast.success("Link copiado — é só colar e mandar no individual");
-    setTimeout(() => setCopied(false), 2000);
   }
 
   async function copyLink() {
     if (!generated) return;
-    await copiarTexto(generated.link);
+    avisarCopia(await copiarTextoSeguro(generated.link));
   }
 
-  // Um clique: gera o link de 24h e já deixa copiado para ela mandar
-  // no individual de quem ela escolher (não no grupo para todo mundo).
+  // Um clique só: gera o link de 24h e já deixa copiado para ela
+  // mandar no individual de quem ela escolher (não no grupo).
   async function copiarLink24h() {
     setGenerating(true);
+    setCopied(false);
+    setCopyFailed(false);
     try {
-      const res = await mintLinkFn();
-      const link = `${window.location.origin}/pre-teste/${res.codigo}`;
-      setGenerated({ link, expiresAt: res.expiresAt });
-      await copiarTexto(link);
+      let expiresAt = "";
+      const { link, copiado } = await gerarECopiarLink(async () => {
+        const res = await mintLinkFn();
+        expiresAt = res.expiresAt;
+        return `${window.location.origin}/pre-teste/${res.codigo}`;
+      });
+      setGenerated({ link, expiresAt });
+      avisarCopia(copiado);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível gerar o link.");
     } finally {
@@ -569,18 +557,28 @@ export function PreTestePanel() {
                   <ExternalLink className="h-4 w-4" />
                   Abrir como Usuária (testar)
                 </Button>
-                <Button variant="outline" onClick={generateLink} disabled={generating}>
+                <Button variant="outline" onClick={copiarLink24h} disabled={generating}>
                   {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  Gerar outro
+                  Gerar outro link
                 </Button>
               </div>
             </div>
+            {copied && (
+              <p role="status" className="text-xs font-bold text-emerald-600 dark:text-emerald-300">
+                ✅ Link copiado — é só colar e mandar no individual.
+              </p>
+            )}
+            {copyFailed && (
+              <p role="alert" className="text-xs font-bold text-amber-600 dark:text-amber-300">
+                ⚠️ Não copiou sozinho. Toque em “Copiar link da Usuária” aqui em cima.
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">Válido até {expiresLabel}.</p>
           </>
         ) : (
           <Button onClick={copiarLink24h} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
-            Copiar link do pré-teste (24h)
+            Gerar link
           </Button>
         )}
       </div>
