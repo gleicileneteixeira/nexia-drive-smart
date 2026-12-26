@@ -88,17 +88,18 @@ export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: Con
   if (!Array.isArray(itens)) return null;
   const unicos = [...new Set(itens)];
   if (!unicos.length || unicos.some((i) => !permitidos.includes(i))) return null;
-  if (unicos.includes("kit") && unicos.length > 1) return null;
+  if ((unicos.includes("kit") || unicos.includes("kit39")) && unicos.length > 1) return null;
   // Base obrigatória: kit, simulado, teórico ou psicotécnico.
-  if (!unicos.some((i) => ["kit","simulado","teorico","psicotecnico"].includes(i))) return null;
-  // Modo 2 (2026-12-26): é só Simulado Psicotécnico OU só
-  // Simulado Teórico, um de cada vez, com grupo de estudo e
-  // material de apoio liberados na mesma tela do Pix. Sem kit.
+  if (!unicos.some((i) => ["kit","kit39","simulado","teorico","psicotecnico"].includes(i))) return null;
+  // Modo 2 (2026-12-26): segunda tela só psicotécnico ou
+  // teórico; terceira com o escolhido, grupo/material
+  // liberados e kit completo por R$ 39,90 (kit39) embaixo.
+  // Kit de R$ 29,90 recusado aqui; kit39 recusado fora do modo 2.
   if (cfg.modoCobranca === 2 && unicos.includes("psicotecnico") && unicos.includes("teorico")) return null;
   // Grupo/material/pré-teste nunca sozinhos (2026-12-26): só
   // complemento junto de um dos simulados, ou inclusos no kit.
   // No modo 2 o psicotécnico também é base para grupo/material.
-  const temBase = unicos.some((i) => ["kit","simulado","teorico"].includes(i))
+  const temBase = unicos.some((i) => ["kit","kit39","simulado","teorico"].includes(i))
     || (cfg.modoCobranca === 2 && unicos.includes("psicotecnico"));
   if (unicos.some((i) => ["grupo","material","preteste","grupo-preteste"].includes(i)) && !temBase) return null;
   const subtotal = totalServidor(unicos, cfg);
@@ -112,7 +113,7 @@ export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: Con
 export const planTypeOferta = (itens: ItemOferta[]) => `oferta:${itens.join("+")}`;
 export function itensDoPlanType(planType: string | null | undefined): ItemOferta[] {
   if (!planType?.startsWith("oferta:")) return ["kit"];
-  const validos: ItemOferta[] = ["kit", "simulado", "material", "grupo", "psicotecnico", "teorico", "preteste", "grupo-preteste"];
+  const validos: ItemOferta[] = ["kit", "kit39", "simulado", "material", "grupo", "psicotecnico", "teorico", "preteste", "grupo-preteste"];
   return planType.slice(7).split("+").filter((i): i is ItemOferta => validos.includes(i as ItemOferta));
 }
 

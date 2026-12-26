@@ -3,7 +3,7 @@
 // follow-up da oferta. Desligado = venda simples atual (Kit R$29,90 tudo).
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { CONFIG_PADRAO, parseConfig, gerarCodigoLive, MODOS_COBRANCA, aplicarModoCobranca, validarJanelaFollowup, validarDuracaoCodigoLive, expiracaoCodigoLive, codigoLiveExpirado, type ConfigOferta, type Cupom } from "@/lib/oferta-24h";
+import { CONFIG_PADRAO, parseConfig, gerarCodigoLive, aplicarModoCobranca, validarJanelaFollowup, validarDuracaoCodigoLive, expiracaoCodigoLive, codigoLiveExpirado, type ConfigOferta, type Cupom } from "@/lib/oferta-24h";
 import { listarFollowupOferta, statusFollowupOferta } from "@/lib/followup-oferta.server";
 import { PreviaOferta } from "@/components/PreviaOferta";
 
@@ -74,22 +74,25 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
   const num = (v: string) => { const n = parseFloat(v.replace(",", ".")); return Number.isFinite(n) ? n : null; };
   return (
     <div className="rounded-xl border p-4 space-y-4">
-      {/* Modos de cobrança (2026-12-26): um só ligado por vez.
-          O principal é o modo 1, que ela vai deixar ligado. */}
+      {/* Flag expira/não expira (desenho final dela, 2026-12-26):
+          flegado = oferta expira (modo 2, válvula de escape);
+          não flegado = não expira (modo 1, principal, padrão). */}
       <div className="rounded-2xl border-2 border-pink-500 bg-pink-500/10 p-4 space-y-3">
-        <p className="font-black text-base">💰 Modo de cobrança — ligue só um</p>
-        {MODOS_COBRANCA.map(({ modo, titulo, descricao }) => (
-          <label key={modo} className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer ${cfg.modoCobranca === modo ? "border-pink-500 bg-pink-500/15" : "border-border"}`}>
-            <input type="radio" name="modo-cobranca" className="w-6 h-6 accent-pink-600 shrink-0 mt-0.5"
-              checked={cfg.modoCobranca === modo}
-              onChange={() => setCfg(aplicarModoCobranca(cfg, modo))} />
-            <span>
-              <b>{titulo} {cfg.modoCobranca === modo ? "🟢 LIGADO" : ""}</b>
-              <span className="block text-sm opacity-80">{descricao}</span>
+        <p className="font-black text-base">💰 A oferta expira?</p>
+        <label className="flex items-start gap-3 rounded-xl border border-pink-500 bg-pink-500/15 p-3 cursor-pointer">
+          <input type="checkbox" className="w-6 h-6 accent-pink-600 shrink-0 mt-0.5"
+            checked={cfg.ofertaExpira}
+            onChange={(e) => setCfg(aplicarModoCobranca(cfg, e.target.checked ? 2 : 1))} />
+          <span>
+            <b>{cfg.ofertaExpira ? "⏰ EXPIRA — flag marcada" : "🎁 NÃO EXPIRA — flag desmarcada (principal)"}</b>
+            <span className="block text-sm opacity-80">
+              {cfg.ofertaExpira
+                ? "Válvula de escape: segunda tela só psicotécnico ou teórico; terceira com o escolhido, grupo e material liberados marcados e kit completo por R$ 39,90 embaixo."
+                : "Kit sempre R$ 29,90: a caixinha estoura e o relógio de 3 horas recomeça a cada entrada. Fala que vence, mas ninguém perde."}
             </span>
-          </label>
-        ))}
-        <p className="text-sm opacity-80">Depois de escolher, toque em <b>Salvar</b> embaixo. Vale na hora para a tela da aluna e para a cobrança no servidor.</p>
+          </span>
+        </label>
+        <p className="text-sm opacity-80">Marque só se um dia quiser testar a oferta expirando. Depois toque em <b>Salvar</b> embaixo. Vale na hora para a tela da aluna e para a cobrança no servidor.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <label>Material de apoio R$<input className="border rounded px-2 py-1 w-full" defaultValue={cfg.adicionais.material.preco ?? ""} onChange={(e) => setCfg({ ...cfg, adicionais: { ...cfg.adicionais, material: { ativo: true, preco: num(e.target.value) } } })} /></label>

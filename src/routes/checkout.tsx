@@ -736,17 +736,18 @@ function CheckoutPage() {
         {/* Caixinha de presente da segunda chance: estoura UMA vez,
             quando o servidor registra o presente na volta dela. */}
         <Dialog open={presenteDialog && !jaPagou} onOpenChange={setPresenteDialog}>
-          <DialogContent hideClose className="sm:max-w-sm border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white text-center">
+          <DialogContent hideClose className="sm:max-w-sm border-[#ec1c7c]/50 bg-[#161016] text-white text-center shadow-[0_18px_40px_-18px_rgba(196,14,99,.55)]">
             <p className="text-6xl animate-bounce" aria-hidden="true">🎁</p>
             <DialogTitle className="font-display text-2xl font-black text-white">
-              {modo === 1 ? "🎁 Sua caixinha estourou: kit por R$ 29,90!" : "Você ganhou de novo 3 horas de desconto!"}
+              {modo === 1 ? "🎁 Sua caixinha estourou: kit completo por R$ 29,90!" : "Você ganhou de novo 3 horas de desconto!"}
             </DialogTitle>
             <DialogDescription className="text-sm text-white/80 leading-relaxed">
-              O Kit completo continua por <b className="text-pink-400">R$ 29,90</b> pelas próximas
-              <b className="text-pink-400"> 3 horas</b>. Pagamento único, sem mensalidade.
+              <span className="mb-2 inline-block rotate-3 rounded-full bg-[#ffc61a] px-3 py-1 text-xs font-extrabold text-[#161016]">Oferta especial</span>
+              <span className="block">O Kit completo continua por <b className="text-[#ff7ab5]">R$ 29,90</b> pelas próximas
+              <b className="text-[#ff7ab5]"> 3 horas</b>. Pagamento único, sem mensalidade.</span>
             </DialogDescription>
             <Button onClick={aceitarOferta}
-              className="w-full h-14 rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
+              className="w-full h-14 rounded-2xl font-extrabold text-base bg-gradient-to-b from-[#ff2e8f] to-[#c40e63] hover:opacity-95 text-white cursor-pointer shadow-[0_12px_26px_-10px_rgba(196,14,99,.7)]">
               Ver meu kit por R$ 29,90
             </Button>
           </DialogContent>
