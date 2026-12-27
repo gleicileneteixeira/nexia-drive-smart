@@ -619,9 +619,11 @@ function CadastroPage() {
       </Link>
 
       <div className="rounded-3xl px-4 py-3 md:px-5 md:py-4 shadow-[0_20px_60px_rgba(255,46,136,0.25)] border border-pink-400/30 bg-black/60 backdrop-blur-xl bg-gradient-to-b from-pink-500/15 via-white/5 to-transparent">
-          <img src="/kit-login.svg" alt="Kit CNH Fora da Caixinha — caixa, livro e tablet com simulado"
-            className="mb-2 w-full rounded-2xl object-cover" />
-          {mode === "signup" && (
+          {/* Uma imagem só por tela: cadastro = kit; login (acessar conta) = celulares */}
+          {mode === "signup" ? (
+            <img src="/kit-login.svg" alt="Kit CNH Fora da Caixinha — caixa, livro e tablet com simulado"
+              className="mb-2 w-full rounded-2xl object-cover" />
+          ) : (
             <div className="-mb-1">
               <CelularesCadastro pausado={campoFocado} />
             </div>
