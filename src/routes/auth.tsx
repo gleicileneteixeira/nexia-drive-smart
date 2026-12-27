@@ -13,6 +13,7 @@ import { formatCpf, cleanCpf, isValidCpf } from "@/lib/cpf";
 import { formatPhone, cleanPhone } from "@/lib/phone";
 import { triggerWebhook } from "@/services/webhookService";
 import { BRAZILIAN_STATES, isBrazilianUf } from "@/lib/brazilian-states";
+import { CelularesCadastro } from "@/components/CelularesCadastro";
 
 export const Route = createFileRoute("/auth")({
   component: AuthPage,
@@ -328,8 +329,15 @@ function AuthPage() {
       </Link>
 
       <div className="rounded-3xl border border-pink-100 bg-white p-5 shadow-[0_18px_45px_-20px_rgba(219,39,119,.45)] sm:p-7">
-        <img src="/kit-login.svg" alt="Kit CNH Fora da Caixinha — caixa, livro e tablet com simulado"
-          className="mb-4 aspect-[3/2] w-full rounded-2xl object-cover" />
+        {/* Uma imagem só por tela: cadastro = kit; login (acessar conta) = celulares */}
+        {mode === "signup" ? (
+          <img src="/kit-login.svg" alt="Kit CNH Fora da Caixinha — caixa, livro e tablet com simulado"
+            className="mb-4 aspect-[3/2] w-full rounded-2xl object-cover" />
+        ) : (
+          <div className="mb-2">
+            <CelularesCadastro />
+          </div>
+        )}
         <h1 className="text-center text-2xl font-display font-bold mb-1">
           {mode === "login" ? "Fazer Login" : "Criar conta"}
         </h1>
