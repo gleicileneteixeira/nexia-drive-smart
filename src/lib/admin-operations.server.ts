@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCpf } from "@/lib/cpf";
 import { inserirTransacaoPagamento } from "@/lib/metodo-pagamento";
-import { classificarLogin, estadoCodigo, podeEnviarCodigo, telefonesBatem, RESGATE_CODIGO_VALIDADE_MIN } from "@/lib/resgate-senha";
+import { classificarLogin, classificarIdentificadorResgate, estadoCodigo, podeEnviarCodigo, telefonesBatem, RESGATE_CODIGO_VALIDADE_MIN } from "@/lib/resgate-senha";
 
 function getAdminAuthHeader(): string | null {
   try {
@@ -1521,18 +1521,15 @@ export const resetPasswordWithIdentitySecure = createServerFn({ method: "POST" }
  * exibir na confirmação ("enviada para o final 1234").
  */
 export const requestPasswordResetWhatsApp = createServerFn({ method: "POST" })
-  .inputValidator((d: { email: string }) => d)
+  // Um dado só: e-mail OU WhatsApp. { email } antigo segue aceito.
+  .inputValidator((d: { identificador?: string; email?: string }) => d)
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const emailClean = cleanEmail(data.email);
-    if (!emailClean) throw new Error("Informe seu e-mail.");
-    const { data: profile } = await findProfileByEmailClean(
-      supabaseAdmin,
-      "id, email, display_name, cpf, phone",
-      emailClean
-    );
+    const identificador = (data.identificador ?? data.email ?? "").trim();
+    if (!identificador) throw new Error("Informe seu e-mail ou seu WhatsApp com DDD.");
+    const profile = await perfilParaResgate(supabaseAdmin, identificador);
     if (!profile) {
-      throw new Error("Não encontramos nenhuma conta com este e-mail.");
+      throw new Error("Não encontramos nenhuma conta com este e-mail ou WhatsApp.");
     }
     const temp = generateTempPassword(8);
     await applyTempPassword(
@@ -1620,14 +1617,15 @@ export const adminSendPasswordReset = createServerFn({ method: "POST" })
   });
 
 /**
- * Resgate de senha por código no WhatsApp cadastrado.
- * E-mail + WhatsApp precisam bater na MESMA conta, mas isso sozinho nunca
- * libera: só troca a senha quem digitar o código temporário recebido.
- * Resposta do pedido é genérica (não revela se o cadastro existe).
- * Requer a tabela password_rescue_codes (SQL separado, idempotente).
+ * Resgate de senha por código. A pessoa informa UM dado só — e-mail OU
+ * WhatsApp cadastrado, nunca os dois — e o código vai para o WhatsApp do
+ * cadastro (ou para o e-mail, se não houver WhatsApp ou o envio falhar).
+ * Saber o dado sozinho nunca libera: só troca a senha quem digitar o
+ * código recebido. Resposta do pedido é genérica (não revela se o
+ * cadastro existe). Requer a tabela password_rescue_codes.
  */
 const RESGATE_MSG_GENERICA =
-  "Se o e-mail e o WhatsApp conferirem com o cadastro, enviamos um código para o WhatsApp cadastrado. Ele vale por 10 minutos.";
+  "Se o e-mail ou o WhatsApp conferir com o cadastro, enviamos um código para o WhatsApp cadastrado (ou para o e-mail, se não houver WhatsApp). Ele vale por 10 minutos.";
 
 async function hashCodigoResgate(userId: string, codigo: string): Promise<string> {
   const bytes = new TextEncoder().encode(`${userId}:${codigo}`);
@@ -1640,16 +1638,73 @@ function gerarCodigoResgate(): string {
   return String(n).padStart(6, "0");
 }
 
-async function perfilParaResgate(supabaseAdmin: any, emailRaw: string, phoneRaw: string) {
-  const login = classificarLogin(emailRaw);
-  if (login.tipo !== "email") return null;
-  const { data: profile } = await findProfileByEmailClean(
-    supabaseAdmin,
-    "id, email, display_name, cpf, phone",
-    login.email,
-  );
-  if (!profile || !telefonesBatem((profile as any).phone, phoneRaw)) return null;
-  return profile;
+const COLUNAS_RESGATE = "id, email, display_name, cpf, phone";
+
+/**
+ * Acha a conta por UM dado só: e-mail OU WhatsApp.
+ * Telefone salvo pode estar formatado, com 55 ou sem o nono dígito: o
+ * padrão com % entre os dígitos casa qualquer máscara e a conferência
+ * final (telefonesBatem) tira falso positivo. Se o mesmo WhatsApp estiver
+ * em mais de uma conta, não escolhe no escuro: retorna null (resposta
+ * genérica) para nunca mandar código da conta errada.
+ */
+async function perfilParaResgate(supabaseAdmin: any, identificadorRaw: string) {
+  const id = classificarIdentificadorResgate(identificadorRaw);
+  if (id.tipo === "email") {
+    const { data: profile } = await findProfileByEmailClean(
+      supabaseAdmin,
+      COLUNAS_RESGATE,
+      id.email,
+    );
+    return profile ?? null;
+  }
+  if (id.tipo !== "telefone") return null;
+  const variantes = new Set([id.telefone]);
+  if (id.telefone.length === 11 && id.telefone[2] === "9") {
+    variantes.add(id.telefone.slice(0, 2) + id.telefone.slice(3));
+  }
+  if (id.telefone.length === 10) {
+    variantes.add(id.telefone.slice(0, 2) + "9" + id.telefone.slice(2));
+  }
+  const achados = new Map<string, any>();
+  for (const v of variantes) {
+    const padrao = "%" + v.split("").join("%") + "%";
+    const { data: rows } = await supabaseAdmin
+      .from("profiles")
+      .select(COLUNAS_RESGATE)
+      .ilike("phone", padrao)
+      .limit(20);
+    for (const row of rows ?? []) {
+      if (telefonesBatem((row as any).phone, id.telefone)) achados.set(row.id, row);
+    }
+  }
+  return achados.size === 1 ? [...achados.values()][0] : null;
+}
+
+/** E-mail com o código de resgate (quando não há WhatsApp ou ele falha). */
+async function sendRescueCodeEmail(
+  profile: { email: string; display_name: string | null },
+  codigo: string,
+): Promise<boolean> {
+  try {
+    const { sendEmail } = await import("@/lib/mail.server");
+    await sendEmail({
+      to: cleanEmail(profile.email),
+      subject: "Seu código para resgatar a senha — CNH Fora da Caixinha",
+      html: `
+      <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+        <h2 style="color: #db2777; margin-top: 0;">Resgatar senha — CNH Fora da Caixinha</h2>
+        <p>Olá, <strong>${profile.display_name || "Estudante"}</strong>!</p>
+        <p>Seu código para criar uma senha nova é:</p>
+        <p style="font-size: 28px; font-family: monospace; font-weight: bold; letter-spacing: 6px; text-align: center;">${codigo}</p>
+        <p style="color: #64748b; font-size: 12px;">Ele vale por ${RESGATE_CODIGO_VALIDADE_MIN} minutos. Não compartilhe com ninguém. Se você não pediu, ignore este e-mail.</p>
+      </div>`,
+    });
+    return true;
+  } catch (err) {
+    console.error("Falha ao enviar código de resgate por e-mail:", err instanceof Error ? err.message : err);
+    return false;
+  }
 }
 
 async function garantirTabelaResgate(supabaseAdmin: any) {
@@ -1662,11 +1717,15 @@ async function garantirTabelaResgate(supabaseAdmin: any) {
 }
 
 export const requestPasswordRescueCode = createServerFn({ method: "POST" })
-  .inputValidator((d: { email: string; phone: string }) => d)
+  // Um dado só: e-mail OU WhatsApp. { email, phone } antigo: usa o que vier.
+  .inputValidator((d: { identificador?: string; email?: string; phone?: string }) => d)
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await garantirTabelaResgate(supabaseAdmin);
-    const profile = await perfilParaResgate(supabaseAdmin, data.email, data.phone);
+    const profile = await perfilParaResgate(
+      supabaseAdmin,
+      data.identificador ?? data.email ?? data.phone ?? "",
+    );
     if (!profile) return { ok: true, message: RESGATE_MSG_GENERICA };
 
     const desde = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -1698,25 +1757,35 @@ export const requestPasswordRescueCode = createServerFn({ method: "POST" })
       .single();
     if (insertError) throw new Error("Não foi possível gerar o código agora. Tente novamente ou fale com o suporte.");
 
-    const { sendWhatsAppSequence } = await import("@/lib/viperconnect");
-    const envio = await sendWhatsAppSequence({
-      to: (profile as any).phone,
-      name: (profile as any).display_name || "aluno(a)",
-      delaySec: 0,
-      body:
-        `Olá {nome}! 🔑 Seu código para resgatar a senha da CNH Fora da Caixinha é: *${codigo}*\n` +
-        `Ele vale por ${RESGATE_CODIGO_VALIDADE_MIN} minutos. Não compartilhe com ninguém.\n` +
-        `Depois de criar a senha nova, seu login é: usuário = CPF ou e-mail cadastrado, senha = a que você criou.`,
-    });
-    if (!envio.sent) {
+    let enviado = false;
+    if ((profile as any).phone) {
+      const { sendWhatsAppSequence } = await import("@/lib/viperconnect");
+      const envio = await sendWhatsAppSequence({
+        to: (profile as any).phone,
+        name: (profile as any).display_name || "aluno(a)",
+        delaySec: 0,
+        body:
+          `Olá {nome}! 🔑 Seu código para resgatar a senha da CNH Fora da Caixinha é: *${codigo}*\n` +
+          `Ele vale por ${RESGATE_CODIGO_VALIDADE_MIN} minutos. Não compartilhe com ninguém.\n` +
+          `Depois de criar a senha nova, seu login é: usuário = CPF ou e-mail cadastrado, senha = a que você criou.`,
+      });
+      enviado = envio.sent;
+    }
+    if (!enviado && (profile as any).email) {
+      enviado = await sendRescueCodeEmail(
+        { email: (profile as any).email, display_name: (profile as any).display_name ?? null },
+        codigo,
+      );
+    }
+    if (!enviado) {
       await supabaseAdmin.from("password_rescue_codes").update({ used_at: new Date().toISOString() }).eq("id", row.id);
-      throw new Error("Não foi possível enviar o código pelo WhatsApp agora. Tente novamente em alguns minutos ou fale com o suporte.");
+      throw new Error("Não foi possível enviar o código agora. Tente novamente em alguns minutos ou fale com o suporte.");
     }
     return { ok: true, message: RESGATE_MSG_GENERICA };
   });
 
 export const confirmPasswordRescueCode = createServerFn({ method: "POST" })
-  .inputValidator((d: { email: string; phone: string; code: string; newPassword: string }) => {
+  .inputValidator((d: { identificador?: string; email?: string; phone?: string; code: string; newPassword: string }) => {
     if (!d.newPassword || d.newPassword.length < 6 || d.newPassword.length > 72) {
       throw new Error("A senha nova deve ter pelo menos 6 caracteres.");
     }
@@ -1726,7 +1795,10 @@ export const confirmPasswordRescueCode = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await garantirTabelaResgate(supabaseAdmin);
     const generico = "Código inválido ou vencido. Peça um novo código e tente de novo.";
-    const profile = await perfilParaResgate(supabaseAdmin, data.email, data.phone);
+    const profile = await perfilParaResgate(
+      supabaseAdmin,
+      data.identificador ?? data.email ?? data.phone ?? "",
+    );
     if (!profile) throw new Error(generico);
 
     const { data: row } = await supabaseAdmin

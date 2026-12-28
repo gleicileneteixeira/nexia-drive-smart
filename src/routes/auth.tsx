@@ -47,7 +47,8 @@ function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [forgotOpen, setForgotOpen] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState("");
+  // Um dado só: e-mail OU WhatsApp cadastrado (nunca os dois).
+  const [forgotIdentificador, setForgotIdentificador] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
   // Recuperação: confere e-mail+CPF+telefone, gera temporária e envia no WhatsApp
   const [forgotDone, setForgotDone] = useState<null | { channel: "whatsapp" | "email"; phoneTail: string }>(null);
@@ -302,16 +303,24 @@ function AuthPage() {
     }
   }
 
-  // Recuperação: informa só o e-mail; o sistema gera uma senha temporária
-  // e manda no WhatsApp do cadastro (ou e-mail, se o WhatsApp falhar).
-  // A pessoa entra com ela e troca no 1º acesso.
+  // Recuperação: informa e-mail OU WhatsApp (um só); o sistema gera uma
+  // senha temporária e manda no WhatsApp do cadastro (ou e-mail, se o
+  // WhatsApp falhar). A pessoa entra com ela e troca no 1º acesso.
   async function onForgot(e: React.FormEvent) {
     e.preventDefault();
+    const id = forgotIdentificador.trim();
+    const digitos = id.replace(/\D/g, "");
+    const ehEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id);
+    const ehTelefone = !id.includes("@") && digitos.length >= 10 && digitos.length <= 13;
+    if (!ehEmail && !ehTelefone) {
+      toast.error("Informe seu e-mail OU seu WhatsApp com DDD — só um dos dois.");
+      return;
+    }
     setForgotLoading(true);
     try {
       const { requestPasswordResetWhatsApp } = await import("@/lib/admin-operations.server");
       const res = await requestPasswordResetWhatsApp({
-        data: { email: forgotEmail },
+        data: { identificador: id },
       });
       setForgotDone({ channel: res.channel, phoneTail: res.phoneTail });
     } catch (err) {
@@ -457,7 +466,7 @@ function AuthPage() {
             <DialogDescription>
               {forgotDone
                 ? "Senha temporária gerada!"
-                : "Informe os dados do seu cadastro. Vamos mandar uma senha temporária no seu WhatsApp."}
+                : "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Vamos mandar uma senha temporária no seu WhatsApp."}
             </DialogDescription>
           </DialogHeader>
           {forgotDone ? (
@@ -489,9 +498,14 @@ function AuthPage() {
           ) : (
             <form onSubmit={onForgot} className="space-y-4">
               <div>
-                <Label htmlFor="forgotEmail">E-mail do cadastro</Label>
-                <Input id="forgotEmail" type="email" required
-                  value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
+                <Label htmlFor="forgotIdentificador">E-mail ou WhatsApp cadastrado</Label>
+                <Input id="forgotIdentificador" type="text" autoComplete="username" required
+                  placeholder="seuemail@exemplo.com ou (00) 90000-0000"
+                  value={forgotIdentificador}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setForgotIdentificador(/[a-z@]/i.test(v) ? v : formatPhone(cleanPhone(v)));
+                  }} />
               </div>
               <DialogFooter>
                 <Button type="submit" disabled={forgotLoading} className="w-full">

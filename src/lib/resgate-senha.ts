@@ -22,6 +22,32 @@ export function classificarLogin(raw: string | null | undefined): LoginInput {
   return cpf.length === 11 ? { tipo: "cpf", cpf } : { tipo: "invalido" };
 }
 
+export type IdentificadorResgate =
+  | { tipo: "email"; email: string }
+  | { tipo: "telefone"; telefone: string }
+  | { tipo: "invalido" };
+
+/**
+ * Resgate pede UM dado só: e-mail OU WhatsApp, nunca os dois.
+ * Com @ é e-mail; sem @, telefone com DDD (10/11 dígitos, aceita 55 na frente).
+ */
+export function classificarIdentificadorResgate(
+  raw: string | null | undefined,
+): IdentificadorResgate {
+  const input = (raw ?? "").trim().toLowerCase();
+  if (!input) return { tipo: "invalido" };
+  if (input.includes("@")) {
+    const login = classificarLogin(input);
+    return login.tipo === "email" ? { tipo: "email", email: login.email } : { tipo: "invalido" };
+  }
+  let d = input.replace(/\D/g, "");
+  if (d.startsWith("0")) d = d.slice(1);
+  if (d.startsWith("55") && d.length >= 12) d = d.slice(2);
+  return d.length === 10 || d.length === 11
+    ? { tipo: "telefone", telefone: d }
+    : { tipo: "invalido" };
+}
+
 export function somenteDigitos(raw: string | null | undefined): string {
   return (raw ?? "").replace(/\D/g, "");
 }

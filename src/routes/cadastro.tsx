@@ -82,8 +82,8 @@ function CadastroPage() {
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<"dados" | "codigo">("dados");
-  const [forgotEmail, setForgotEmail] = useState("");
-  const [forgotPhone, setForgotPhone] = useState("");
+  // Um dado só: e-mail OU WhatsApp cadastrado (nunca os dois).
+  const [forgotIdentificador, setForgotIdentificador] = useState("");
   const [forgotCode, setForgotCode] = useState("");
   const [forgotNewPassword, setForgotNewPassword] = useState("");
   const [forgotConfirmPassword, setForgotConfirmPassword] = useState("");
@@ -512,10 +512,18 @@ function CadastroPage() {
 
   async function onForgotRequestCode(e: React.FormEvent) {
     e.preventDefault();
+    const id = forgotIdentificador.trim();
+    const digitos = id.replace(/\D/g, "");
+    const ehEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id);
+    const ehTelefone = !id.includes("@") && digitos.length >= 10 && digitos.length <= 13;
+    if (!ehEmail && !ehTelefone) {
+      toast.error("Informe seu e-mail OU seu WhatsApp com DDD — só um dos dois.");
+      return;
+    }
     setForgotLoading(true);
     try {
       const { requestPasswordRescueCode } = await import("@/lib/admin-operations.server");
-      const res = await requestPasswordRescueCode({ data: { email: forgotEmail, phone: forgotPhone } });
+      const res = await requestPasswordRescueCode({ data: { identificador: id } });
       toast.success(res.message, { duration: 7000 });
       setForgotStep("codigo");
     } catch (err) {
@@ -539,13 +547,13 @@ function CadastroPage() {
     try {
       const { confirmPasswordRescueCode } = await import("@/lib/admin-operations.server");
       await confirmPasswordRescueCode({
-        data: { email: forgotEmail, phone: forgotPhone, code: forgotCode, newPassword: forgotNewPassword },
+        data: { identificador: forgotIdentificador.trim(), code: forgotCode, newPassword: forgotNewPassword },
       });
       toast.success("Senha trocada! Entre com seu CPF ou e-mail cadastrado + a senha que você acabou de criar.", { duration: 7000 });
       setForgotOpen(false);
       resetForgotState();
       setMode("login");
-      setEmail(forgotEmail);
+      if (forgotIdentificador.includes("@")) setEmail(forgotIdentificador.trim());
       setPassword("");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao trocar a senha.");
@@ -604,8 +612,7 @@ function CadastroPage() {
 
   function resetForgotState() {
     setForgotStep("dados");
-    setForgotEmail("");
-    setForgotPhone("");
+    setForgotIdentificador("");
     setForgotCode("");
     setForgotNewPassword("");
     setForgotConfirmPassword("");
@@ -809,38 +816,40 @@ function CadastroPage() {
             <DialogTitle>Resgatar minha senha</DialogTitle>
             <DialogDescription>
               {forgotStep === "dados"
-                ? "Informe o e-mail e o WhatsApp cadastrados. Se conferirem, enviamos um código para o WhatsApp cadastrado."
-                : "Digite o código que chegou no WhatsApp cadastrado e crie sua senha nova. O código vale por 10 minutos."}
+                ? "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Enviamos um código para o WhatsApp do cadastro (ou para o e-mail, se não houver WhatsApp)."
+                : "Digite o código que chegou e crie sua senha nova. O código vale por 10 minutos."}
             </DialogDescription>
           </DialogHeader>
 
           {forgotStep === "dados" ? (
             <form onSubmit={onForgotRequestCode} className="space-y-4">
               <div>
-                <Label htmlFor="forgotEmail">E-mail cadastrado</Label>
-                <Input id="forgotEmail" type="email" required placeholder="seuemail@exemplo.com"
-                  value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
-              </div>
-              <div>
-                <Label htmlFor="forgotPhone">WhatsApp cadastrado</Label>
-                <Input id="forgotPhone" type="tel" inputMode="tel" required placeholder="(00) 90000-0000" maxLength={15}
-                  value={formatPhone(forgotPhone)} onChange={(e) => setForgotPhone(cleanPhone(e.target.value))} />
+                <Label htmlFor="forgotIdentificador">E-mail ou WhatsApp cadastrado</Label>
+                <Input id="forgotIdentificador" type="text" autoComplete="username" required
+                  placeholder="seuemail@exemplo.com ou (00) 90000-0000"
+                  value={forgotIdentificador}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    // Só números = telefone: formata com DDD. Com letra/@ = e-mail.
+                    setForgotIdentificador(/[a-z@]/i.test(v) ? v : formatPhone(cleanPhone(v)));
+                  }} />
               </div>
               <p className="text-xs text-muted-foreground">
-                Só saber e-mail e WhatsApp não libera a conta: é preciso digitar o código enviado.
+                Preencha só um dos dois. Saber o e-mail ou o WhatsApp não libera a conta:
+                é preciso digitar o código enviado.
               </p>
               <DialogFooter className="gap-2 sm:gap-0">
                 <Button type="button" variant="outline" onClick={() => setForgotOpen(false)}>Cancelar</Button>
                 <Button type="submit" disabled={forgotLoading}>
                   {forgotLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Enviar código no WhatsApp
+                  Enviar código
                 </Button>
               </DialogFooter>
             </form>
           ) : (
             <form onSubmit={onForgotConfirmCode} className="space-y-4">
               <div>
-                <Label htmlFor="forgotCode">Código recebido no WhatsApp</Label>
+                <Label htmlFor="forgotCode">Código recebido</Label>
                 <Input id="forgotCode" type="text" inputMode="numeric" autoComplete="one-time-code" required
                   placeholder="000000" maxLength={6} className="text-center text-lg tracking-[0.4em]"
                   value={forgotCode} onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
