@@ -81,12 +81,9 @@ function CadastroPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [forgotOpen, setForgotOpen] = useState(false);
-  const [forgotStep, setForgotStep] = useState<"dados" | "codigo">("dados");
+  const [forgotDone, setForgotDone] = useState<null | { message: string }>(null);
   // Um dado só: e-mail OU WhatsApp cadastrado (nunca os dois).
   const [forgotIdentificador, setForgotIdentificador] = useState("");
-  const [forgotCode, setForgotCode] = useState("");
-  const [forgotNewPassword, setForgotNewPassword] = useState("");
-  const [forgotConfirmPassword, setForgotConfirmPassword] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
   const [legacyUserModal, setLegacyUserModal] = useState(false);
   const [legacyEmail, setLegacyEmail] = useState("");
@@ -510,7 +507,7 @@ function CadastroPage() {
     }
   }
 
-  async function onForgotRequestCode(e: React.FormEvent) {
+  async function onForgotRequestTemporaryPassword(e: React.FormEvent) {
     e.preventDefault();
     const id = forgotIdentificador.trim();
     const digitos = id.replace(/\D/g, "");
@@ -522,41 +519,11 @@ function CadastroPage() {
     }
     setForgotLoading(true);
     try {
-      const { requestPasswordRescueCode } = await import("@/lib/admin-operations.server");
-      const res = await requestPasswordRescueCode({ data: { identificador: id } });
-      toast.success(res.message, { duration: 7000 });
-      setForgotStep("codigo");
+      const { requestPasswordResetWhatsApp } = await import("@/lib/admin-operations.server");
+      const res = await requestPasswordResetWhatsApp({ data: { identificador: id } });
+      setForgotDone({ message: res.message });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao enviar o código.");
-    } finally {
-      setForgotLoading(false);
-    }
-  }
-
-  async function onForgotConfirmCode(e: React.FormEvent) {
-    e.preventDefault();
-    if (forgotNewPassword !== forgotConfirmPassword) {
-      toast.error("As senhas não coincidem.");
-      return;
-    }
-    if (forgotNewPassword.length < 6) {
-      toast.error("A senha nova deve ter pelo menos 6 caracteres.");
-      return;
-    }
-    setForgotLoading(true);
-    try {
-      const { confirmPasswordRescueCode } = await import("@/lib/admin-operations.server");
-      await confirmPasswordRescueCode({
-        data: { identificador: forgotIdentificador.trim(), code: forgotCode, newPassword: forgotNewPassword },
-      });
-      toast.success("Senha trocada! Entre com seu CPF ou e-mail cadastrado + a senha que você acabou de criar.", { duration: 7000 });
-      setForgotOpen(false);
-      resetForgotState();
-      setMode("login");
-      if (forgotIdentificador.includes("@")) setEmail(forgotIdentificador.trim());
-      setPassword("");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao trocar a senha.");
+      toast.error(err instanceof Error ? err.message : "Erro ao enviar a senha provisória.");
     } finally {
       setForgotLoading(false);
     }
@@ -611,11 +578,8 @@ function CadastroPage() {
   }
 
   function resetForgotState() {
-    setForgotStep("dados");
+    setForgotDone(null);
     setForgotIdentificador("");
-    setForgotCode("");
-    setForgotNewPassword("");
-    setForgotConfirmPassword("");
   }
 
   return (
@@ -815,14 +779,25 @@ function CadastroPage() {
           <DialogHeader>
             <DialogTitle>Resgatar minha senha</DialogTitle>
             <DialogDescription>
-              {forgotStep === "dados"
-                ? "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Enviamos um código para o WhatsApp do cadastro (ou para o e-mail, se não houver WhatsApp)."
-                : "Digite o código que chegou e crie sua senha nova. O código vale por 10 minutos."}
+              {forgotDone
+                ? "Senha provisória solicitada"
+                : "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Vamos mandar uma senha provisória, sem prazo de validade, para o WhatsApp do cadastro."}
             </DialogDescription>
           </DialogHeader>
 
-          {forgotStep === "dados" ? (
-            <form onSubmit={onForgotRequestCode} className="space-y-4">
+          {forgotDone ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+                📲 <strong>{forgotDone.message}</strong>
+              </div>
+              <DialogFooter>
+                <Button type="button" className="w-full" onClick={() => { setForgotOpen(false); resetForgotState(); setMode("login"); }}>
+                  Entendi, ir para o login
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={onForgotRequestTemporaryPassword} className="space-y-4">
               <div>
                 <Label htmlFor="forgotIdentificador">E-mail ou WhatsApp cadastrado</Label>
                 <Input id="forgotIdentificador" type="text" autoComplete="username" required
@@ -830,51 +805,18 @@ function CadastroPage() {
                   value={forgotIdentificador}
                   onChange={(e) => {
                     const v = e.target.value;
-                    // Só números = telefone: formata com DDD. Com letra/@ = e-mail.
                     setForgotIdentificador(/[a-z@]/i.test(v) ? v : formatPhone(cleanPhone(v)));
                   }} />
               </div>
               <p className="text-xs text-muted-foreground">
-                Preencha só um dos dois. Saber o e-mail ou o WhatsApp não libera a conta:
-                é preciso digitar o código enviado.
+                A senha provisória não tem prazo de validade. Entre com ela usando seu e-mail ou CPF;
+                no primeiro login, o sistema pede para você criar sua senha definitiva.
               </p>
               <DialogFooter className="gap-2 sm:gap-0">
                 <Button type="button" variant="outline" onClick={() => setForgotOpen(false)}>Cancelar</Button>
                 <Button type="submit" disabled={forgotLoading}>
                   {forgotLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Enviar código
-                </Button>
-              </DialogFooter>
-            </form>
-          ) : (
-            <form onSubmit={onForgotConfirmCode} className="space-y-4">
-              <div>
-                <Label htmlFor="forgotCode">Código recebido</Label>
-                <Input id="forgotCode" type="text" inputMode="numeric" autoComplete="one-time-code" required
-                  placeholder="000000" maxLength={6} className="text-center text-lg tracking-[0.4em]"
-                  value={forgotCode} onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
-              </div>
-              <div>
-                <Label htmlFor="forgotNewPassword">Senha nova</Label>
-                <Input id="forgotNewPassword" type="password" required placeholder="Mínimo 6 caracteres"
-                  value={forgotNewPassword} onChange={(e) => setForgotNewPassword(e.target.value)} />
-              </div>
-              <div>
-                <Label htmlFor="forgotConfirmPassword">Repita a senha nova</Label>
-                <Input id="forgotConfirmPassword" type="password" required placeholder="Repita a senha nova"
-                  value={forgotConfirmPassword} onChange={(e) => setForgotConfirmPassword(e.target.value)} />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Depois, seu login é: usuário = CPF ou e-mail cadastrado, senha = a que você criou aqui.
-              </p>
-              <DialogFooter className="gap-2 sm:gap-0">
-                <Button type="button" variant="outline" disabled={forgotLoading}
-                  onClick={() => { setForgotStep("dados"); setForgotCode(""); }}>
-                  Pedir outro código
-                </Button>
-                <Button type="submit" disabled={forgotLoading}>
-                  {forgotLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Trocar minha senha
+                  Enviar senha provisória
                 </Button>
               </DialogFooter>
             </form>
