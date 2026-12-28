@@ -1,5 +1,3 @@
-export const RESGATE_CODIGO_VALIDADE_MIN = 10;
-export const RESGATE_MAX_TENTATIVAS = 5;
 export const RESGATE_MAX_ENVIOS_HORA = 3;
 export const RESGATE_COOLDOWN_SEG = 60;
 
@@ -69,20 +67,7 @@ export function telefonesBatem(a: string | null | undefined, b: string | null | 
   return false;
 }
 
-export type EstadoCodigo = "ok" | "expirado" | "bloqueado" | "usado" | "ausente";
-
-export function estadoCodigo(
-  row: { expires_at: string; attempts: number; used_at: string | null } | null | undefined,
-  agora = new Date(),
-): EstadoCodigo {
-  if (!row) return "ausente";
-  if (row.used_at) return "usado";
-  if (row.attempts >= RESGATE_MAX_TENTATIVAS) return "bloqueado";
-  if (new Date(row.expires_at).getTime() <= agora.getTime()) return "expirado";
-  return "ok";
-}
-
-export function podeEnviarCodigo(enviosUltimaHora: Date[], agora = new Date()): boolean {
+export function podeEnviarResgate(enviosUltimaHora: Date[], agora = new Date()): boolean {
   if (enviosUltimaHora.length >= RESGATE_MAX_ENVIOS_HORA) return false;
   const ultimo = enviosUltimaHora[0];
   return !ultimo || agora.getTime() - ultimo.getTime() >= RESGATE_COOLDOWN_SEG * 1000;

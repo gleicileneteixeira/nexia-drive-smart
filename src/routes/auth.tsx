@@ -51,7 +51,7 @@ function AuthPage() {
   const [forgotIdentificador, setForgotIdentificador] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
   // Recuperação: confere e-mail+CPF+telefone, gera temporária e envia no WhatsApp
-  const [forgotDone, setForgotDone] = useState<null | { channel: "whatsapp" | "email"; phoneTail: string }>(null);
+  const [forgotDone, setForgotDone] = useState<null | { message: string }>(null);
   const [legacyUserModal, setLegacyUserModal] = useState(false);
   const [legacyEmail, setLegacyEmail] = useState("");
   const [legacyPassword, setLegacyPassword] = useState("");
@@ -322,7 +322,7 @@ function AuthPage() {
       const res = await requestPasswordResetWhatsApp({
         data: { identificador: id },
       });
-      setForgotDone({ channel: res.channel, phoneTail: res.phoneTail });
+      setForgotDone({ message: res.message });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao verificar dados.");
     } finally {
@@ -465,22 +465,14 @@ function AuthPage() {
             <DialogTitle>Recuperar senha</DialogTitle>
             <DialogDescription>
               {forgotDone
-                ? "Senha temporária gerada!"
-                : "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Vamos mandar uma senha temporária no seu WhatsApp."}
+                ? "Senha provisória solicitada"
+                : "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Vamos mandar uma senha provisória, sem prazo de validade, para o WhatsApp do cadastro."}
             </DialogDescription>
           </DialogHeader>
           {forgotDone ? (
             <div className="space-y-4">
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
-                {forgotDone.channel === "whatsapp" ? (
-                  <>
-                    📲 <strong>Foi enviada uma nova senha para o telefone cadastrado final {forgotDone.phoneTail || "••••"}!</strong> Entre com ela e crie uma nova senha em seguida.
-                  </>
-                ) : (
-                  <>
-                    📧 <strong>Confira seu e-mail!</strong> Não foi possível mandar no WhatsApp, então enviamos sua senha temporária para o e-mail do cadastro. Entre com ela e crie uma nova senha em seguida.
-                  </>
-                )}
+                📲 <strong>{forgotDone.message}</strong>
               </div>
               <DialogFooter>
                 <Button
@@ -510,7 +502,7 @@ function AuthPage() {
               <DialogFooter>
                 <Button type="submit" disabled={forgotLoading} className="w-full">
                   {forgotLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Enviar senha no meu WhatsApp
+                  Enviar senha provisória
                 </Button>
               </DialogFooter>
             </form>
