@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Loader2, Lock, LogOut } from "lucide-react";
-import { formatCpf, isValidCpf } from "@/lib/cpf";
+import { cleanCpf, formatCpf, isValidCpf } from "@/lib/cpf";
 
 type Employment =
   | "carteira_assinada"
@@ -250,7 +250,7 @@ export function ProfilePrompt() {
               inputMode="numeric"
               maxLength={14}
               value={formatCpf(cpf)}
-              onChange={(e) => setCpf(e.target.value)}
+              onChange={(e) => setCpf(cleanCpf(e.target.value))}
               placeholder="000.000.000-00"
               className={missingCpf ? "border-warning" : ""}
             />

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff, User, ArrowLeft } from "lucide-react";
-import { formatCpf, cleanCpf, isValidCpf } from "@/lib/cpf";
+import { formatCpf, cleanCpf, formatCpfOuEmailLogin, isValidCpf } from "@/lib/cpf";
 import { formatPhone, cleanPhone } from "@/lib/phone";
 import { triggerWebhook } from "@/services/webhookService";
 import { BRAZILIAN_STATES, isBrazilianUf } from "@/lib/brazilian-states";
@@ -419,8 +419,8 @@ function AuthPage() {
           <div>
             <Label htmlFor="email">{mode === "signup" ? "E-mail *" : "CPF ou E-mail *"}</Label>
             <Input id="email" type={mode === "signup" ? "email" : "text"} required autoComplete="email"
-              placeholder={mode === "signup" ? "seuemail@exemplo.com" : "CPF ou seu e-mail"}
-              value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 text-base" />
+              placeholder={mode === "signup" ? "seuemail@exemplo.com" : "000.000.000-00 ou seuemail@exemplo.com"}
+              value={email} onChange={(e) => setEmail(mode === "login" ? formatCpfOuEmailLogin(e.target.value) : e.target.value)} className="h-12 text-base" />
           </div>
           <div>
             <Label htmlFor="password">Senha *</Label>
@@ -466,7 +466,7 @@ function AuthPage() {
             <DialogDescription>
               {forgotDone
                 ? "Senha provisória solicitada"
-                : "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Vamos mandar uma senha provisória, sem prazo de validade, para o WhatsApp do cadastro."}
+                : "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Vamos mandar uma senha provisória para o WhatsApp do cadastro."}
             </DialogDescription>
           </DialogHeader>
           {forgotDone ? (
@@ -499,6 +499,10 @@ function AuthPage() {
                     setForgotIdentificador(/[a-z@]/i.test(v) ? v : formatPhone(cleanPhone(v)));
                   }} />
               </div>
+              <p className="text-xs text-muted-foreground">
+                Entre com a senha provisória usando seu e-mail ou CPF e redefina sua senha.
+                Não compartilhe esta senha.
+              </p>
               <DialogFooter>
                 <Button type="submit" disabled={forgotLoading} className="w-full">
                   {forgotLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
