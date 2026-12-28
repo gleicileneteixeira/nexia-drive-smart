@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff, User, LogIn, ArrowLeft, Sparkles } from "lucide-react";
 import { formatPhone, cleanPhone } from "@/lib/phone";
+import { formatCpfOuEmailLogin } from "@/lib/cpf";
 import { useAuth } from "@/hooks/use-auth";
 import { isProfileExpired } from "@/lib/subscription";
 import { triggerWebhook } from "@/services/webhookService";
@@ -677,7 +678,7 @@ function CadastroPage() {
               required 
               placeholder={mode === "signup" ? "seuemail@exemplo.com" : "000.000.000-00 ou seuemail@exemplo.com"}
               value={email} 
-              onChange={(e) => setEmail(e.target.value)} 
+              onChange={(e) => setEmail(mode === "login" ? formatCpfOuEmailLogin(e.target.value) : e.target.value)} 
               className="bg-background/40 border-border/30"
             />
           </div>
@@ -781,7 +782,7 @@ function CadastroPage() {
             <DialogDescription>
               {forgotDone
                 ? "Senha provisória solicitada"
-                : "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Vamos mandar uma senha provisória, sem prazo de validade, para o WhatsApp do cadastro."}
+                : "Informe seu e-mail OU seu WhatsApp cadastrado — só um dos dois. Vamos mandar uma senha provisória para o WhatsApp do cadastro."}
             </DialogDescription>
           </DialogHeader>
 
@@ -809,8 +810,8 @@ function CadastroPage() {
                   }} />
               </div>
               <p className="text-xs text-muted-foreground">
-                A senha provisória não tem prazo de validade. Entre com ela usando seu e-mail ou CPF;
-                no primeiro login, o sistema pede para você criar sua senha definitiva.
+                Entre com a senha provisória usando seu e-mail ou CPF e redefina sua senha.
+                Não compartilhe esta senha.
               </p>
               <DialogFooter className="gap-2 sm:gap-0">
                 <Button type="button" variant="outline" onClick={() => setForgotOpen(false)}>Cancelar</Button>

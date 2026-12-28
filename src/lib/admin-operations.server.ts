@@ -1226,7 +1226,7 @@ export const requestPasswordResetSecure = createServerFn({ method: "POST" })
     return { success: true };
   });
 
-/** Gera senha provisória forte, sem validade, com aleatoriedade criptográfica. */
+/** Gera senha provisória forte com aleatoriedade criptográfica. */
 function generateTempPassword(len = 12): string {
   const chars = "ABCDEFGHJKLMNOPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
   const limite = Math.floor(256 / chars.length) * chars.length;
@@ -1339,14 +1339,14 @@ async function sendTempPasswordEmail(
         <h2 style="color: #2563eb; margin-top: 0;">Recuperação de Senha — CNH Fora da Caixinha</h2>
         <p>Olá, <strong>${profile.display_name || "Estudante"}</strong>! Tudo bem?</p>
         <p>Recebemos uma solicitação de redefinição de senha para sua conta.</p>
-        <p>Segue sua senha provisória. Ela não tem prazo de validade:</p>
+        <p>Segue sua senha provisória:</p>
         <div style="background: #f1f5f9; padding: 12px; font-size: 14px; border-radius: 6px; margin: 18px 0; border: 1px dashed #cbd5e1; color: #0f172a;">
           <p style="margin: 4px 0;">👤 <strong>Usuário:</strong> ${loginEmail}${profile.cpf ? ` ou seu CPF (${formatCpf(profile.cpf.replace(/\D/g, ""))})` : " ou seu CPF cadastrado"}</p>
           <p style="margin: 4px 0; font-size: 18px; font-family: monospace; font-weight: bold; letter-spacing: 1px;">🔒 Senha provisória: ${tempPassword}</p>
         </div>
-        <p style="color: #64748b; font-size: 12px;">💡 Entre com a senha provisória. No primeiro login, o sistema vai pedir para você criar sua senha definitiva.</p>
+        <p style="color: #64748b; font-size: 12px;">💡 Entre com a senha provisória e redefina sua senha. Não compartilhe esta senha.</p>
         <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-        <p style="font-size: 11px; color: #94a3b8; margin-bottom: 0;">Se você não solicitou essa alteração, fale com o suporte. Não compartilhe esta senha.</p>
+        <p style="font-size: 11px; color: #94a3b8; margin-bottom: 0;">Se você não solicitou essa alteração, fale com o suporte.</p>
       </div>
     `;
 
@@ -1357,7 +1357,7 @@ async function sendTempPasswordEmail(
     });
 }
 
-/** WhatsApp com a senha provisória (sem validade). Retorna se enviou. */
+/** WhatsApp com a senha provisória. Retorna se enviou. */
 async function sendTempPasswordWhatsApp(
   profile: { phone: string | null; display_name: string | null; email?: string | null; cpf?: string | null },
   temp: string,
@@ -1383,8 +1383,8 @@ async function sendTempPasswordWhatsApp(
         `Segue sua senha provisória da CNH Fora da Caixinha:\n\n` +
         `👤 Usuário: ${usuario}\n` +
         `🔒 Senha provisória: *${temp}*\n\n` +
-        `Ela não tem prazo de validade. Entre com ela e, no primeiro login, crie sua senha definitiva.\n` +
-        `Não compartilhe esta senha com ninguém.`,
+        `Entre com ela e redefina sua senha.\n` +
+        `Não compartilhe esta senha.`,
     });
     return r.sent;
   } catch (err) {
@@ -1538,7 +1538,7 @@ export const resetPasswordWithIdentitySecure = createServerFn({ method: "POST" }
 
 /**
  * Autoatendimento — desenho original: informa e-mail OU WhatsApp (um só),
- * o sistema gera uma senha provisória SEM validade, grava como senha atual,
+ * o sistema gera uma senha provisória, grava como senha atual,
  * marca needs_new_password e envia ao WhatsApp do cadastro (e-mail só se o
  * WhatsApp não existir/falhar). Ao entrar com ela, RequireAuth leva para
  * criar a senha definitiva. Resposta genérica: não revela se a conta existe.
@@ -1546,7 +1546,7 @@ export const resetPasswordWithIdentitySecure = createServerFn({ method: "POST" }
  * (máx. 3 pedidos/hora, 60s entre pedidos); nenhum código é enviado.
  */
 const RESGATE_MSG_GENERICA =
-  "Se o e-mail ou o WhatsApp conferir com o cadastro, enviamos uma senha provisória para o WhatsApp cadastrado (ou para o e-mail, se não houver WhatsApp). Ela não tem prazo de validade: entre com ela e crie sua senha definitiva no primeiro login.";
+  "Se o e-mail ou o WhatsApp conferir com o cadastro, enviamos uma senha provisória para o WhatsApp cadastrado (ou para o e-mail, se não houver WhatsApp). Entre com ela e redefina sua senha. Não compartilhe esta senha.";
 
 export const requestPasswordResetWhatsApp = createServerFn({ method: "POST" })
   .inputValidator((d: { identificador?: string; email?: string; phone?: string }) => d)

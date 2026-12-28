@@ -10,6 +10,16 @@ export function formatCpf(value: string): string {
     .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
 }
 
+/**
+ * Campo de login CPF ou e-mail: enquanto a pessoa digita só números
+ * (pontos, traço e espaços são ignorados), mostra a máscara do CPF.
+ * Se aparecer letra ou @, preserva o texto como e-mail.
+ */
+export function formatCpfOuEmailLogin(value: string): string {
+  if (/[A-Za-z@]/.test(value)) return value;
+  return formatCpf(value);
+}
+
 export function isValidCpf(value: string): boolean {
   const cpf = cleanCpf(value);
   if (cpf.length !== 11) return false;

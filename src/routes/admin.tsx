@@ -32,6 +32,7 @@ import { AdminMigPreview } from "@/components/AdminMigPreview";
 import { AdminMaisErradas } from "@/components/AdminMaisErradas";
 import { AdminOferta24h } from "@/components/AdminOferta24h";
 import { comoConheceuLabel } from "@/lib/perfil";
+import { cleanCpf, formatCpf } from "@/lib/cpf";
 import { AdminWhatsAppFila } from "@/components/AdminWhatsAppFila";
 import { AdminFluxosPotentes } from "@/components/AdminFluxosPotentes";
 import { AdminAfiliadas } from "@/components/AdminAfiliadas";
@@ -1789,7 +1790,7 @@ function EditUserModal({ user, onClose, onSaved }: { user: ProfileRow; onClose: 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs">CPF</Label>
-              <Input value={cpf} onChange={(e) => setCpf(e.target.value)} placeholder="00000000000" />
+              <Input value={formatCpf(cpf)} onChange={(e) => setCpf(cleanCpf(e.target.value))} inputMode="numeric" maxLength={14} placeholder="000.000.000-00" />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Telefone</Label>

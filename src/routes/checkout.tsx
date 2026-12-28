@@ -15,6 +15,7 @@ import { InstalarAppPrimeiroAcesso } from "@/components/InstalarAppPopup";
 import { trackSite } from "@/lib/track-site";
 import { refAfiliadaAtual } from "@/lib/afiliadas-client";
 import { parseConfig, CONFIG_PADRAO, dentroDaJanela, inicioJanelaOferta, relogioReiniciaAoAceitar, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
+import { formatCpf } from "@/lib/cpf";
 
 // Símbolo do Pix (losango verde-água oficial), par do ícone de cartão.
 function PixIcon({ className = "h-4 w-4" }: { className?: string }) {
@@ -858,6 +859,7 @@ function CheckoutPage() {
                     if (key === "number") v = v.replace(/\D/g, "").slice(0, 19).replace(/(\d{4})(?=\d)/g, "$1 ");
                     else if (key === "expiry") { const d = v.replace(/\D/g, "").slice(0, 4); v = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; }
                     else if (key === "cvv") v = v.replace(/\D/g, "").slice(0, 4);
+                    else if (key === "cpf") v = formatCpf(v);
                     else if (key === "state") v = v.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase();
                     else if (key === "zipcode") v = v.replace(/\D/g, "").slice(0, 8);
                     setCard((c) => ({ ...c, [key]: v }));
