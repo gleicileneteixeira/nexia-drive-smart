@@ -1,0 +1,31 @@
+{
+  "_comentario": "Modelo para o Bubblewrap (bubblewrap init gera o dele; conferir campo a campo). Pacote e chave sao para sempre: confirmar com a Gleice antes de gerar/assinar.",
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "appVersionCode": 1,
+  "appVersionName": "1.0",
+  "backgroundColor": "#0D0A1F",
+  "display": "standalone",
+  "enableNotifications": false,
+  "enableSiteSettingsShortcut": true,
+  "fallbackType": "customtabs",
+  "features": {},
+  "fullScopeUrl": "https://cnhforadacaixinha.vercel.app/",
+  "host": "cnhforadacaixinha.vercel.app",
+  "iconUrl": "https://cnhforadacaixinha.vercel.app/api/icons/icon-512.png",
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "launcherName": "Minha Primeira Habilitação",
+  "maskableIconUrl": "https://cnhforadacaixinha.vercel.app/api/icons/icon-maskable-512.png",
+  "name": "Minha Primeira Habilitação",
+  "navigationColor": "#0D0A1F",
+  "orientation": "any",
+  "packageId": "br.com.cnhforadacaixinha.app",
+  "signingKey": {
+    "alias": "cnh-fora-da-caixinha",
+    "path": "FORA-DO-REPO/cofre/android.keystore"
+  },
+  "startUrl": "/?source=twa&casca=1",
+  "themeColor": "#17102E"
+}

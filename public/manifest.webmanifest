@@ -1,27 +1,45 @@
 {
-  "background_color": "#0d0a1f",
+  "name": "Kit Minha Primeira Habilitação — CNH Fora da Caixinha",
+  "short_name": "Minha Primeira Habilitação",
   "description": "Entenda a prova. Passe de primeira. Simulado com mais de 2.000 questões, psicotécnico e prova teórica da primeira habilitação.",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0a1f",
+  "theme_color": "#17102e",
+  "lang": "pt-BR",
   "icons": [
     {
-      "src": "/icons/icon.svg?v=20261226-favicon-inteira",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/api/icons/icon-512.png",
+      "type": "image/png"
     },
     {
-      "src": "/icons/icon-maskable.svg?v=20261226-favicon-inteira",
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/api/icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/api/icons/icon-maskable-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "maskable"
+      "src": "/icons/icon.svg?v=20261226-favicon-inteira",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "/icons/icon-maskable.svg?v=20261226-favicon-inteira",
+      "type": "image/svg+xml"
     }
-  ],
-  "id": "/",
-  "lang": "pt-BR",
-  "name": "Kit Minha Primeira Habilitação — CNH Fora da Caixinha",
-  "orientation": "any",
-  "scope": "/",
-  "short_name": "Minha Primeira Habilitação",
-  "start_url": "/?source=pwa",
-  "theme_color": "#17102e"
+  ]
 }
