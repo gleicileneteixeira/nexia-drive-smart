@@ -218,6 +218,11 @@ function useAuthInternal() {
     setUser(null);
     setProfile(null);
     setIsAdmin(false);
+    // Sair do aplicativo volta para a landing page ("/"), nunca para o
+    // cadastro/login. replace: o botão voltar não reabre a tela protegida.
+    if (typeof window !== "undefined" && window.location.pathname !== "/") {
+      window.location.replace("/");
+    }
   }
 
   async function refreshProfile() {
