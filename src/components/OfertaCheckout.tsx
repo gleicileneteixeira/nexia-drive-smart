@@ -49,11 +49,15 @@ function PilulasKit({ escuro = true }: { escuro?: boolean }) {
   );
 }
 
-export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, onPagar, relogioReinicia = false, onJanelaExpirar, modo }: {
+export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, onPagar, relogioReinicia = false, onJanelaExpirar, modo, descontoRevelado = true }: {
   cfg: ConfigOferta; cadastroEm: string; loading: boolean;
   // Modo de cobrança do Admin: 1 kit sempre renovando, 2 compra
   // individual (psicotécnico ou teórico + liberados no pagamento).
   modo?: ModoCobranca;
+  // Fluxo original da caixinha: false = só o valor cheio no topo;
+  // true (clicou em Abrir e estourou) = desconto + gerar
+  // pagamento logo abaixo do valor, detalhes abaixo.
+  descontoRevelado?: boolean;
   // Oferta 3 desligada: expirou, volta para ela aceitar de novo e
   // o relógio de 3h reinicia (nunca cai no pedido separado).
   relogioReinicia?: boolean; onJanelaExpirar?: () => void;
@@ -207,6 +211,21 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
             {materialEfetivo && <p className="flex justify-between gap-2"><span className="min-w-0 break-words">📚 Material de apoio</span><b className="whitespace-nowrap">{fmt(cfg.adicionais.material.preco ?? 14.9)}</b></p>}
             <p className="flex flex-wrap justify-between gap-x-2 gap-y-1 border-t border-white/15 pt-2 text-xl font-black"><span>{kit39Sel ? "Kit completo — você vai pagar" : "Você vai pagar"}</span><span className="text-pink-500 whitespace-nowrap">{fmt(kit39Sel ? cfg.precoKitSegundaTela : totalSel)}</span></p>
           </div>
+          {/* Gerar pagamento logo abaixo do valor (topo), grudado
+              ao rolar: ninguém precisa descer até o fim da tela.
+              O kit de R$ 39,90 e os detalhes ficam abaixo. */}
+          <div className="sticky bottom-24 lg:bottom-4 z-20 space-y-2 rounded-3xl border border-pink-500/40 bg-[#17102e]/95 backdrop-blur p-2 shadow-[0_18px_40px_-16px_rgba(236,72,153,0.65)]">
+            <Button disabled={loading} onClick={() => onPagar(kit39Sel ? ["kit39"] : itensSel, "", kit39Sel ? cfg.precoKitSegundaTela : totalSel, "pix")}
+              className="w-full min-h-14 h-auto py-3 whitespace-normal leading-snug rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
+              {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><PixIcon className="h-5 w-5 mr-2 shrink-0" /> Gerar QR Code no Pix — {fmt(kit39Sel ? cfg.precoKitSegundaTela : totalSel)}</>}
+            </Button>
+            {cardEnabled && (
+              <Button type="button" disabled={loading} onClick={() => onPagar(kit39Sel ? ["kit39"] : itensSel, "", kit39Sel ? cfg.precoKitSegundaTela : totalSel, "cartao")}
+                className="w-full min-h-11 h-auto py-2 whitespace-normal leading-snug rounded-2xl font-extrabold text-sm bg-transparent border border-pink-500/60 text-pink-300 hover:bg-pink-500/10 cursor-pointer">
+                <CreditCard className="h-4 w-4 mr-2" /> Pagar {fmt(kit39Sel ? cfg.precoKitSegundaTela : totalSel)} em 1x no cartão
+              </Button>
+            )}
+          </div>
           {/* Kit completo R$ 39,90 embaixo (HTML aprovado): caixinha
               pequenininha balançando na beirada, selo de desconto
               verdadeiro, sem falar que perdeu a oferta. Ou continua
@@ -235,21 +254,38 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
               {kit39Sel ? "✓ Kit completo escolhido" : "Quero meu kit completo"}
             </span>
           </button>
-          <Button disabled={loading} onClick={() => onPagar(kit39Sel ? ["kit39"] : itensSel, "", kit39Sel ? cfg.precoKitSegundaTela : totalSel, "pix")}
-            className="w-full min-h-14 h-auto py-3 whitespace-normal leading-snug rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
-            {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><PixIcon className="h-5 w-5 mr-2 shrink-0" /> Gerar Pix — {fmt(kit39Sel ? cfg.precoKitSegundaTela : totalSel)}</>}
-          </Button>
-          {cardEnabled && (
-            <Button type="button" disabled={loading} onClick={() => onPagar(kit39Sel ? ["kit39"] : itensSel, "", kit39Sel ? cfg.precoKitSegundaTela : totalSel, "cartao")}
-              className="w-full min-h-12 h-auto py-2.5 whitespace-normal leading-snug rounded-2xl font-extrabold text-sm bg-transparent border border-pink-500/60 text-pink-400 hover:bg-pink-500/10 cursor-pointer">
-              <CreditCard className="h-4 w-4 mr-2" /> Pagar {fmt(kit39Sel ? cfg.precoKitSegundaTela : totalSel)} em 1x no cartão de crédito
-            </Button>
-          )}
           <p className="text-center text-xs text-white/70">Acesso imediato • Compra 100% segura • Sem mensalidade</p>
         </div>
       </div>
     );
   }
+
+  // Antes de abrir a caixinha: só o valor cheio no topo, sem
+  // desconto e sem botão de pagamento (fluxo original).
+  if ((modo !== 2 || kitLive) && !descontoRevelado) return (
+    <div className="w-full max-w-md mx-auto">
+      <style>{ESTILO_CAIXINHA}</style>
+      <section aria-label="Kit completo, valor cheio"
+        className="relative overflow-hidden rounded-3xl bg-[#161016] text-white p-5 shadow-[0_18px_40px_-18px_rgba(196,14,99,.55)]">
+        <div className="pointer-events-none absolute -top-28 -right-20 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(236,28,124,.55),transparent_65%)]" aria-hidden="true" />
+        <div className="relative space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xl font-extrabold">Kit Completo</p>
+              <p className="mt-0.5 text-sm font-semibold text-[#e9c9da]">Tudo da plataforma, junto, num preço só</p>
+            </div>
+            <span className="shrink-0 rotate-3 rounded-full bg-[#ffc61a] px-3 py-1.5 text-sm font-extrabold text-[#161016]">Oferta especial</span>
+          </div>
+          <p className="flex flex-wrap items-baseline gap-2.5">
+            <span className="text-5xl font-black leading-none whitespace-nowrap"><small className="text-[.45em]">R$</small> {separadoTotal.toFixed(2).replace(".", ",")}</span>
+            <span className="text-[13px] font-semibold text-[#e9c9da]">valor cheio • pagamento único</span>
+          </p>
+          <PilulasKit />
+          <p className="text-sm text-white/85">Tudo para você passar de primeira na prova do Detran, sem travar nas pegadinhas!</p>
+        </div>
+      </section>
+    </div>
+  );
 
   if (modo !== 2 || kitLive) return (
     <div className="w-full max-w-md mx-auto space-y-4">
@@ -275,12 +311,36 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
             <span className="text-5xl font-black leading-none whitespace-nowrap"><small className="text-[.45em]">R$</small> {cfg.precoKit.toFixed(2).replace(".", ",")}</span>
             <span className="text-[13px] font-semibold text-[#e9c9da]">pagamento único</span>
           </p>
-          <PilulasKit />
-          <p className="text-sm text-white/85">Tudo para você passar de primeira na prova do Detran, sem travar nas pegadinhas!</p>
         </div>
       </section>
       <div className="rounded-3xl overflow-hidden border border-pink-500/40 bg-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)]">
       <div className="p-4 sm:p-5 space-y-4 bg-gradient-to-b from-[#17102e] to-[#0d0a1f]">
+        {/* Gerar pagamento logo abaixo do valor, no topo:
+            desconto estourou, a pessoa já gera o Pix/QR sem
+            rolar. Direitos e detalhes ficam abaixo. */}
+        <div className="rounded-2xl border border-pink-500/40 bg-black/30 p-3 space-y-2.5">
+          {dentro ? (
+            <p className="flex items-center justify-center gap-2 text-sm font-extrabold text-white/85">
+              <Clock className="h-4 w-4 text-pink-400" /> Essa oferta fica por <span className="tabular-nums text-pink-400">{relogio}</span>
+            </p>
+          ) : (
+            <p className="text-center text-sm font-bold">✅ Código da live aplicado enquanto a live estiver aberta.</p>
+          )}
+        <Button disabled={loading} onClick={() => onPagar(["kit"], kitLive ? cupom : "", cfg.precoKit, "pix")}
+          className="w-full min-h-14 h-auto py-3 whitespace-normal leading-snug rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
+          {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><PixIcon className="h-5 w-5 mr-2 shrink-0" /> Gerar QR Code no Pix — {fmt(cfg.precoKit)}</>}
+        </Button>
+        {cardEnabled && (
+          <Button type="button" disabled={loading}
+            onClick={() => onPagar(["kit"], kitLive ? cupom : "", cfg.precoKit, "cartao")}
+            className="w-full min-h-12 h-auto py-2.5 whitespace-normal leading-snug rounded-2xl font-extrabold text-sm bg-transparent border border-pink-500/60 text-pink-400 hover:bg-pink-500/10 cursor-pointer">
+            <CreditCard className="h-4 w-4 mr-2" /> Pagar {fmt(cfg.precoKit)} em 1x no cartão de crédito
+          </Button>
+        )}
+          <p className="text-center text-xs text-white/70">Acesso imediato • Compra 100% segura • Sem mensalidade</p>
+        </div>
+        <PilulasKit />
+        <p className="text-sm text-white/85">Tudo para você passar de primeira na prova do Detran, sem travar nas pegadinhas!</p>
         <div className="rounded-2xl border border-amber-500/50 bg-[#3a2410] p-4 text-sm leading-relaxed">
           <b className="text-amber-400">⚠️ IMPORTANTE:</b> Nas próximas 3 horas, você leva o KIT COMPLETO por
           apenas {fmt(cfg.precoKit)}. Após esse prazo, os materiais serão vendidos de forma 100% individual e
@@ -303,25 +363,6 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
         <p className="text-center text-sm text-white/80">De {fmt(separadoTotal)} por apenas</p>
         <p className="text-center text-4xl sm:text-5xl font-black text-pink-500 -mt-2 whitespace-nowrap">{fmt(cfg.precoKit)}</p>
         <p className="text-center text-xs text-white/70 -mt-2">Preço único • Sem mensalidades • Acesso imediato</p>
-        {dentro ? (
-        <div className="rounded-2xl border-2 border-[#f3c9dc] bg-white text-center py-4 px-3">
-          <small className="block text-[13px] font-extrabold tracking-wide uppercase text-[#6f5a68]">Essa oferta fica por</small>
-          <span className="text-5xl sm:text-6xl font-black tracking-wide inline-flex items-center gap-2 whitespace-nowrap text-[#c40e63] tabular-nums">
-            <Clock className="h-8 w-8" />{relogio}</span>
-          <small className="block text-[13px] font-bold text-[#6f5a68]">{modo === 1 ? "Sua condição especial expira em 3 horas — entrou de novo, a caixinha estoura e renova." : "Sua condição especial vale por 3 horas. Aproveite enquanto o relógio está contando."}</small>
-        </div>) : (
-        <p className="rounded-2xl border border-white/15 bg-black/60 text-center py-3 text-sm font-bold">✅ Código da live aplicado: Kit completo por {fmt(cfg.precoKit)} enquanto a live estiver aberta.</p>)}
-        <Button disabled={loading} onClick={() => onPagar(["kit"], kitLive ? cupom : "", cfg.precoKit, "pix")}
-          className="w-full min-h-14 h-auto py-3 whitespace-normal leading-snug rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
-          {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><PixIcon className="h-5 w-5 mr-2 shrink-0" /> 👉 QUERO O KIT COMPLETO POR {fmt(cfg.precoKit)}</>}
-        </Button>
-        {cardEnabled && (
-          <Button type="button" disabled={loading}
-            onClick={() => onPagar(["kit"], kitLive ? cupom : "", cfg.precoKit, "cartao")}
-            className="w-full min-h-12 h-auto py-2.5 whitespace-normal leading-snug rounded-2xl font-extrabold text-sm bg-transparent border border-pink-500/60 text-pink-400 hover:bg-pink-500/10 cursor-pointer">
-            <CreditCard className="h-4 w-4 mr-2" /> Pagar {fmt(cfg.precoKit)} em 1x no cartão de crédito
-          </Button>
-        )}
         <p className="text-center text-xs text-white/70">Acesso imediato • Compra 100% segura • Satisfação garantida</p>
         {/* Separado em CINZA, só explicação (2026-12-26): sem botão
             chamando. A pessoa sabe que, se não conseguir o kit
