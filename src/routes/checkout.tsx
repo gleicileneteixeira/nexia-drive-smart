@@ -194,7 +194,7 @@ function CheckoutPage() {
   // Zerou com a página aberta: só volta a contar na próxima entrada.
   const relogioZerouNestaEntradaRef = useRef(false);
   const [relogioZerouNestaEntrada, setRelogioZerouNestaEntrada] = useState(false);
-  const aceitarOferta = () => setPresenteDialog(false);
+  const presenteTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [itensComprados, setItensComprados] = useState<ItemOferta[]>(["kit"]);
   const [cardLoading, setCardLoading] = useState(false);
   const [card, setCard] = useState({ holder: "", number: "", expiry: "", cvv: "", cpf: "", phone: "", street: "", numberAddr: "", neighborhood: "", zipcode: "", city: "", state: "" });
@@ -204,6 +204,8 @@ function CheckoutPage() {
     if (!user || !profile) return;
     
     if (isProfileExpired(profile)) {
+      // Fluxo original restaurado (2026-12-29): entra vendo o
+      // valor cheio; o desconto só aparece ao abrir a caixinha.
       setIsGiftOpened(false);
       setDiscountTimeLeft(120 * 60);
       if (typeof window !== "undefined") {
@@ -269,13 +271,6 @@ function CheckoutPage() {
   const cardPollRef = useRef<NodeJS.Timeout | null>(null);
   const stopCardPoll = () => { if (cardPollRef.current) { clearInterval(cardPollRef.current); cardPollRef.current = null; } };
 
-  useEffect(() => {
-    if (!isGiftOpened && user) {
-      const timer = setTimeout(() => setShowGiftDialog(true), 2500);
-      return () => clearTimeout(timer);
-    }
-  }, [isGiftOpened, user]);
-
   const handleOpenGift = () => {
     if (isGiftOpened || isOpening || !user) return;
     setIsOpening(true);
@@ -283,7 +278,12 @@ function CheckoutPage() {
     startConfetti();
     setTimeout(() => {
       setIsGiftOpened(true);
+      setPresenteDialog(false);
+      setShowGiftDialog(false);
       setFlashCards(true);
+      // Desconto revelado com o gerar pagamento logo abaixo do
+      // preço: volta ao topo p/ a pessoa não precisar rolar.
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
       if (typeof window !== "undefined") {
         localStorage.setItem(`nexia:gift_opened:${user.id}`, "true");
       }
@@ -313,26 +313,32 @@ function CheckoutPage() {
       // Expira: igual já é hoje no começo — dentro das 3h a
       // caixinha aparece e abre o kit por R$ 29,90. Passou o
       // prazo, sem caixinha nova: compra individual.
-      if (dentroDaJanela(profile.created_at, ofertaCfg)) setPresenteDialog(true);
+      if (dentroDaJanela(profile.created_at, ofertaCfg)) {
+        presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), 3500);
+      }
       setPresenteVerificado(true); return;
     }
-    // Modo 1, igual já é hoje (reforço da Gleice em 2026-12-26):
-    // aparece o valor e JÁ aparece a caixa explodindo por cima,
-    // substituindo a imagem, revelando o kit por R$ 29,90 — sem
-    // a pessoa apertar na caixa para revelar e sem ficar parada
-    // vendo o valor alto. Abre na hora, sem esperar o servidor;
-    // o servidor só registra a renovação do relógio em seguida.
-    setPresenteDialog(true);
+    // Modo 1, fluxo original restaurado a pedido da Gleice
+    // (2026-12-29): primeiro a pessoa vê o valor cheio; em
+    // 3,5s sobe o pop-up de vidro com a caixinha; ela clica
+    // em Abrir, a caixinha estoura e só então o desconto e o
+    // gerar pagamento aparecem. O servidor só registra a
+    // renovação do relógio, sem revelar nada sozinho.
+    presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), 3500);
     (async () => {
       try {
         const { estadoPresenteOferta } = await import("@/lib/oferta-servidor.server");
         const r = await estadoPresenteOferta();
         setOfertaAceitaEm(r.presenteEm);
-      } catch { /* caixa já estourou na tela; kit segue R$ 29,90 */ }
+      } catch { /* registro do relógio falhou; caixinha segue o fluxo */ }
       setPresenteVerificado(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ofertaCfgCarregada, user, profile, jaPagou, conferindoPago, ofertaCfg]);
+
+  useEffect(() => () => {
+    if (presenteTimerRef.current) clearTimeout(presenteTimerRef.current);
+  }, []);
 
   // Reconciliação automática: se o perfil ainda está pendente/expirado mas a
   // pessoa já pagou (webhook pode não ter chegado), confirmamos de novo e
@@ -659,7 +665,9 @@ function CheckoutPage() {
   // zerou; na próxima entrada o relógio conta de novo sozinho.
   // Conferindo o presente no servidor (só na entrada).
   const modo = ofertaCfg.modoCobranca;
-  const aguardandoAceite = Boolean(profile) && modo === 1 && !presenteVerificado && !inicioJanela;
+  // Valor cheio aparece na hora ao entrar (fluxo original);
+  // a conferência do relógio no servidor não segura a tela.
+  const aguardandoAceite = false;
   // Só duas ofertas: modo 1 kit sempre; modo 2 compra individual
   // (escolhe psicotécnico/teórico e cai no pagamento com liberados).
   // Modo 2 dentro das 3h mostra o kit igual ao modo 1; passou
@@ -670,7 +678,7 @@ function CheckoutPage() {
 
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 md:py-16 space-y-8">
+    <div className="mx-auto max-w-4xl px-4 py-5 md:py-10 space-y-5">
       <style>{`
         @keyframes flash-reveal {
           0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(236,72,153,0); }
@@ -711,7 +719,7 @@ function CheckoutPage() {
 
       {/* Top banner — ONLY after gift reveal */}
       {isGiftOpened && !modoIndividual && !jaPagou && !conferindoPago && (
-        <div className="animate-slide-down rounded-2xl p-5 border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)] flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="animate-slide-down hidden md:flex rounded-2xl p-5 border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)] flex-col md:flex-row items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-pink-400">Cadastro Realizado com Sucesso!</h2>
             <p className="text-sm text-white/70 mt-1">
@@ -758,24 +766,60 @@ function CheckoutPage() {
             <p className="text-sm text-white/80">Conferindo sua condição especial…</p>
           </div>
         )}
-        {/* Caixinha que já aparece explodindo por cima ao entrar,
-            substituindo a imagem e revelando o kit por R$ 29,90,
-            sem clique para revelar (igual já é hoje). */}
-        <Dialog open={presenteDialog && !jaPagou} onOpenChange={setPresenteDialog}>
-          <DialogContent hideClose className="sm:max-w-sm border-[#ec1c7c]/50 bg-[#161016] text-white text-center shadow-[0_18px_40px_-18px_rgba(196,14,99,.55)]">
-            <p className="text-6xl animate-bounce" aria-hidden="true">🎁</p>
-            <DialogTitle className="font-display text-2xl font-black text-white">
-              🎁 Sua caixinha estourou: kit completo por R$ 29,90!
-            </DialogTitle>
-            <DialogDescription className="text-sm text-white/80 leading-relaxed">
-              <span className="mb-2 inline-block rotate-3 rounded-full bg-[#ffc61a] px-3 py-1 text-xs font-extrabold text-[#161016]">Oferta especial</span>
-              <span className="block">O Kit completo está por <b className="text-[#ff7ab5]">R$ 29,90</b> na sua oferta de
-              <b className="text-[#ff7ab5]"> 3 horas</b>. Pagamento único, sem mensalidade.</span>
-            </DialogDescription>
-            <Button onClick={aceitarOferta}
-              className="w-full h-14 rounded-2xl font-extrabold text-base bg-gradient-to-b from-[#ff2e8f] to-[#c40e63] hover:opacity-95 text-white cursor-pointer shadow-[0_12px_26px_-10px_rgba(196,14,99,.7)]">
-              Ver meu kit por R$ 29,90
-            </Button>
+        {/* Pop-up de vidro original: sobe em 3,5s sobre o valor
+            cheio; a pessoa clica na caixinha/Abrir e ela estoura
+            revelando o desconto (nada de já chegar explodida). */}
+        <Dialog open={presenteDialog && !isGiftOpened && !jaPagou && !conferindoPago} onOpenChange={(open) => {
+          // Não fecha sem abrir: é o clique que revela o desconto.
+          if (!open && !isGiftOpened) return;
+          setPresenteDialog(open);
+        }}>
+          <DialogContent hideClose className="sm:max-w-sm p-0 border-0 bg-transparent shadow-none">
+            <div className={`p-8 md:p-10 rounded-3xl border border-pink-500/40 max-w-sm w-full mx-auto space-y-5 text-center text-white bg-gradient-to-b from-[#17102e] to-[#0d0a1f] shadow-[0_0_40px_rgba(236,72,153,0.25)] ${isOpening ? "" : "animate-gift-entrance"}`}>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-[10px] font-bold text-white animate-pulse">
+                <Sparkles className="h-3 w-3" /> Presente de Boas-Vindas!
+              </span>
+              <DialogTitle className="sr-only">Abra sua caixinha de presente</DialogTitle>
+              <DialogDescription className="sr-only">Clique na caixinha para revelar seu desconto.</DialogDescription>
+              <button type="button" onClick={handleOpenGift} disabled={isOpening}
+                aria-label="Abrir a caixinha e revelar o desconto"
+                className="relative mx-auto block w-32 h-32 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pink-400/70">
+                <span className={`relative block w-28 h-28 mx-auto animate-float ${isOpening ? "animate-gift-open" : ""}`}>
+                  <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_14px_24px_rgba(236,72,153,0.45)]" aria-hidden="true">
+                    <rect x="22" y="32" width="56" height="12" rx="3" fill="url(#gLid)" stroke="#ec4899" strokeWidth="1.5" />
+                    <rect x="45" y="32" width="10" height="12" fill="#f59e0b" />
+                    <path d="M50 32 C38 20, 36 28, 48 32 Z" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
+                    <path d="M50 32 C62 20, 64 28, 52 32 Z" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
+                    <rect x="25" y="44" width="50" height="42" rx="5" fill="url(#gBody)" stroke="#ec4899" strokeWidth="1.5" />
+                    <rect x="45" y="44" width="10" height="42" fill="#f59e0b" />
+                    <rect x="25" y="60" width="50" height="6" fill="#f59e0b" />
+                    <circle cx="50" cy="63" r="7" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
+                    <path d="M50 59 L52 62 L55 63 L53 65 L54 68 L50 66 L46 68 L47 65 L45 63 L48 62 Z" fill="#ffffff" />
+                    <defs>
+                      <linearGradient id="gLid" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#ec4899" />
+                        <stop offset="100%" stopColor="#be185d" />
+                      </linearGradient>
+                      <linearGradient id="gBody" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#f472b6" />
+                        <stop offset="100%" stopColor="#db2777" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <Sparkles className="absolute -top-2 left-0 h-4 w-4 text-amber-400 animate-bounce" aria-hidden="true" />
+                  <Sparkles className="absolute -bottom-1 right-0 h-3.5 w-3.5 text-amber-400 animate-ping" aria-hidden="true" />
+                  <Sparkles className="absolute top-5 -right-3 h-4 w-4 text-amber-400 animate-pulse" aria-hidden="true" />
+                </span>
+              </button>
+              <p className="text-xs text-white/70 leading-relaxed">
+                Clique no presente para destravar seu <strong className="text-pink-400">Super Desconto</strong> nos planos!
+              </p>
+              <p className="text-[10px] text-amber-400 font-semibold">⚠️ Oferta especial expira em 3 horas.</p>
+              <Button onClick={handleOpenGift} disabled={isOpening}
+                className="w-full h-11 rounded-xl font-bold bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_24px_rgba(236,72,153,0.55)] cursor-pointer">
+                {isOpening ? "Abrindo..." : "Abrir"}
+              </Button>
+            </div>
           </DialogContent>
         </Dialog>
         {ofertaAtiva && profile && !paymentConfirmed && !jaPagou && (
@@ -784,9 +828,14 @@ function CheckoutPage() {
             onJanelaExpirar={() => {
               // Modo 1: zerou com a página aberta, renova na hora
               // e a caixinha estoura de novo. Modo 2 é individual, sem relógio.
-              if (modo === 1) { setOfertaAceitaEm(new Date().toISOString()); setPresenteDialog(true); }
+              if (modo === 1) {
+                setOfertaAceitaEm(new Date().toISOString());
+                setIsGiftOpened(false);
+                presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), 3500);
+              }
               else { relogioZerouNestaEntradaRef.current = true; setRelogioZerouNestaEntrada(true); setOfertaAceitaEm(null); }
             }}
+            descontoRevelado={isGiftOpened}
             loading={pixLoading} cardEnabled={CARD_ENABLED} onPagar={handlePagarOferta} />
         )}
         {modoIndividual && profile && (
