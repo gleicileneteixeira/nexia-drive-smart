@@ -86,10 +86,10 @@ function AdminPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
   useEffect(() => {
-    // Se a sessão morrer (ex.: sair em outra aba), volta pro login na hora
+    // Se sair (nesta aba ou em outra), volta para a landing page na hora.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
-        navigate({ to: "/auth" });
+        navigate({ to: "/", replace: true });
       }
     });
     return () => subscription.unsubscribe();
@@ -131,7 +131,7 @@ function AdminPage() {
 
   async function signOut() {
     await supabase.auth.signOut();
-    navigate({ to: "/auth" });
+    navigate({ to: "/", replace: true });
   }
 
   if (checking) {

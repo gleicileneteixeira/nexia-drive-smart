@@ -5,6 +5,7 @@
 // tabela ausente/erro nunca bloqueia quem já tinha acesso.
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { compraAindaVale, perfilJaPagou } from "@/lib/subscription";
 
 export type Acesso = { carregando: boolean; simulado: boolean; feed: boolean; material: boolean; preTeste: boolean; grupo: boolean; psicotecnico: boolean; teorico: boolean };
 
@@ -64,4 +65,41 @@ export function useAcessoOferta(userId: string | undefined, accessReason: string
     return () => { cancelado = true; };
   }, [userId, accessReason, isSuper]);
   return acesso;
+}
+
+// Quem já pagou NUNCA vê a tela de valor/oferta. O perfil sozinho não
+// basta: compra concluída com perfil ainda pendente/expirado (webhook
+// parcial, ativação que falhou) também é pago — é o mesmo sinal que
+// useAcessoOferta já usava e os portões (RequireAuth/app/cadastro/
+// checkout) ignoravam, jogando quem pagou de volta para a oferta.
+// Enquanto confere, carregando=true: portão espera, oferta não aparece.
+export function useJaPagou(
+  userId: string | undefined,
+  profile: { status: string; expires_at: string | null; access_reason?: string | null } | null,
+): { carregando: boolean; jaPagou: boolean } {
+  const peloPerfil = perfilJaPagou(profile);
+  const [compra, setCompra] = useState<{ userId: string; pagou: boolean } | null>(null);
+  useEffect(() => {
+    if (!userId || peloPerfil) return;
+    let cancelado = false;
+    Promise.all([
+      supabase.from("pix_transactions").select("amount, plan_type, created_at")
+        .eq("user_id", userId).eq("status", "CONCLUIDA")
+        .order("created_at", { ascending: false }).limit(10),
+      supabase.from("user_entitlements").select("origem").eq("user_id", userId),
+    ]).then(([tx, ent]) => {
+      if (cancelado) return;
+      const pagouTx = (tx.data ?? []).some((t: any) => compraAindaVale(t));
+      const pagouEnt = (ent.data ?? []).some((r: any) => {
+        const o = String(r.origem ?? "");
+        return o.startsWith("oferta:") || o === "pix" || o === "cartao";
+      });
+      setCompra({ userId, pagou: pagouTx || pagouEnt });
+    }).catch(() => { if (!cancelado) setCompra({ userId, pagou: false }); });
+    return () => { cancelado = true; };
+  }, [userId, peloPerfil]);
+  if (peloPerfil) return { carregando: false, jaPagou: true };
+  if (!userId || !profile) return { carregando: true, jaPagou: false };
+  if (!compra || compra.userId !== userId) return { carregando: true, jaPagou: false };
+  return { carregando: false, jaPagou: compra.pagou };
 }

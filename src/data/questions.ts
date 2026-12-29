@@ -25,6 +25,7 @@ import type { MaterialEstudoId } from "@/lib/materiais-estudo";
 import { classificarEtiquetas, type TemaAncora } from "./etiquetas";
 import { QUESTOES_TEXTO3 } from "./questoes-texto3";
 import { QUESTOES_CASCAS_LOTE1 } from "./questoes-cascas-lote1";
+import { QUESTOES_PALAVRAS_DIFICEIS } from "./questoes-palavras-dificeis";
 export { classificarEtiquetas, type TemaAncora, type Etiquetas } from "./etiquetas";
 /* REGRA PERMANENTE (2026-12-24): pergunta nova, de qualquer fonte, só entra
  * pelo portão — etiqueta explícita na entrada, duplicata barrada, sem
@@ -32177,7 +32178,7 @@ const TIKTOK_MARCAS_2026_12_21: Question[] = [
   },
 ];
 
-const QUESTIONS_BRUTAS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B, ...QUESTIONS_PLACAS_CURADORIA, ...TIKTOK_MARCAS_2026_12_21, ...QUESTOES_TEXTO3, ...QUESTOES_CASCAS_LOTE1];
+const QUESTIONS_BRUTAS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B, ...QUESTIONS_PLACAS_CURADORIA, ...TIKTOK_MARCAS_2026_12_21, ...QUESTOES_TEXTO3, ...QUESTOES_CASCAS_LOTE1, ...QUESTOES_PALAVRAS_DIFICEIS];
 /** Banco etiquetado (Texto 3): toda questão sai com subtema/variante/temas. */
 export const QUESTIONS: Question[] = QUESTIONS_BRUTAS.filter(Boolean).map((q) => ({ ...q, ...classificarEtiquetas(q) }));
 

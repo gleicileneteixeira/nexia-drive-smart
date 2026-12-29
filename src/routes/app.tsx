@@ -8,7 +8,7 @@ import { fetchLibraryItems } from "@/lib/library";
 import { CATEGORY_LABELS, ESTADOS_UF, ESTADO_NOME, type Category, type EstadoUF } from "@/data/questions";
 import { GroupPopups } from "@/components/WhatsAppGroupPopup";
 import { InstalarAppPrimeiroAcesso, BotaoBaixarApp } from "@/components/InstalarAppPopup";
-import { useAcessoOferta } from "@/lib/entitlements";
+import { useAcessoOferta, useJaPagou } from "@/lib/entitlements";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { NativePdfModal } from "@/components/NativePdfModal";
 import { RankingUsuarios } from "@/components/RankingUsuarios";
@@ -65,17 +65,20 @@ function DashboardGate() {
   // 1º acesso pago: baixar app antes do grupo (grupo só após decidir).
   const [appDecidido, setAppDecidido] = useState(false);
   const acesso = useAcessoOferta(user?.id, profile?.access_reason, user?.email === SUPER_ADMIN_EMAIL);
+  const pago = useJaPagou(user?.id, profile);
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!loading) {
       if (!user) {
         navigate({ to: "/cadastro", replace: true });
-      } else if (!isAdmin && profile && (profile.status === "pendente_pagamento" || isProfileExpired(profile))) {
+      } else if (!isAdmin && profile && !pago.carregando && !pago.jaPagou && isProfileExpired(profile)) {
+        // Só quem não pagou vai para a oferta. Status pendente com
+        // compra concluída entra direto (perfil se conserta depois).
         navigate({ to: "/checkout", replace: true });
       }
     }
-  }, [user, profile, isAdmin, loading, navigate]);
+  }, [user, profile, isAdmin, loading, navigate, pago.carregando, pago.jaPagou]);
 
   if (loading) {
     return (

@@ -313,10 +313,10 @@ export function ProfilePrompt() {
           </Button>
           <button
             type="button"
-            onClick={async () => { await supabase.auth.signOut(); window.location.href = "/cadastro"; }}
+            onClick={async () => { await supabase.auth.signOut(); window.location.replace("/"); }}
             className="w-full mt-2 text-sm text-muted-foreground hover:text-foreground flex items-center justify-center gap-2 cursor-pointer"
           >
-            <LogOut className="h-4 w-4" /> Sair e voltar ao cadastro
+            <LogOut className="h-4 w-4" /> Sair e voltar ao início
           </button>
         </div>
       </div>

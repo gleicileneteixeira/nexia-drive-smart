@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { toast } from "sonner";
 import { Loader2, CheckCircle2, Copy, Clock, CreditCard, Sparkles, Terminal, BookOpen } from "lucide-react";
 import { getExpiryDate, isProfileExpired } from "@/lib/subscription";
+import { useJaPagou } from "@/lib/entitlements";
 import { GroupPopups } from "@/components/WhatsAppGroupPopup";
 import { OfertaCheckout } from "@/components/OfertaCheckout";
 import { CompletarPerfil } from "@/components/CompletarPerfil";
@@ -144,6 +145,10 @@ function CheckoutPage() {
   const navigate = useNavigate();
   const { retornoPreTeste } = Route.useSearch();
   const { user, profile, loading: authLoading, refreshProfile } = useAuth();
+  // Quem já pagou (perfil ou compra concluída) nunca vê valor/oferta.
+  const pago = useJaPagou(user?.id, profile);
+  const jaPagou = pago.jaPagou;
+  const conferindoPago = Boolean(profile) && pago.carregando;
   // Veio pelo link do pré-teste sem pagar: pagou, cai no pré-teste
   // dentro da plataforma completa (acesso conforme o kit comprado).
   const codigoRetorno = retornoPreTeste
@@ -153,7 +158,7 @@ function CheckoutPage() {
       try { sessionStorage.removeItem("nexia:retorno_pre_teste"); } catch { /* segue */ }
       navigate({ to: "/pre-teste/$codigo", params: { codigo: codigoRetorno }, replace: true });
     } else {
-      irParaDestino();
+      navigate({ to: "/app", replace: true });
     }
   };
 
@@ -246,13 +251,13 @@ function CheckoutPage() {
     : freeTrialGlobalEnabled === true;
 
   useEffect(() => {
-    if (!authLoading && user && profile && isProfileExpired(profile)) {
+    if (!authLoading && user && profile && !jaPagou && !conferindoPago && isProfileExpired(profile)) {
       const trialCompleted = localStorage.getItem(`nexia:trial_completed:${user.id}`) === "true";
       if (!trialCompleted && freeTrialEnabled) {
         setShowTrialDialog(true);
       }
     }
-  }, [user, profile, authLoading, freeTrialEnabled]);
+  }, [user, profile, authLoading, freeTrialEnabled, jaPagou, conferindoPago]);
 
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -289,9 +294,6 @@ function CheckoutPage() {
   // Quem já pagou nunca vê o painel da oferta: entra direto na plataforma,
   // mesmo se o status ficou pendente ou a validade venceu no banco
   // (restaurado da main 17cce0a/PR #63 — a base do pacote único era anterior).
-  const jaPagou = Boolean(profile && (
-    profile.access_reason === "pago" ||
-    (profile.status === "ativo" && !isProfileExpired(profile))));
 
   useEffect(() => {
     if (!authLoading && user && profile && !paymentConfirmed && jaPagou) {
@@ -304,7 +306,7 @@ function CheckoutPage() {
   // caixinha de presente (segunda chance de 3h) e ela estoura.
   // Quem já pagou nunca entra nisto.
   useEffect(() => {
-    if (!ofertaCfgCarregada || !user || !profile || jaPagou) return;
+    if (!ofertaCfgCarregada || !user || !profile || jaPagou || conferindoPago) return;
     if (presentePedidoRef.current) return;
     presentePedidoRef.current = true;
     if (ofertaCfg.modoCobranca === 2) {
@@ -330,7 +332,7 @@ function CheckoutPage() {
       setPresenteVerificado(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ofertaCfgCarregada, user, profile, jaPagou, ofertaCfg]);
+  }, [ofertaCfgCarregada, user, profile, jaPagou, conferindoPago, ofertaCfg]);
 
   // Reconciliação automática: se o perfil ainda está pendente/expirado mas a
   // pessoa já pagou (webhook pode não ter chegado), confirmamos de novo e
@@ -708,7 +710,7 @@ function CheckoutPage() {
       `}</style>
 
       {/* Top banner — ONLY after gift reveal */}
-      {isGiftOpened && !modoIndividual && (
+      {isGiftOpened && !modoIndividual && !jaPagou && !conferindoPago && (
         <div className="animate-slide-down rounded-2xl p-5 border border-pink-500/40 bg-gradient-to-b from-[#17102e] to-[#0d0a1f] text-white shadow-[0_0_40px_rgba(236,72,153,0.25)] flex flex-col md:flex-row items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-pink-400">Cadastro Realizado com Sucesso!</h2>
@@ -722,12 +724,20 @@ function CheckoutPage() {
         </div>
       )}
 
+      {!jaPagou && !conferindoPago && (
       <div className="text-center space-y-3 max-w-lg mx-auto">
         <h1 className="text-3xl font-display font-bold">Escolha seu plano de estudos</h1>
         <p className="text-sm text-muted-foreground">
           Acesso imediato com simulados inteligentes, vídeos explicativos de dicas do psicotécnico e jogos interativos.
         </p>
       </div>
+      )}
+      {conferindoPago && !paymentConfirmed && (
+        <div className="max-w-md mx-auto rounded-xl border border-pink-500/40 bg-pink-500/10 px-4 py-6 text-center font-bold">
+          <Loader2 className="h-6 w-6 animate-spin text-pink-500 mx-auto mb-2" />
+          Conferindo seu acesso…
+        </div>
+      )}
 
  
       

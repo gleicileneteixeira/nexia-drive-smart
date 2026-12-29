@@ -11,6 +11,7 @@ import { formatPhone, cleanPhone } from "@/lib/phone";
 import { formatCpfOuEmailLogin } from "@/lib/cpf";
 import { useAuth } from "@/hooks/use-auth";
 import { isProfileExpired } from "@/lib/subscription";
+import { useJaPagou } from "@/lib/entitlements";
 import { triggerWebhook } from "@/services/webhookService";
 import { CelularesCadastro } from "@/components/CelularesCadastro";
 import { COMO_CONHECEU } from "@/lib/perfil";
@@ -67,6 +68,7 @@ function Ajuda({ texto }: { texto: string }) {
 function CadastroPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
+  const pago = useJaPagou(user?.id, profile);
   
   const search = Route.useSearch();
   const [mode, setMode] = useState<"signup" | "login">(search.mode === "login" ? "login" : "signup");
@@ -111,14 +113,15 @@ function CadastroPage() {
 
   // Redirect if user is already logged in
   useEffect(() => {
-    if (!authLoading && user && profile) {
-      if (isProfileExpired(profile)) {
-        navigate({ to: "/checkout", replace: true });
-      } else {
+    if (!authLoading && user && profile && !pago.carregando) {
+      // Quem já pagou entra direto, mesmo com perfil pendente no banco.
+      if (pago.jaPagou || !isProfileExpired(profile)) {
         navigate({ to: "/app", replace: true });
+      } else {
+        navigate({ to: "/checkout", replace: true });
       }
     }
-  }, [user, profile, authLoading, navigate]);
+  }, [user, profile, authLoading, navigate, pago.carregando, pago.jaPagou]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
