@@ -27,8 +27,18 @@ import {
   Check,
   Eye,
   ChevronDown,
+  Bell,
+  Download,
 } from "lucide-react";
 import { CronogramaModal } from "./CronogramaModal";
+import {
+  useAtualizacaoApk,
+  baixarApk,
+  apkAtivo,
+  ehAndroid,
+  jaInstalado,
+  PassosInstalacao,
+} from "./InstalarAppPopup";
 import { DailyCheckinBanner } from "./DailyCheckinBanner";
 import { CarrinhoDicas, carrinhoDeDicasPermitido } from "./CarrinhoDicas";
 import { useAuth } from "@/hooks/use-auth";
@@ -212,6 +222,12 @@ export function AppShell() {
   }, [fetchServerVersion]);
 
   const [activeAdminSection, setActiveAdminSection] = useState<string | null>(null);
+
+  // Sininho de atualização do APK (pedido dela, 2026-12-29): só acende
+  // dentro do APK quando sair casca nova (ícone/nome/cor). Atualização
+  // de tela/simulado chega sozinha pelo site e NÃO acende o sininho.
+  const atualizacaoApk = useAtualizacaoApk();
+  const [mostrarPassosApp, setMostrarPassosApp] = useState(false);
 
   useEffect(() => {
     loadQuestionOverrides().catch(() => {});
@@ -828,6 +844,20 @@ export function AppShell() {
                   <Home className="h-4 w-4" />
                 </button>
                 {/* Sem lua aqui: claro/escuro fica dentro do Meu perfil */}
+                {user && atualizacaoApk && (
+                  <button
+                    type="button"
+                    onClick={() => baixarApk(atualizacaoApk.apk)}
+                    className="glass-pill relative flex h-10 w-10 items-center justify-center text-pink-500 transition-colors hover:text-foreground"
+                    aria-label={`Atualização do aplicativo disponível${atualizacaoApk.versao ? `, versão ${atualizacaoApk.versao}` : ""}. Toque para atualizar`}
+                    title="Atualização disponível — toque para atualizar"
+                  >
+                    <Bell className="h-5 w-5" />
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-black leading-none text-white">
+                      1
+                    </span>
+                  </button>
+                )}
                 {user && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -982,6 +1012,58 @@ export function AppShell() {
                         <RefreshCw className="h-4 w-4" />
                         <span>Atualizar a versão</span>
                       </DropdownMenuItem>
+                      {atualizacaoApk ? (
+                        <DropdownMenuItem
+                          onClick={() => baixarApk(atualizacaoApk.apk)}
+                          className="flex items-center gap-2 cursor-pointer rounded-xl bg-pink-500/15 font-bold text-pink-600 focus:bg-pink-500/20 focus:text-pink-600 dark:text-pink-400 dark:focus:text-pink-400"
+                        >
+                          <span className="relative shrink-0">
+                            <Bell className="h-4 w-4" />
+                            <span className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-red-500 px-0.5 text-[9px] font-black leading-none text-white">
+                              1
+                            </span>
+                          </span>
+                          <span className="flex-1 leading-tight">
+                            Atualização disponível
+                            {atualizacaoApk.versao && (
+                              <span className="block text-[11px] font-semibold opacity-80">
+                                versão v{atualizacaoApk.versao} — toque para baixar
+                              </span>
+                            )}
+                          </span>
+                          <Download className="h-4 w-4 shrink-0" />
+                        </DropdownMenuItem>
+                      ) : jaInstalado() ? (
+                        <DropdownMenuItem
+                          disabled
+                          className="flex items-center gap-2 rounded-xl opacity-70"
+                        >
+                          <Check className="h-4 w-4 text-emerald-500" />
+                          <span>Aplicativo atualizado</span>
+                        </DropdownMenuItem>
+                      ) : (
+                        <>
+                          <DropdownMenuItem
+                            onSelect={(e) => {
+                              if (apkAtivo() && ehAndroid()) {
+                                baixarApk();
+                              } else {
+                                e.preventDefault();
+                                setMostrarPassosApp((v) => !v);
+                              }
+                            }}
+                            className="flex items-center gap-2 cursor-pointer rounded-xl"
+                          >
+                            <Download className="h-4 w-4" />
+                            <span>Baixar aplicativo</span>
+                          </DropdownMenuItem>
+                          {mostrarPassosApp && (
+                            <div className="mb-1 rounded-2xl bg-[#17102e] p-1">
+                              <PassosInstalacao />
+                            </div>
+                          )}
+                        </>
+                      )}
                       <DropdownMenuSeparator />
                       <p className="px-2 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Configurações · Cor da plataforma</p>
                       <DropdownMenuItem onClick={() => setCor("rosa")} className="flex items-center gap-2 cursor-pointer rounded-xl">

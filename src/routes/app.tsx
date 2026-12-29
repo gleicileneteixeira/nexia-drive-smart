@@ -7,7 +7,7 @@ import { isProfileExpired } from "@/lib/subscription";
 import { fetchLibraryItems } from "@/lib/library";
 import { CATEGORY_LABELS, ESTADOS_UF, ESTADO_NOME, type Category, type EstadoUF } from "@/data/questions";
 import { GroupPopups } from "@/components/WhatsAppGroupPopup";
-import { InstalarAppPrimeiroAcesso, BotaoBaixarApp } from "@/components/InstalarAppPopup";
+import { InstalarAppPrimeiroAcesso, BotaoBaixarApp, AvisoCascaNova } from "@/components/InstalarAppPopup";
 import { useAcessoOferta, useJaPagou } from "@/lib/entitlements";
 import { SUPER_ADMIN_EMAIL } from "@/lib/library";
 import { NativePdfModal } from "@/components/NativePdfModal";
@@ -344,6 +344,7 @@ function TeoricoDashboard() {
         </div>
 
         <div className="mt-6">
+          <AvisoCascaNova />
           <BotaoBaixarApp />
         </div>
 

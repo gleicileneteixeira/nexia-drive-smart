@@ -10,6 +10,89 @@ import { Download, Share, X } from "lucide-react";
 //   quem quiser instalar depois.
 // Android/Chrome: beforeinstallprompt instala direto. iPhone e
 // navegadores sem o evento: passo a passo curto do menu.
+//
+// APK (TWA) — preparação 2026-12-29, ainda SEM APK gerado/assinado:
+// - Android: o botão do menu inicial baixa o .apk (link fixo abaixo).
+//   Só ligar de verdade quando o arquivo existir, estiver assinado e
+//   provado instalado no aparelho dela; até lá APK_ATIVO = false e o
+//   Android segue no PWA (beforeinstallprompt / passo a passo).
+// - iPhone: continua PWA (APK é só Android).
+// - A casca (ícone/nome/cor) só muda com APK novo; conteúdo/telas são
+//   do site e atualizam sozinhos. AvisoCascaNova avisa quem já tem o
+//   APK quando sair casca nova (comparando ?casca=N do start_url com
+//   /app-versao.json publicado no site).
+// - Sininho (pedido dela, 2026-12-29): ao lado da inicial do nome no
+//   topo, só aparece com bolinha quando há APK novo; clicar baixa a
+//   atualização. Dentro do menu da inicial fica "Baixar aplicativo"
+//   (ou "Atualização disponível — Atualizar"). Atualização de tela/
+//   simulado NÃO acende o sininho: ela já chega sozinha pelo site,
+//   sem baixar APK de novo.
+const APK_ATIVO = false;
+const APK_URL = "/baixar/minha-primeira-habilitacao.apk";
+
+export function apkAtivo() {
+  return APK_ATIVO;
+}
+
+/** Baixa o APK (instalação ou atualização por cima, mantém o login). */
+export function baixarApk(url: string = APK_URL) {
+  if (typeof window !== "undefined") window.location.href = url;
+}
+
+export type AtualizacaoApk = { casca: number; versao: string; apk: string };
+
+/**
+ * Sininho de atualização do APK (só dentro do APK/TWA): o start_url
+ * traz ?source=twa&casca=N; guardamos N e comparamos com
+ * /app-versao.json ao abrir e ao voltar para a tela. Fora do APK
+ * (navegador/PWA) nunca acende. Fechar o aviso da tela inicial NÃO
+ * apaga o sininho: ele fica até a pessoa atualizar de verdade.
+ */
+export function useAtualizacaoApk(): AtualizacaoApk | null {
+  const [nova, setNova] = useState<AtualizacaoApk | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    const verificar = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("source") === "twa" && params.get("casca")) {
+          localStorage.setItem("cnh-casca-instalada", params.get("casca") as string);
+        }
+        const instalada = Number(localStorage.getItem("cnh-casca-instalada") || 0);
+        if (!instalada) return; // navegador/PWA: nada a avisar
+        fetch("/app-versao.json", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((v) => {
+            if (!vivo || !v || Number(v.casca) <= instalada) return;
+            setNova({
+              casca: Number(v.casca),
+              versao: String(v.versao || ""),
+              apk: String(v.apk || APK_URL),
+            });
+          })
+          .catch(() => null);
+      } catch {
+        /* sem armazenamento/rede: sem sininho, nunca trava a tela */
+      }
+    };
+    verificar();
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") verificar();
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => {
+      vivo = false;
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
+  }, []);
+
+  return nova;
+}
+
+export function ehAndroid() {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+}
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -65,7 +148,7 @@ function ehIOS() {
 
 const chaveDecidido = (userId: string) => `cnh-instalar-app-primeiro-acesso:${userId}`;
 
-function PassosInstalacao() {
+export function PassosInstalacao() {
   return (
     <div className="mt-3 rounded-2xl bg-white/10 p-3 text-sm leading-relaxed text-white/90">
       {ehIOS() ? (
@@ -73,6 +156,12 @@ function PassosInstalacao() {
           Toque em <Share className="inline h-4 w-4 align-[-2px]" />{" "}
           <strong>Compartilhar</strong> e depois em{" "}
           <strong>Adicionar à Tela de Início</strong>.
+        </p>
+      ) : APK_ATIVO && ehAndroid() ? (
+        <p>
+          Toque em <strong>Baixar aplicativo</strong>, abra o arquivo baixado e toque em{" "}
+          <strong>Instalar</strong>. Se o Android perguntar, permita instalar deste
+          navegador — é o aplicativo oficial do <strong>CNH Fora da Caixinha</strong>.
         </p>
       ) : (
         <p>
@@ -228,6 +317,11 @@ export function BotaoBaixarApp() {
   if (jaInstalado()) return null;
 
   const instalar = async () => {
+    if (APK_ATIVO && ehAndroid()) {
+      setMostrarPassos(true);
+      window.location.href = APK_URL;
+      return;
+    }
     if (prompt) {
       try {
         await prompt.prompt();
@@ -257,6 +351,58 @@ export function BotaoBaixarApp() {
           <PassosInstalacao />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Aviso de casca nova (só dentro do APK/TWA): o start_url do APK traz
+ * ?source=twa&casca=N; guardamos N e comparamos com /app-versao.json.
+ * Conteúdo/telas atualizam pelo site sozinhos — este aviso é só para
+ * ícone/nome/cor novos, que exigem baixar o APK de novo por cima
+ * (mantém login). Fechar guarda a versão dispensada.
+ */
+export function AvisoCascaNova() {
+  const nova = useAtualizacaoApk();
+  const [dispensada, setDispensada] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("cnh-casca-dispensada");
+    } catch {
+      return null;
+    }
+  });
+
+  if (!nova || dispensada === String(nova.casca)) return null;
+  return (
+    <div
+      role="status"
+      className="mx-auto mb-3 flex w-full max-w-md items-start gap-3 rounded-2xl border border-pink-300/40 bg-gradient-to-b from-[#17102e]/95 to-[#0d0a1f]/95 p-3 text-white shadow-lg"
+    >
+      <Download className="mt-0.5 h-5 w-5 shrink-0 text-pink-400" />
+      <div className="min-w-0 flex-1 text-sm leading-snug">
+        <p className="font-bold">Nova versão do aplicativo{nova.versao ? ` (v${nova.versao})` : ""} 📲</p>
+        <p className="text-white/80">
+          Baixe e instale por cima — seu login e seu acesso continuam os mesmos.
+        </p>
+        <a
+          href={nova.apk}
+          download
+          className="mt-2 inline-flex items-center gap-2 rounded-xl bg-pink-500 px-3 py-2 text-sm font-bold text-white active:scale-[0.98]"
+        >
+          <Download className="h-4 w-4" /> Baixar nova versão
+        </a>
+      </div>
+      <button
+        type="button"
+        aria-label="Agora não, fechar aviso"
+        onClick={() => {
+          try { localStorage.setItem("cnh-casca-dispensada", String(nova.casca)); } catch { /* só fecha */ }
+          setDispensada(String(nova.casca));
+        }}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/80 active:scale-95"
+      >
+        <X className="h-4 w-4" />
+      </button>
     </div>
   );
 }
