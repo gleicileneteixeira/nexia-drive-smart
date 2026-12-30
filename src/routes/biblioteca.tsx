@@ -217,6 +217,27 @@ function BibliotecaPage() {
   // Grade SÓ se ela marcar "Grade" (decisão dela, 2026-12-21): entrar no
   // Feed sempre abre no Feed, sem lembrar a grade da visita anterior.
   const [visao, setVisao] = useState<"feed" | "grade">("feed");
+  // Carregamento preguiçoso tipo WhatsApp (pedido dela, 2026-12-30):
+  // monta só um lote por vez e o próximo lote entra quando a pessoa
+  // rola até perto do fim — nunca a Sala inteira de uma vez pesando.
+  const [quantosFeed, setQuantosFeed] = useState(6);
+  const [quantosGrade, setQuantosGrade] = useState(24);
+  // Post só APARECE depois que a mídia carregou (pedido dela, 2026-12-30):
+  // enquanto carrega fica escondido — sem tela preta, sem capa rosa de
+  // espera, sem buraco. E libera ESTRITAMENTE NA ORDEM da Sala (correção
+  // dela no mesmo dia): se o 2 carregar antes do 1, o 2 espera escondido
+  // e só aparece depois do 1 — senão o 1 surgiria atrasado lá em cima,
+  // onde a pessoa já passou e não volta para ver.
+  const [prontosFeed, setProntosFeed] = useState<Set<string>>(new Set());
+  const [prontosGrade, setProntosGrade] = useState<Set<string>>(new Set());
+  // Quem já apareceu nunca some da tela (ex.: post novo entra no topo
+  // ainda carregando): guarda os já liberados por filtro/visão atual.
+  const [aparecidosFeed, setAparecidosFeed] = useState<{ ctx: string; chaves: Set<string> }>({ ctx: "", chaves: new Set() });
+  const [aparecidosGrade, setAparecidosGrade] = useState<{ ctx: string; chaves: Set<string> }>({ ctx: "", chaves: new Set() });
+  const marcarPronto = (setter: typeof setProntosFeed) => (chave: string) =>
+    setter((prev) => { if (prev.has(chave)) return prev; const n = new Set(prev); n.add(chave); return n; });
+  const sentinelaFeedRef = useRef<HTMLDivElement>(null);
+  const sentinelaGradeRef = useRef<HTMLDivElement>(null);
   const [perfil, setPerfil] = useState<string | null>(null);
   // "Já visto" com dado real: só o que ESTA usuária abriu neste aparelho
   // (não há tabela de visualizações no servidor — sem registro, sem selo).
@@ -453,6 +474,91 @@ function BibliotecaPage() {
     // Grade só da categoria travada e do assunto marcado.
     .filter((i) => !categoriaTravada || i.module_type === categoriaTravada || (perfil === "todos" && completoDoTodos(i) && semCategoria(i)))
     .filter(itemDoPerfil);
+
+  // Lote atual + fila de carregamento: só alguns carregam por vez
+  // (feed 2, grade 6) para não pesar; conforme um fica pronto, o
+  // próximo da fila começa (aparecer é outra trava, a da ordem,
+  // logo abaixo). Pronto é por id+capa+url:
+  // trocou a capa/assinatura, espera carregar de novo escondido.
+  const chaveMidia = (i: LibraryItem) => `${i.id}|${i.cover_url ?? ""}|${i.url ?? ""}`;
+  const loteFeed = items.slice(0, quantosFeed);
+  const loteGrade = gradeItems.slice(0, quantosGrade);
+  const liberados = (lote: LibraryItem[], prontos: Set<string>, simultaneos: number) => {
+    let vagas = simultaneos;
+    const livres = new Set<string>();
+    for (const i of lote) {
+      const chave = chaveMidia(i);
+      if (prontos.has(chave)) livres.add(chave);
+      else if (vagas > 0) { livres.add(chave); vagas -= 1; }
+    }
+    return livres;
+  };
+  const liberadosFeed = liberados(loteFeed, prontosFeed, 2);
+  const liberadosGrade = liberados(loteGrade, prontosGrade, 6);
+  const loteFeedPronto = loteFeed.every((i) => prontosFeed.has(chaveMidia(i)));
+  const loteGradePronto = loteGrade.every((i) => prontosGrade.has(chaveMidia(i)));
+
+  // Liberação na ordem: só aparece a fila inicial já carregada, sem
+  // pular ninguém — o primeiro ainda carregando segura todos os de
+  // baixo, mesmo os que já carregaram escondidos. Quando ele fica
+  // pronto, ele e os seguintes já prontos aparecem juntos, na ordem.
+  const prefixoPronto = (lote: LibraryItem[], prontos: Set<string>) => {
+    const vis = new Set<string>();
+    for (const i of lote) {
+      const chave = chaveMidia(i);
+      if (!prontos.has(chave)) break;
+      vis.add(chave);
+    }
+    return vis;
+  };
+  const contextoSala = [visao, perfil ?? "", moduleTab, typeTab, topicTab, query, categoriaTravada ?? ""].join("|");
+  const prefixoFeed = prefixoPronto(loteFeed, prontosFeed);
+  const prefixoGrade = prefixoPronto(loteGrade, prontosGrade);
+  const visiveisFeed = new Set([...(aparecidosFeed.ctx === contextoSala ? aparecidosFeed.chaves : []), ...prefixoFeed]);
+  const visiveisGrade = new Set([...(aparecidosGrade.ctx === contextoSala ? aparecidosGrade.chaves : []), ...prefixoGrade]);
+  const chavePrefixoFeed = [...prefixoFeed].join("\n");
+  const chavePrefixoGrade = [...prefixoGrade].join("\n");
+  useEffect(() => {
+    if (!prefixoFeed.size) return;
+    setAparecidosFeed((prev) => {
+      const base = prev.ctx === contextoSala ? prev.chaves : new Set<string>();
+      if ([...prefixoFeed].every((c) => base.has(c))) return prev.ctx === contextoSala ? prev : { ctx: contextoSala, chaves: base };
+      return { ctx: contextoSala, chaves: new Set([...base, ...prefixoFeed]) };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chavePrefixoFeed, contextoSala]);
+  useEffect(() => {
+    if (!prefixoGrade.size) return;
+    setAparecidosGrade((prev) => {
+      const base = prev.ctx === contextoSala ? prev.chaves : new Set<string>();
+      if ([...prefixoGrade].every((c) => base.has(c))) return prev.ctx === contextoSala ? prev : { ctx: contextoSala, chaves: base };
+      return { ctx: contextoSala, chaves: new Set([...base, ...prefixoGrade]) };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chavePrefixoGrade, contextoSala]);
+
+  // Trocou filtro/assunto/visão: volta ao primeiro lote.
+  useEffect(() => { setQuantosFeed(6); setQuantosGrade(24); },
+    [visao, perfil, moduleTab, typeTab, topicTab, query, categoriaTravada]);
+  // Sentinelas: perto do fim da rolagem, monta o próximo lote — mas só
+  // depois que o lote atual inteiro já apareceu (senão, com os posts
+  // escondidos carregando, a sentinela nasceria visível e puxaria a
+  // Sala inteira de uma vez).
+  useEffect(() => {
+    const alvos: [HTMLElement | null, () => void][] = [
+      [sentinelaFeedRef.current, () => { if (loteFeedPronto) setQuantosFeed((q) => Math.min(q + 6, items.length)); }],
+      [sentinelaGradeRef.current, () => { if (loteGradePronto) setQuantosGrade((q) => Math.min(q + 24, gradeItems.length)); }],
+    ];
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) {
+        const alvo = alvos.find(([el]) => el === e.target);
+        alvo?.[1]();
+      }
+    }, { rootMargin: "900px" });
+    alvos.forEach(([el]) => { if (el) io.observe(el); });
+    return () => io.disconnect();
+  }, [items.length, gradeItems.length, quantosFeed, quantosGrade, visao, loteFeedPronto, loteGradePronto]);
 
   // "Subir novo" dentro de um material/categoria herda automaticamente:
   // categoria (module_type), material/tópico e as hashtags mais usadas
@@ -831,13 +937,20 @@ function BibliotecaPage() {
               capa quadrada (antes 3/4, alta e colada) e título embaixo da
               capa, legível sem embolar sobre a imagem. */}
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-x-3 gap-y-4 sm:gap-x-4 sm:gap-y-5">
-            {gradeItems.map((item) => (
-              <div key={item.id} className="min-w-0 rounded-[20px] border border-border/40 bg-card p-2 shadow-sm">
+            {loteGrade.map((item) => {
+              const chave = chaveMidia(item);
+              // Na fila ainda nem monta; carregando monta escondido;
+              // só aparece com a capa pronta E na vez dele na ordem
+              // (capa pronta fora de ordem espera escondida).
+              if (!liberadosGrade.has(chave)) return null;
+              return (
+              <div key={item.id} className={`min-w-0 rounded-[20px] border border-border/40 bg-card p-2 shadow-sm ${visiveisGrade.has(chave) ? "" : "hidden"}`}>
               <GradeCard
                 item={item}
                 visto={vistos.has(item.id)}
                 onAbrir={() => marcarVisto(item.id)}
                 isSuper={isSuper}
+                onPronta={() => marcarPronto(setProntosGrade)(chave)}
               />
               {isSuper && (
                 <div className="mt-1.5 space-y-1.5">
@@ -877,16 +990,30 @@ function BibliotecaPage() {
                 </div>
               )}
               </div>
-            ))}
+              );
+            })}
           </div>
+          {loteGrade.length > 0 && !loteGrade.some((i) => visiveisGrade.has(chaveMidia(i))) && (
+            <p className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> Carregando a Sala de Aula…
+            </p>
+          )}
+          {quantosGrade < gradeItems.length && (
+            <div ref={sentinelaGradeRef} className="h-1" aria-hidden="true" />
+          )}
         </section>
       ) : (
       /* Feed vertical: um post por item, do mais novo para o mais antigo */
-      <div className="space-y-4 md:space-y-6">
-        {items.map((item) => (
+      <div className="flex flex-col gap-4 md:gap-6">
+        {loteFeed.map((item) => {
+          const chave = chaveMidia(item);
+          if (!liberadosFeed.has(chave)) return null;
+          return (
           <FeedPost
             key={item.id}
             item={item}
+            podeAparecer={visiveisFeed.has(chave)}
+            onMidiaPronta={() => marcarPronto(setProntosFeed)(chave)}
             likeCount={social?.likes.get(item.id) ?? 0}
             commentCount={social?.comments.get(item.id) ?? 0}
             liked={social?.myLikes.has(item.id) ?? false}
@@ -908,7 +1035,16 @@ function BibliotecaPage() {
             onChangeCover={isSuper ? (file) => void handleChangeCover(item, file) : undefined}
             onAbrir={() => marcarVisto(item.id)}
           />
-        ))}
+          );
+        })}
+        {loteFeed.length > 0 && !loteFeed.some((i) => visiveisFeed.has(chaveMidia(i))) && (
+          <p className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Carregando a Sala de Aula…
+          </p>
+        )}
+        {quantosFeed < items.length && (
+          <div ref={sentinelaFeedRef} className="h-1" aria-hidden="true" />
+        )}
       </div>
       )}
     </div>
@@ -942,19 +1078,34 @@ function materialDoItem(item: LibraryItem): string | null {
 /** Capa da grade: capa própria (cover_url) ou capa do post; PDF sem capa
  *  própria mostra a 1ª página do PDF (render leve, só quando aparece na
  *  tela). Pago não renderiza página — só capa/cadeado, igual ao Feed. */
-function CapaGrade({ item }: { item: LibraryItem }) {
+function CapaGrade({ item, onPronta }: { item: LibraryItem; onPronta?: () => void }) {
   const [pdfCapa, setPdfCapa] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const capaPropria = item.cover_url || (item.item_type === "image" || item.item_type === "carousel" ? item.url : null);
+  const avisouRef = useRef(false);
+  const avisarPronta = () => { if (!avisouRef.current) { avisouRef.current = true; onPronta?.(); } };
+  const ytGrade = item.item_type === "video" ? youtubeIdDe(item.url || "") : null;
+  const capaPropria = item.cover_url || (item.item_type === "image" || item.item_type === "carousel" ? item.url : null)
+    || (ytGrade ? `https://i.ytimg.com/vi/${ytGrade}/hqdefault.jpg` : null);
+  // Sem capa para esperar (link/áudio/pago sem capa): o cartão com
+  // ícone É o conteúdo, aparece direto. Com capa, só no onLoad dela.
+  useEffect(() => {
+    if (!capaPropria && !(item.item_type === "pdf" && !item.is_paid && item.url)) avisarPronta();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [capaPropria, item.item_type, item.is_paid, item.url]);
+  // Rede de segurança: mídia quebrada/lenta demais não some da Sala —
+  // depois de 30s o cartão aparece mesmo assim.
+  useEffect(() => {
+    const t = setTimeout(avisarPronta, 30000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (capaPropria || item.item_type !== "pdf" || item.is_paid || !item.url) return;
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    // Sem IntersectionObserver: o cartão nasce escondido esperando a
+    // capa, então esperar "aparecer na tela" travaria para sempre.
+    // A fila da grade (6 por vez) é quem segura o peso.
     let vivo = true;
-    const io = new IntersectionObserver((entries) => {
-      if (!entries[0]?.isIntersecting) return;
-      io.disconnect();
-      (async () => {
+    (async () => {
         try {
           // @ts-ignore - pdfjs-dist já é dependência do projeto
           const pdfjsLib: any = await import("pdfjs-dist");
@@ -964,7 +1115,7 @@ function CapaGrade({ item }: { item: LibraryItem }) {
             pdfjsLib.GlobalWorkerOptions.workerSrc = worker.default;
           } catch { /* fallback do pdf.js */ }
           const resp = await fetch(item.url);
-          if (!resp.ok) return;
+          if (!resp.ok) { if (vivo) avisarPronta(); return; }
           const pdf = await pdfjsLib.getDocument({ data: await resp.arrayBuffer() }).promise;
           const pg = await pdf.getPage(1);
           const vp = pg.getViewport({ scale: 0.6 });
@@ -972,23 +1123,25 @@ function CapaGrade({ item }: { item: LibraryItem }) {
           canvas.width = vp.width;
           canvas.height = vp.height;
           const ctx = canvas.getContext("2d");
-          if (!ctx) return;
+          if (!ctx) { if (vivo) avisarPronta(); return; }
           await pg.render({ canvasContext: ctx, viewport: vp }).promise;
           if (vivo) setPdfCapa(canvas.toDataURL("image/jpeg", 0.8));
-        } catch { /* sem capa do PDF: fica o fundo com ícone */ }
+        } catch { if (vivo) avisarPronta(); /* sem capa do PDF: cartão com ícone */ }
       })();
-    }, { rootMargin: "200px" });
-    io.observe(el);
-    return () => { vivo = false; io.disconnect(); };
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capaPropria, item.item_type, item.is_paid, item.url]);
   const src = capaPropria || pdfCapa;
   return (
-    <div ref={ref} className="absolute inset-0 bg-gradient-to-br from-primary/30 to-black">
+    <div ref={ref} className="absolute inset-0 bg-gradient-to-br from-rose-300 via-pink-500 to-rose-700">
       {src ? (
-        <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+        <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async"
+          onLoad={avisarPronta} onError={avisarPronta} />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center">
-          <BookOpen className="h-10 w-10 text-white/40" />
+          {item.item_type === "video"
+            ? <span className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-xl"><Play className="h-6 w-6 text-rose-600 ml-0.5" fill="currentColor" /></span>
+            : <BookOpen className="h-10 w-10 text-white/80" />}
         </div>
       )}
     </div>
@@ -1000,17 +1153,19 @@ function GradeCard({
   visto,
   onAbrir,
   isSuper = false,
+  onPronta,
 }: {
   item: LibraryItem;
   visto: boolean;
   onAbrir: () => void;
   isSuper?: boolean;
+  onPronta?: () => void;
 }) {
   const conteudo = (
     <>
       {/* Capa quadrada e menor; título embaixo, fora da imagem. */}
-      <span className="relative block w-full aspect-square sm:aspect-[4/5] rounded-xl overflow-hidden bg-black shadow">
-        <CapaGrade item={item} />
+      <span className="relative block w-full aspect-square sm:aspect-[4/5] rounded-xl overflow-hidden bg-rose-200 shadow">
+        <CapaGrade item={item} onPronta={onPronta} />
         {item.is_paid && (
           <span className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-md bg-warning/90 text-warning-foreground text-[10px] font-bold flex items-center gap-0.5">
             <Lock className="h-2.5 w-2.5" /> R$ {((item.price_cents ?? 0) / 100).toFixed(2)}
@@ -1338,7 +1493,7 @@ function PostComments({
 /** Player do feed: tocar pausa/continua, velocidade 1x/1.5x/2x, arrastar
  *  para cima pula para o próximo post e, com a rolagem automática ligada,
  *  ao terminar rola sozinho para o próximo vídeo/post. */
-function VideoFeedPlayer({ src, rolagemAuto }: { src: string; rolagemAuto: boolean }) {
+function VideoFeedPlayer({ src, rolagemAuto, poster, onPronto }: { src: string; rolagemAuto: boolean; poster?: string | null; onPronto?: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const toqueY = useRef<number | null>(null);
   const [velocidade, setVelocidade] = useState(1);
@@ -1365,7 +1520,11 @@ function VideoFeedPlayer({ src, rolagemAuto }: { src: string; rolagemAuto: boole
         controls
         playsInline
         preload="metadata"
+        poster={poster || undefined}
         src={src}
+        onLoadedData={onPronto}
+        onCanPlay={onPronto}
+        onError={onPronto}
         className="w-full h-full"
         onClick={() => {
           const v = ref.current;
@@ -1414,8 +1573,14 @@ function FeedPost({
   onDeleteItem,
   onChangeCover,
   onAbrir,
+  onMidiaPronta,
+  podeAparecer = true,
 }: {
   item: LibraryItem;
+  onMidiaPronta?: () => void;
+  // Ordem da Sala: mídia pronta fora de ordem espera escondida até
+  // todos os de cima aparecerem (o 2 só depois do 1).
+  podeAparecer?: boolean;
   likeCount: number;
   commentCount: number;
   liked: boolean;
@@ -1444,6 +1609,21 @@ function FeedPost({
     return () => { document.documentElement.style.overflow = anterior; document.body.style.overflow = ""; };
   }, [showLightbox]);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  // O post nasce ESCONDIDO e só aparece quando a mídia carregou
+  // (pedido dela, 2026-12-30): nada de tela preta nem capa rosa de
+  // espera. E só na vez dele na ordem (podeAparecer): carregou antes
+  // dos de cima, espera escondido — nada surge atrasado lá em cima.
+  // A fila do pai (2 por vez) segura o peso.
+  const artigoRef = useRef<HTMLElement>(null);
+  const [midiaPronta, setMidiaPronta] = useState(false);
+  const avisouProntaRef = useRef(false);
+  const confirmarPronta = () => {
+    if (avisouProntaRef.current) return;
+    avisouProntaRef.current = true;
+    setMidiaPronta(true);
+    onMidiaPronta?.();
+  };
+  const [youtubeTocou, setYoutubeTocou] = useState(false);
   const [menuAdminAberto, setMenuAdminAberto] = useState(false);
   const [burst, setBurst] = useState(0);
   const lastTapRef = useRef(0);
@@ -1465,6 +1645,63 @@ function FeedPost({
   const youtubeId = isVideo ? youtubeIdDe(item.url || "") : null;
   const isDirectVideo = isVideo && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(item.url || "");
   const videoInline = !locked && (youtubeId || isDirectVideo);
+
+  // Sem mídia para esperar (link, flipbook/vídeo externo sem capa,
+  // pago sem capa): o cartão com ícone é o conteúdo, aparece direto.
+  const semMidiaParaEsperar = isLink
+    || (!cover && !youtubeId && !isDirectVideo && !isPdf && !isAudio)
+    || (locked && !cover);
+  useEffect(() => {
+    if (semMidiaParaEsperar) confirmarPronta();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [semMidiaParaEsperar]);
+  // Rede de segurança: mídia quebrada/lenta demais não some da Sala —
+  // depois de 30s o post aparece mesmo assim (erro também confirma).
+  useEffect(() => {
+    const t = setTimeout(confirmarPronta, 30000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // PDF: pronto quando a capa carregou; sem capa, quando a 1ª página
+  // do PDF já foi baixada/renderizada uma vez (o livrinho reaproveita
+  // o cache e abre sem tela de espera).
+  useEffect(() => {
+    if (!isPdf) return;
+    if (cover) {
+      const img = new Image();
+      img.onload = confirmarPronta;
+      img.onerror = confirmarPronta;
+      img.src = cover;
+      return;
+    }
+    if (!item.url) { confirmarPronta(); return; }
+    let vivo = true;
+    (async () => {
+      try {
+        // @ts-ignore - pdfjs-dist já é dependência do projeto
+        const pdfjsLib: any = await import("pdfjs-dist");
+        try {
+          // @ts-ignore - worker do Vite, mesmo padrão do PdfFlipbook
+          const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+          pdfjsLib.GlobalWorkerOptions.workerSrc = worker.default;
+        } catch { /* fallback do pdf.js */ }
+        const resp = await fetch(item.url);
+        if (!resp.ok) { if (vivo) confirmarPronta(); return; }
+        const pdf = await pdfjsLib.getDocument({ data: await resp.arrayBuffer() }).promise;
+        const pg = await pdf.getPage(1);
+        const vp = pg.getViewport({ scale: 0.6 });
+        const canvas = document.createElement("canvas");
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) { if (vivo) confirmarPronta(); return; }
+        await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+        if (vivo) confirmarPronta();
+      } catch { if (vivo) confirmarPronta(); }
+    })();
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPdf, locked, cover, item.url]);
 
   // Download direto só de PDF gratuito (premium continua bloqueado).
   const podeBaixar = isPdf && !locked && !!item.url;
@@ -1512,7 +1749,7 @@ function FeedPost({
     (isVideo && !videoInline) || isHeyzine ? item.url : undefined;
 
   return (
-    <article id={`post-${item.id}`} className="relative rounded-[24px] md:rounded-[28px] overflow-hidden bg-black text-white shadow-2xl scroll-mt-20">
+    <article ref={artigoRef} id={`post-${item.id}`} className={`relative rounded-[24px] md:rounded-[28px] overflow-hidden bg-rose-100 dark:bg-rose-950 text-white shadow-2xl scroll-mt-20 ${midiaPronta && podeAparecer ? "" : "hidden"}`}>
       {/* Cabeçalho do post */}
       <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-3 px-4 pt-4 md:px-6 pointer-events-none [&_button]:pointer-events-auto">
         <div className="flex items-center gap-2 min-w-0">
@@ -1548,7 +1785,7 @@ function FeedPost({
       {/* Mídia primeiro, igual rede social */}
       <div className="relative w-full" onDoubleClick={handleMediaTap} onTouchEnd={handleMediaTap}>
         {isVideo && videoInline ? (
-          <div className="relative w-full h-[68dvh] md:h-[calc(100dvh-240px)] md:max-h-[820px] min-h-[380px] overflow-hidden bg-black [&_iframe]:w-full [&_iframe]:h-full [&_video]:object-contain">
+          <div className="relative w-full h-[68dvh] md:h-[calc(100dvh-240px)] md:max-h-[820px] min-h-[380px] overflow-hidden bg-gradient-to-br from-rose-300 via-pink-500 to-rose-950 [&_iframe]:w-full [&_iframe]:h-full [&_video]:object-contain">
             <button
               type="button"
               onClick={() => setShowLightbox(true)}
@@ -1559,33 +1796,52 @@ function FeedPost({
               Abrir maior
             </button>
             {youtubeId ? (
-              <iframe
-                src={`https://www.youtube.com/embed/${youtubeId}`}
-                className="w-full h-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-                title={item.title}
-              />
+              youtubeTocou ? (
+                <iframe
+                  src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0`}
+                  className="w-full h-full border-0"
+                  loading="lazy"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  title={item.title}
+                />
+              ) : (
+                /* Fachada do YouTube: miniatura + play; o player pesado
+                   só monta quando ela toca (nunca preto carregando). */
+                <button type="button" onClick={() => setYoutubeTocou(true)}
+                  aria-label={`Assistir: ${item.title}`}
+                  className="absolute inset-0 w-full h-full cursor-pointer">
+                  <img src={cover || `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`} alt="" loading="lazy" decoding="async"
+                    onLoad={confirmarPronta} onError={confirmarPronta}
+                    className="absolute inset-0 w-full h-full object-cover" />
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/15">
+                    <span className="w-[72px] h-[52px] rounded-2xl bg-rose-600 flex items-center justify-center shadow-2xl">
+                      <Play className="h-8 w-8 text-white ml-1" fill="white" />
+                    </span>
+                  </span>
+                </button>
+              )
             ) : (
-              <VideoFeedPlayer src={item.url} rolagemAuto={rolagemAuto} />
+              <VideoFeedPlayer src={item.url} rolagemAuto={rolagemAuto} poster={cover} onPronto={confirmarPronta} />
             )}
           </div>
         ) : isAudio && !locked ? (
-          <div className="min-h-[46dvh] flex flex-col justify-center bg-gradient-to-br from-primary/30 to-black p-6 md:p-10">
+          <div className="min-h-[46dvh] flex flex-col justify-center bg-gradient-to-br from-rose-400 via-pink-600 to-rose-800 p-6 md:p-10">
             <div className="flex items-center gap-3 mb-3">
               <div className="w-11 h-11 rounded-full gradient-primary flex items-center justify-center shrink-0 shadow-glow">
                 <Headphones className="h-5 w-5 text-primary-foreground" />
               </div>
               <p className="text-sm font-medium">Ouvir áudio</p>
             </div>
-            <audio controls preload="metadata" src={item.url} className="w-full" />
+            <audio controls preload="metadata" src={item.url} className="w-full"
+              onLoadedMetadata={confirmarPronta} onCanPlay={confirmarPronta} onError={confirmarPronta} />
           </div>
         ) : isLink ? (
           locked ? (
             <button
               type="button"
               onClick={handleOpen}
-              className="w-full min-h-[46dvh] flex items-center gap-3 bg-gradient-to-br from-primary/30 to-black p-6 md:p-10 cursor-pointer text-left"
+              className="w-full min-h-[46dvh] flex items-center gap-3 bg-gradient-to-br from-rose-400 via-pink-600 to-rose-800 p-6 md:p-10 cursor-pointer text-left"
             >
               <Lock className="h-8 w-8 text-warning shrink-0" />
               <span className="min-w-0 flex-1">
@@ -1598,7 +1854,7 @@ function FeedPost({
               href={item.url}
               target="_blank"
               rel="noreferrer"
-              className="min-h-[46dvh] flex items-center gap-3 bg-gradient-to-br from-primary/30 to-black p-6 md:p-10"
+              className="min-h-[46dvh] flex items-center gap-3 bg-gradient-to-br from-rose-400 via-pink-600 to-rose-800 p-6 md:p-10"
             >
               <ExternalLink className="h-8 w-8 text-primary shrink-0" />
               <span className="min-w-0 flex-1">
@@ -1643,7 +1899,7 @@ function FeedPost({
             className="group block relative w-full h-[68dvh] md:h-[calc(100dvh-240px)] md:max-h-[820px] min-h-[380px] overflow-hidden bg-gradient-to-br from-rose-400 to-rose-700 cursor-pointer"
           >
             {cover ? (
-              <img src={cover} alt={item.title} className="absolute inset-0 w-full h-full object-cover bg-rose-200" />
+              <img src={cover} alt={item.title} loading="lazy" decoding="async" onLoad={confirmarPronta} onError={confirmarPronta} className="absolute inset-0 w-full h-full object-cover bg-rose-200" />
             ) : (
               /* Sem capa NÃO é tela preta: cartão rosa com o título grande,
                  para ela saber o que é antes de abrir (flipbook/PDF/link). */
@@ -1917,7 +2173,7 @@ function FeedPost({
                   />
                 </div>
               ) : isVideo && isDirectVideo ? (
-                <video controls autoPlay src={item.url} className="w-full max-h-[80vh] rounded-xl bg-black" />
+                <video controls autoPlay playsInline poster={cover || undefined} src={item.url} className="w-full max-h-[80vh] rounded-xl bg-rose-950" />
               ) : (
                 <img
                   src={item.url || item.cover_url || ""}
