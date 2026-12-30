@@ -1103,8 +1103,8 @@
   ];
   msgs.sort(function(){return Math.random()-.5;});
   var i=0;
-  // Uma de cada vez, sem sobrepor: fica 4 a 5s na tela e,
-  // depois de sumir, espera 5 a 8s (tela vazia, sorteado)
+  // Uma de cada vez, sem sobrepor: fica 3 a 4s na tela e,
+  // depois de sumir, espera 3 a 6s (tela vazia, sorteado)
   // antes da proxima subir.
   function sorteio(min,max){return Math.round(min+Math.random()*(max-min));}
   function pop(){
@@ -1133,7 +1133,7 @@
     el.querySelector('p').textContent=m[1];
     document.body.appendChild(el);
     if(window.__balaoSom) pop();
-    var duracao=sorteio(4000,5000);
+    var duracao=sorteio(3000,4000);
     setTimeout(function(){el.style.opacity='0';},duracao-500);
     setTimeout(function(){el.remove();naTela=false;setTimeout(mostrar,sorteio(3000,6000));},duracao);
   }
