@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Caixinha 3D rosa premium do pop-up de presente (2026-12-29).
+// Caixinha 3D rosa premium do pop-up de presente (aprovada em 2026-12-29).
 // O push pelo conector so aceita texto, entao a imagem viaja em
 // base64 aqui e e servida como imagem de verdade neste endereco:
 //   /api/caixinha/caixinha-presente-3d.webp
