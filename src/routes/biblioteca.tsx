@@ -847,7 +847,7 @@ function BibliotecaPage() {
                       {cronogramaBookId === item.id && <span className="px-1.5 py-0.5 rounded-md bg-primary/15 text-primary text-[10px] font-bold">📖 Livro do cronograma</span>}
                     </p>
                   )}
-                  <div className="grid grid-cols-2 gap-1 text-[11px] font-semibold">
+                  <div className="grid grid-cols-2 gap-1 text-[10px] font-semibold">
                     <button type="button" className="h-8 rounded-lg border border-border/40 flex items-center justify-center gap-1 cursor-pointer"
                       onClick={() => { setFormulario({ editing: item }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                       <Pencil className="h-3 w-3" /> Editar
@@ -1682,7 +1682,7 @@ function FeedPost({
                 onClick={handleDownload}
                 aria-label={`Baixar ${item.title} em PDF`}
                 title="Baixar PDF"
-                className="absolute top-14 right-3 z-10 p-2.5 rounded-full bg-black/45 text-white/80 backdrop-blur-md border border-white/10 hover:bg-black/75 hover:text-white transition-colors cursor-pointer"
+                className="absolute top-14 right-3 z-10 p-1.5 rounded-full bg-black/45 text-white/80 backdrop-blur-md border border-white/10 hover:bg-black/75 hover:text-white transition-colors cursor-pointer"
               >
                 <Download className="h-4 w-4" />
               </button>
@@ -1696,7 +1696,7 @@ function FeedPost({
           que ela "sumia". Cápsula discreta, legível claro/escuro, sem
           cobrir a legenda (que fica embaixo da mídia). Super admin ganha
           os 3 pontinhos: fixar, ocultar/privado, excluir. */}
-      <div className="absolute right-2.5 bottom-28 z-40 opacity-100 pointer-events-auto flex flex-col items-center gap-1 px-1.5 py-2.5 rounded-[28px] bg-rose-950/70 backdrop-blur-xl border-2 border-white/70 shadow-[0_12px_36px_rgba(0,0,0,.55)]">
+      <div className="absolute right-2 bottom-28 z-40 opacity-100 pointer-events-auto flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-[22px] bg-rose-950/65 backdrop-blur-xl border border-white/60 shadow-[0_8px_24px_rgba(0,0,0,.5)]">
         {isSuper && (
           <div className="relative">
             <button
@@ -1704,33 +1704,33 @@ function FeedPost({
               onClick={() => setMenuAdminAberto((v) => !v)}
               aria-label="Opções da super admin: fixar, ocultar, privado, excluir"
               aria-expanded={menuAdminAberto}
-              className="flex flex-col items-center gap-1 cursor-pointer group"
+              className="flex flex-col items-center gap-0.5 cursor-pointer group"
               style={{ color: "#fff" }}
             >
-              <span className="inline-flex p-2.5 rounded-full bg-gradient-to-br from-rose-400 to-rose-700 border border-white/60 shadow-lg group-hover:scale-105 transition-transform">
-                <MoreVertical className="h-6 w-6" style={{ color: "#fff" }} />
+              <span className="inline-flex p-1.5 rounded-full bg-gradient-to-br from-rose-400 to-rose-700 border border-white/60 shadow-lg group-hover:scale-105 transition-transform">
+                <MoreVertical className="h-[18px] w-[18px]" style={{ color: "#fff" }} />
               </span>
-              <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>Opções</span>
+              <span className="text-[8px] font-extrabold leading-none" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>Opções</span>
             </button>
             {menuAdminAberto && (
-              <div className="absolute right-full mr-3 bottom-0 w-60 rounded-3xl bg-white text-rose-950 shadow-2xl border border-rose-100 p-2 space-y-1" role="menu">
+              <div className="absolute right-full mr-3 bottom-0 w-52 rounded-2xl bg-white text-rose-950 shadow-2xl border border-rose-100 p-2 space-y-1" role="menu">
                 <p className="px-3 pt-1.5 pb-1 text-[11px] font-extrabold uppercase tracking-wide text-rose-500">Super admin</p>
-                <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-rose-50 font-bold text-sm cursor-pointer text-left"
+                <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-rose-50 font-bold text-[13px] cursor-pointer text-left"
                   onClick={() => { setMenuAdminAberto(false); onTogglePin(); }}>
-                  <Pin className="h-5 w-5 text-rose-600" fill={pinned ? "currentColor" : "none"} />
+                  <Pin className="h-4 w-4 text-rose-600" fill={pinned ? "currentColor" : "none"} />
                   {pinned ? "Desfixar da minha Sala de Aula" : "Fixar no topo da minha Sala de Aula"}
                 </button>
-                <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-rose-50 font-bold text-sm cursor-pointer text-left"
+                <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-rose-50 font-bold text-[13px] cursor-pointer text-left"
                   onClick={() => { setMenuAdminAberto(false); onTogglePrivate?.(!item.is_private); }}>
-                  {item.is_private ? <Eye className="h-5 w-5 text-rose-600" /> : <EyeOff className="h-5 w-5 text-rose-600" />}
+                  {item.is_private ? <Eye className="h-4 w-4 text-rose-600" /> : <EyeOff className="h-4 w-4 text-rose-600" />}
                   {item.is_private ? "Mostrar para as alunas" : "Ocultar · privado (só você vê)"}
                 </button>
                 {item.is_private && (
                   <p className="px-3 py-1 text-xs font-semibold text-rose-500">🔒 Este post está privado agora.</p>
                 )}
-                <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-red-50 font-bold text-sm text-red-600 cursor-pointer text-left"
+                <button type="button" role="menuitem" className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-red-50 font-bold text-[13px] text-red-600 cursor-pointer text-left"
                   onClick={() => { setMenuAdminAberto(false); onDeleteItem?.(); }}>
-                  <Trash2 className="h-5 w-5" /> Excluir da Sala de Aula
+                  <Trash2 className="h-4 w-4" /> Excluir da Sala de Aula
                 </button>
               </div>
             )}
@@ -1741,37 +1741,37 @@ function FeedPost({
           onClick={onTogglePin}
           aria-label={pinned ? "Desfixar da minha Sala de Aula" : "Fixar no topo da minha Sala de Aula"}
           title={pinned ? "Desfixar" : "Fixar no topo da minha Sala de Aula"}
-          className="flex flex-col items-center gap-1 cursor-pointer group"
+          className="flex flex-col items-center gap-0.5 cursor-pointer group"
           style={{ color: "#fff" }}
         >
-          <span className={`inline-flex p-2.5 rounded-full border shadow-lg group-hover:scale-105 transition-transform ${pinned ? "bg-gradient-to-br from-amber-300 to-rose-600 border-white/70" : "bg-white border-white shadow-md"}`}>
-            <Pin className="h-6 w-6" style={{ color: pinned ? "#fff" : "#be123c" }} fill={pinned ? "currentColor" : "none"} />
+          <span className={`inline-flex p-1.5 rounded-full border shadow-lg group-hover:scale-105 transition-transform ${pinned ? "bg-gradient-to-br from-amber-300 to-rose-600 border-white/70" : "bg-white border-white shadow-md"}`}>
+            <Pin className="h-[18px] w-[18px]" style={{ color: pinned ? "#fff" : "#be123c" }} fill={pinned ? "currentColor" : "none"} />
           </span>
-          <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{pinned ? "Fixado" : "Fixar"}</span>
+          <span className="text-[8px] font-extrabold leading-none" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{pinned ? "Fixado" : "Fixar"}</span>
         </button>
         <button
           type="button"
           onClick={onToggleLike}
           aria-label={liked ? "Descurtir" : "Curtir"}
-          className="flex flex-col items-center gap-1 cursor-pointer group"
+          className="flex flex-col items-center gap-0.5 cursor-pointer group"
           style={{ color: "#fff" }}
         >
-          <motion.span whileTap={{ scale: 1.35 }} className={`inline-flex p-2.5 rounded-full border shadow-lg group-hover:scale-105 transition-transform ${liked ? "bg-gradient-to-br from-rose-400 to-rose-700 border-white/70" : "bg-white border-white shadow-md"}`}>
-            <Heart className="h-6 w-6" style={{ color: liked ? "#fff" : "#be123c" }} fill={liked ? "currentColor" : "none"} />
+          <motion.span whileTap={{ scale: 1.35 }} className={`inline-flex p-1.5 rounded-full border shadow-lg group-hover:scale-105 transition-transform ${liked ? "bg-gradient-to-br from-rose-400 to-rose-700 border-white/70" : "bg-white border-white shadow-md"}`}>
+            <Heart className="h-[18px] w-[18px]" style={{ color: liked ? "#fff" : "#be123c" }} fill={liked ? "currentColor" : "none"} />
           </motion.span>
-          <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{likeCount}</span>
+          <span className="text-[8px] font-extrabold leading-none" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{likeCount}</span>
         </button>
         <button
           type="button"
           onClick={() => setCommentsOpen((v) => !v)}
           aria-label="Comentários"
-          className="flex flex-col items-center gap-1 cursor-pointer group"
+          className="flex flex-col items-center gap-0.5 cursor-pointer group"
           style={{ color: "#fff" }}
         >
-          <span className="inline-flex p-2.5 rounded-full bg-white border border-white shadow-md group-hover:scale-105 transition-transform">
-            <MessageCircle className="h-6 w-6" style={{ color: "#be123c" }} />
+          <span className="inline-flex p-1.5 rounded-full bg-white border border-white shadow-md group-hover:scale-105 transition-transform">
+            <MessageCircle className="h-[18px] w-[18px]" style={{ color: "#be123c" }} />
           </span>
-          <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{commentCount}</span>
+          <span className="text-[8px] font-extrabold leading-none" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>{commentCount}</span>
         </button>
         {podeBaixar && (
           <button
@@ -1779,13 +1779,13 @@ function FeedPost({
             onClick={handleDownload}
             aria-label={`Baixar ${item.title} em PDF`}
             title="Baixar PDF"
-            className="flex flex-col items-center gap-1 cursor-pointer group"
+            className="flex flex-col items-center gap-0.5 cursor-pointer group"
             style={{ color: "#fff" }}
           >
-            <span className="inline-flex p-2.5 rounded-full bg-white border border-white shadow-md group-hover:scale-105 transition-transform">
-              <Download className="h-6 w-6" style={{ color: "#be123c" }} />
+            <span className="inline-flex p-1.5 rounded-full bg-white border border-white shadow-md group-hover:scale-105 transition-transform">
+              <Download className="h-[18px] w-[18px]" style={{ color: "#be123c" }} />
             </span>
-            <span className="text-[10px] font-extrabold" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>Baixar</span>
+            <span className="text-[8px] font-extrabold leading-none" style={{ color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.7)" }}>Baixar</span>
           </button>
         )}
       </div>

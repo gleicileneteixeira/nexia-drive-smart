@@ -18,6 +18,9 @@ import { refAfiliadaAtual } from "@/lib/afiliadas-client";
 import { parseConfig, CONFIG_PADRAO, dentroDaJanela, inicioJanelaOferta, relogioReiniciaAoAceitar, type ConfigOferta, type ItemOferta } from "@/lib/oferta-24h";
 import { formatCpf } from "@/lib/cpf";
 
+// Tempo até a caixinha de presente subir sobre o valor cheio.
+const TEMPO_CAIXINHA_MS = 3000;
+
 // Símbolo do Pix (losango verde-água oficial), par do ícone de cartão.
 function PixIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -314,17 +317,17 @@ function CheckoutPage() {
       // caixinha aparece e abre o kit por R$ 29,90. Passou o
       // prazo, sem caixinha nova: compra individual.
       if (dentroDaJanela(profile.created_at, ofertaCfg)) {
-        presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), 3500);
+        presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), TEMPO_CAIXINHA_MS);
       }
       setPresenteVerificado(true); return;
     }
     // Modo 1, fluxo original restaurado a pedido da Gleice
     // (2026-12-29): primeiro a pessoa vê o valor cheio; em
-    // 3,5s sobe o pop-up de vidro com a caixinha; ela clica
+    // 3s sobe o pop-up de vidro com a caixinha; ela clica
     // em Abrir, a caixinha estoura e só então o desconto e o
     // gerar pagamento aparecem. O servidor só registra a
     // renovação do relógio, sem revelar nada sozinho.
-    presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), 3500);
+    presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), TEMPO_CAIXINHA_MS);
     (async () => {
       try {
         const { estadoPresenteOferta } = await import("@/lib/oferta-servidor.server");
@@ -766,57 +769,41 @@ function CheckoutPage() {
             <p className="text-sm text-white/80">Conferindo sua condição especial…</p>
           </div>
         )}
-        {/* Pop-up de vidro original: sobe em 3,5s sobre o valor
-            cheio; a pessoa clica na caixinha/Abrir e ela estoura
-            revelando o desconto (nada de já chegar explodida). */}
+        {/* Caixinha 3D rosa premium (opção 1 aprovada em
+            2026-12-29) encaixada no pop-up de vidro: o fundo
+            ameixa do cartão funde com o fundo da imagem e as
+            bordas dela desvanecem em máscara radial, para não
+            parecer imagem colada. Sobe em 3s sobre o valor
+            cheio; clica na caixinha/Abrir, confetes e o
+            desconto aparece (nada de já chegar explodida). */}
         <Dialog open={presenteDialog && !isGiftOpened && !jaPagou && !conferindoPago} onOpenChange={(open) => {
           // Não fecha sem abrir: é o clique que revela o desconto.
           if (!open && !isGiftOpened) return;
           setPresenteDialog(open);
         }}>
           <DialogContent hideClose className="sm:max-w-sm p-0 border-0 bg-transparent shadow-none">
-            <div className={`p-8 md:p-10 rounded-3xl border border-pink-500/40 max-w-sm w-full mx-auto space-y-5 text-center text-white bg-gradient-to-b from-[#17102e] to-[#0d0a1f] shadow-[0_0_40px_rgba(236,72,153,0.25)] ${isOpening ? "" : "animate-gift-entrance"}`}>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 text-[10px] font-bold text-white animate-pulse">
+            <div className={`relative overflow-hidden px-6 pt-6 pb-7 md:px-8 md:pt-8 md:pb-9 rounded-[28px] border border-pink-400/25 max-w-sm w-full mx-auto space-y-4 text-center text-white backdrop-blur-xl bg-[radial-gradient(120%_90%_at_50%_0%,#4a1030_0%,#2a0a1e_45%,#170818_100%)] shadow-[0_24px_80px_-16px_rgba(232,67,147,0.55)] ${isOpening ? "" : "animate-gift-entrance"}`}>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/20 text-[10px] font-bold text-amber-300 animate-pulse">
                 <Sparkles className="h-3 w-3" /> Presente de Boas-Vindas!
               </span>
               <DialogTitle className="sr-only">Abra sua caixinha de presente</DialogTitle>
               <DialogDescription className="sr-only">Clique na caixinha para revelar seu desconto.</DialogDescription>
               <button type="button" onClick={handleOpenGift} disabled={isOpening}
                 aria-label="Abrir a caixinha e revelar o desconto"
-                className="relative mx-auto block w-32 h-32 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pink-400/70">
-                <span className={`relative block w-28 h-28 mx-auto animate-float ${isOpening ? "animate-gift-open" : ""}`}>
-                  <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_14px_24px_rgba(236,72,153,0.45)]" aria-hidden="true">
-                    <rect x="22" y="32" width="56" height="12" rx="3" fill="url(#gLid)" stroke="#ec4899" strokeWidth="1.5" />
-                    <rect x="45" y="32" width="10" height="12" fill="#f59e0b" />
-                    <path d="M50 32 C38 20, 36 28, 48 32 Z" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
-                    <path d="M50 32 C62 20, 64 28, 52 32 Z" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
-                    <rect x="25" y="44" width="50" height="42" rx="5" fill="url(#gBody)" stroke="#ec4899" strokeWidth="1.5" />
-                    <rect x="45" y="44" width="10" height="42" fill="#f59e0b" />
-                    <rect x="25" y="60" width="50" height="6" fill="#f59e0b" />
-                    <circle cx="50" cy="63" r="7" fill="#f59e0b" stroke="#b45309" strokeWidth="1" />
-                    <path d="M50 59 L52 62 L55 63 L53 65 L54 68 L50 66 L46 68 L47 65 L45 63 L48 62 Z" fill="#ffffff" />
-                    <defs>
-                      <linearGradient id="gLid" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#ec4899" />
-                        <stop offset="100%" stopColor="#be185d" />
-                      </linearGradient>
-                      <linearGradient id="gBody" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#f472b6" />
-                        <stop offset="100%" stopColor="#db2777" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                  <Sparkles className="absolute -top-2 left-0 h-4 w-4 text-amber-400 animate-bounce" aria-hidden="true" />
-                  <Sparkles className="absolute -bottom-1 right-0 h-3.5 w-3.5 text-amber-400 animate-ping" aria-hidden="true" />
-                  <Sparkles className="absolute top-5 -right-3 h-4 w-4 text-amber-400 animate-pulse" aria-hidden="true" />
-                </span>
+                className="relative mx-auto block w-60 max-w-full cursor-pointer rounded-[24px] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pink-400/70">
+                <span aria-hidden="true" className="absolute inset-6 rounded-full bg-pink-500/35 blur-3xl" />
+                <img src="/api/caixinha/caixinha-presente-3d.webp" alt="" draggable={false}
+                  className={`relative block w-full aspect-square object-cover select-none [mask-image:radial-gradient(72%_72%_at_50%_46%,black_58%,transparent_98%)] ${isOpening ? "animate-gift-open" : "animate-float"}`} />
+                <Sparkles className="absolute top-3 left-4 h-4 w-4 text-amber-300 animate-bounce" aria-hidden="true" />
+                <Sparkles className="absolute bottom-6 right-3 h-3.5 w-3.5 text-amber-300 animate-ping" aria-hidden="true" />
+                <Sparkles className="absolute top-10 right-5 h-4 w-4 text-pink-300 animate-pulse" aria-hidden="true" />
               </button>
-              <p className="text-xs text-white/70 leading-relaxed">
-                Clique no presente para destravar seu <strong className="text-pink-400">Super Desconto</strong> nos planos!
+              <p className="text-[13px] text-white/75 leading-relaxed">
+                Clique no presente para destravar seu <strong className="text-amber-300">Super Desconto</strong> nos planos!
               </p>
-              <p className="text-[10px] text-amber-400 font-semibold">⚠️ Oferta especial expira em 3 horas.</p>
+              <p className="text-[10px] text-amber-300 font-semibold">⚠️ Oferta especial expira em 3 horas.</p>
               <Button onClick={handleOpenGift} disabled={isOpening}
-                className="w-full h-11 rounded-xl font-bold bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_24px_rgba(236,72,153,0.55)] cursor-pointer">
+                className="w-full h-11 rounded-xl font-bold bg-[linear-gradient(135deg,#e84393,#f472b6)] text-white shadow-[0_0_60px_-10px_rgba(232,67,147,0.5)] cursor-pointer">
                 {isOpening ? "Abrindo..." : "Abrir"}
               </Button>
             </div>
@@ -831,7 +818,7 @@ function CheckoutPage() {
               if (modo === 1) {
                 setOfertaAceitaEm(new Date().toISOString());
                 setIsGiftOpened(false);
-                presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), 3500);
+                presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), TEMPO_CAIXINHA_MS);
               }
               else { relogioZerouNestaEntradaRef.current = true; setRelogioZerouNestaEntrada(true); setOfertaAceitaEm(null); }
             }}
