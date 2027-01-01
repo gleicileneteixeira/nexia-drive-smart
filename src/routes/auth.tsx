@@ -435,7 +435,7 @@ function AuthPage() {
               </button>
             </div>
             {mode === "login" && (
-              <button type="button" onClick={() => { setForgotEmail(email); setForgotDone(null); setForgotOpen(true); }}
+              <button type="button" onClick={() => { setForgotIdentificador(email.includes("@") ? email : ""); setForgotDone(null); setForgotOpen(true); }}
                 className="mt-2 block ml-auto text-sm font-semibold text-pink-700 hover:underline">
                 Resgatar minha senha
               </button>

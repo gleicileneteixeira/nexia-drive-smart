@@ -230,8 +230,10 @@ export function AppShell() {
   const [mostrarPassosApp, setMostrarPassosApp] = useState(false);
 
   useEffect(() => {
-    loadQuestionOverrides().catch(() => {});
-  }, []);
+    // Overrides exigem sessão (RLS): deslogado na tela de login a busca
+    // só gerava 401 no console. Logou, carrega e aplica sobre o banco.
+    if (user?.id) loadQuestionOverrides().catch(() => {});
+  }, [user?.id]);
 
   // Repetição espaçada: baixa o histórico de revisão do usuário (silencioso
   // se a tabela question_review não existir — aí segue só o local).
