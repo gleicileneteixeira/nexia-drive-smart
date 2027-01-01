@@ -26,6 +26,7 @@ import { classificarEtiquetas, type TemaAncora } from "./etiquetas";
 import { QUESTOES_TEXTO3 } from "./questoes-texto3";
 import { QUESTOES_CASCAS_LOTE1 } from "./questoes-cascas-lote1";
 import { QUESTOES_PALAVRAS_DIFICEIS } from "./questoes-palavras-dificeis";
+import { QUESTOES_ULTRAPASSAGEM } from "./questoes-ultrapassagem";
 export { classificarEtiquetas, type TemaAncora, type Etiquetas } from "./etiquetas";
 /* REGRA PERMANENTE (2026-12-24): pergunta nova, de qualquer fonte, só entra
  * pelo portão — etiqueta explícita na entrada, duplicata barrada, sem
@@ -10468,7 +10469,11 @@ const QUESTIONS_A: Question[] = [
     },
     {
         id: "yt_legtransito_aula178_calcados_moto_01",
-        category: "direcao-defensiva",
+        category: "infracoes",
+        subtema: "calcado",
+        variante: "art-252-descalco",
+        group: "calcado-pilotar-descalco",
+        modos: ["geral", "pre-teste"],
         statement: "Sobre o uso de calçados ao pilotar uma motocicleta, assinale a alternativa incorreta:",
         options: ["Pilotar descalço é, por si só, uma infração de trânsito prevista.", "Deve-se evitar calçados escorregadios ao pilotar uma motocicleta.", "É proibido pilotar com calçado solto no calcanhar, como chinelo e sandália.", "Não se deve pilotar com calçado que comprometa o uso dos pedais."],
         correctIndex: 0,
@@ -19713,6 +19718,10 @@ const QUESTIONS_B: Question[] = [
     {
         id: "l07_05",
         category: "legislacao",
+        subtema: "tachas",
+        variante: "cores-vermelha-contramao",
+        group: "tacha-vermelha-contramao",
+        modos: ["geral", "pre-teste"],
         statement: "Considere uma tacha com elemento refletivo vermelho. Em regra, essa cor é empregada para informar ao condutor que:",
         options: ["Ele se aproxima de trecho com ultrapassagem permitida sempre.", "A ultrapassagem é permitida somente pelo lado direito da via.", "A via à frente é de mão única, com fluxo no mesmo sentido.", "Ele transita em sentido contrário ao permitido para a via."],
         correctIndex: 3,
@@ -19756,6 +19765,10 @@ const QUESTIONS_B: Question[] = [
     {
         id: "dinamica_equilibrio_carro_moto_01",
         category: "direcao-defensiva",
+        subtema: "equilibrio",
+        variante: "moto-dinamico-carro-estatico",
+        group: "equilibrio-moto-carro",
+        modos: ["geral", "pre-teste"],
         statement: "O carro e a motocicleta apresentam comportamentos distintos quanto ao equilíbrio. A alternativa correta é:",
         options: ["O carro tem equilíbrio estático e a moto, equilíbrio dinâmico em movimento.", "Carro e moto têm equilíbrio estático, mesmo com a moto em deslocamento.", "O carro tem equilíbrio dinâmico e a moto mantém o estático parada, sem apoio.", "A moto tem equilíbrio estático em movimento e o carro, dinâmico na via plana."],
         correctIndex: 0,
@@ -32178,7 +32191,7 @@ const TIKTOK_MARCAS_2026_12_21: Question[] = [
   },
 ];
 
-const QUESTIONS_BRUTAS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B, ...QUESTIONS_PLACAS_CURADORIA, ...TIKTOK_MARCAS_2026_12_21, ...QUESTOES_TEXTO3, ...QUESTOES_CASCAS_LOTE1, ...QUESTOES_PALAVRAS_DIFICEIS];
+const QUESTIONS_BRUTAS: Question[] = [...QUESTIONS_A, ...QUESTIONS_B, ...QUESTIONS_PLACAS_CURADORIA, ...TIKTOK_MARCAS_2026_12_21, ...QUESTOES_TEXTO3, ...QUESTOES_CASCAS_LOTE1, ...QUESTOES_PALAVRAS_DIFICEIS, ...QUESTOES_ULTRAPASSAGEM];
 /** Banco etiquetado (Texto 3): toda questão sai com subtema/variante/temas. */
 export const QUESTIONS: Question[] = QUESTIONS_BRUTAS.filter(Boolean).map((q) => ({ ...q, ...classificarEtiquetas(q) }));
 
@@ -32534,6 +32547,10 @@ export const PRE_TESTE_IDS = [
     "placa_r1_pare_todas_ou_nenhuma_01",
     "q10",
     "detran_real_conv_esq_duplo",
+    // Gleice 01/01/2027: fatos ja no banco, ligados ao pre-teste sem duplicar.
+    "dinamica_equilibrio_carro_moto_01",
+    "yt_legtransito_aula178_calcados_moto_01",
+    "l07_05",
 ];
 
 export function shuffleQuestionList(list: Question[]): Question[] {

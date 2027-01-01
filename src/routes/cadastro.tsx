@@ -708,7 +708,7 @@ function CadastroPage() {
               </button>
             </div>
             {mode === "login" && (
-              <button type="button" onClick={() => { resetForgotState(); setForgotEmail(email.includes("@") ? email : ""); setForgotOpen(true); }}
+              <button type="button" onClick={() => { resetForgotState(); setForgotIdentificador(email.includes("@") ? email : ""); setForgotOpen(true); }}
                 className="mt-2 text-xs font-bold text-primary hover:underline cursor-pointer">
                 Resgatar minha senha
               </button>
