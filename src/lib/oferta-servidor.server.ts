@@ -46,7 +46,7 @@ export const estadoPresenteOferta = createServerFn({ method: "POST" })
       return { presenteEm: null as string | null, ganhou: false };
     // Modo 1 (principal): entrou/voltou, renova. A caixinha
     // estoura de novo e o relógio de 3h recomeça nesta entrada;
-    // ninguém perde o kit de R$ 29,90.
+    // ninguém perde o kit de R$ 37,00.
     if (cfg.modoCobranca === 1) {
       const agora = new Date().toISOString();
       const { error } = await supabaseAdmin.from("app_settings")
@@ -78,12 +78,12 @@ export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: Con
   // presente, sempre pelo relógio do servidor.
   const fase = estadoRelogioOferta(cadastroEm, presenteEm, cfg).fase;
   // Modo 1: sempre dentro da janela renovada. Modo 2: sem kit,
-  // só compra individual (kit R$ 29,90 é só o modo 1).
+  // só compra individual (kit R$ 37,00 é só o modo 1).
   // Modo 2: dentro só nas 3h do cadastro. Passou, é individual
-  // + kit39, sem segunda chance de kit por R$ 29,90.
+  // + kit39, sem segunda chance de kit por R$ 37,00.
   const dentro = cfg.modoCobranca === 1 || fase === "janela";
   const codigoLiveOk = Boolean(codigoCupom && cupomValido(cupom, codigoCupom));
-  // Código da live ligado: Kit R$29,90 mesmo depois das 3h.
+  // Código da live ligado: Kit R$37,00 mesmo depois das 3h.
   const permitidos = codigoLiveOk && cfg.modoCobranca === 1
     ? [...new Set<ItemOferta>(["kit", ...itensPermitidos(dentro, cfg)])]
     : itensPermitidos(dentro, cfg);
@@ -95,8 +95,8 @@ export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: Con
   if (!unicos.some((i) => ["kit","kit39","simulado","teorico","psicotecnico"].includes(i))) return null;
   // Modo 2 (2026-12-26): segunda tela só psicotécnico ou
   // teórico; terceira com o escolhido, grupo/material
-  // liberados e kit completo por R$ 39,90 (kit39) embaixo.
-  // Kit de R$ 29,90 recusado aqui; kit39 recusado fora do modo 2.
+  // liberados e kit completo por R$ 49,90 (kit39) embaixo.
+  // Kit de R$ 37,00 recusado aqui; kit39 recusado fora do modo 2.
   if (cfg.modoCobranca === 2 && unicos.includes("psicotecnico") && unicos.includes("teorico")) return null;
   // Grupo/material/pré-teste nunca sozinhos (2026-12-26): só
   // complemento junto de um dos simulados, ou inclusos no kit.
@@ -106,7 +106,7 @@ export function calcularPedido(itens: ItemOferta[], cadastroEm: string, cfg: Con
   if (unicos.some((i) => ["grupo","material","preteste","grupo-preteste"].includes(i)) && !temBase) return null;
   const subtotal = totalServidor(unicos, cfg, dentro);
   if (subtotal === null || subtotal <= 0) return null;
-  // Código da live SÓ libera o Kit a R$29,90: nenhum desconto extra,
+  // Código da live SÓ libera o Kit a R$37,00: nenhum desconto extra,
   // mesmo se um cupom antigo salvo tiver valor percentual/fixo.
   return { dentro, itens: unicos, subtotal, total: subtotal, desconto: 0,
     cupomAplicado: Boolean(codigoLiveOk && unicos.includes("kit")) };

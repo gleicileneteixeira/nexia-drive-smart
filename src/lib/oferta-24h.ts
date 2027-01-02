@@ -1,20 +1,20 @@
 // Oferta 3h (pedido dela 2026-12-16: janela menor p/ urgência).
-// Cadastro novo: 3 horas para Kit completo R$29,90 vitalício (tudo).
-// Depois: simulado R$29,90 + order bump um por vez:
-// material de apoio+pré-teste R$14,90 no carrinho;
-// grupo R$9,90 dentro do pedido (sem oferta de grupo sozinho). Total R$54,70.
+// Cadastro novo: 3 horas para Kit completo R$37,00 vitalício (tudo).
+// Depois: simulado R$37,00 + order bump um por vez:
+// material de apoio+pré-teste R$18,90 no carrinho;
+// grupo R$12,90 dentro do pedido (sem oferta de grupo sozinho). Total R$68,80.
 // Preços configuráveis no admin; oferta desligada = nada muda.
 // Complementos flagados antigos (grupo/pré-teste/aulão junto do
 // simulador): desligados. No modo 2, grupo de estudo e material
 // de apoio aparecem como "liberados para você" no pagamento.
 export const COMPLEMENTOS_FLAGADOS_ATIVOS = false;
 export type ItemOferta = "kit" | "kit39" | "simulado" | "material" | "grupo" | "psicotecnico" | "teorico" | "preteste" | "grupo-preteste";
-// Combos da tela inicial (2026-12-21): só psicotécnico R$29,90, só
-// teórico R$29,90, ou Kit completo (precoKit) — o mais vantajoso,
+// Combos da tela inicial (2026-12-21): só psicotécnico R$37,00, só
+// teórico R$37,00, ou Kit completo (precoKit) — o mais vantajoso,
 // foguetinho: as duas partes + material/pré-teste/grupo por menos
-// que as duas partes separadas (R$59,80). Preço sempre no servidor.
+// que as duas partes separadas (R$74,00). Preço sempre no servidor.
 /** Modos de cobrança selecionáveis no Admin (2026-12-26), um só
- *  ligado por vez. 1 = carro-forte: kit R$29,90 com urgência na
+ *  ligado por vez. 1 = carro-forte: kit R$37,00 com urgência na
  *  tela, mas nunca vence (entrou/voltou, caixinha estoura e o
  *  relógio de 3h recomeça). 2 = compra individual: escolhe
  *  psicotécnico ou teórico e cai no pagamento com grupo de
@@ -23,12 +23,12 @@ export type ItemOferta = "kit" | "kit39" | "simulado" | "material" | "grupo" | "
 export type ModoCobranca = 1 | 2;
 // Leitura simples no Admin (desenho final dela, 2026-12-26):
 // flag FLEGADA = a oferta EXPIRA (modo 2, válvula de escape,
-// kit de R$ 39,90 na terceira tela); flag NÃO flegada = a
+// kit de R$ 49,90 na terceira tela); flag NÃO flegada = a
 // oferta NÃO EXPIRA (modo 1, principal, caixinha estoura e
-// renova, kit sempre R$ 29,90). Padrão sem flag: não expira.
+// renova, kit sempre R$ 37,00). Padrão sem flag: não expira.
 export const MODOS_COBRANCA: { modo: ModoCobranca; titulo: string; descricao: string }[] = [
-  { modo: 1, titulo: "Não expira — kit sempre R$ 29,90 (principal)", descricao: "Flag desmarcada: a caixinha estoura e o relógio de 3 horas recomeça a cada entrada. Fala que vence, mas ninguém perde o kit de R$ 29,90." },
-  { modo: 2, titulo: "Expira — compra individual + kit R$ 39,90", descricao: "Flag marcada: segunda tela só perguntando psicotécnico ou teórico; terceira com o escolhido em cima, grupo de estudo e material de apoio liberados marcados e, embaixo, kit completo por R$ 39,90 com caixinha balançando." },
+  { modo: 1, titulo: "Não expira — kit sempre R$ 37,00 (principal)", descricao: "Flag desmarcada: a caixinha estoura e o relógio de 3 horas recomeça a cada entrada. Fala que vence, mas ninguém perde o kit de R$ 37,00." },
+  { modo: 2, titulo: "Expira — compra individual + kit R$ 49,90", descricao: "Flag marcada: segunda tela só perguntando psicotécnico ou teórico; terceira com o escolhido em cima, grupo de estudo e material de apoio liberados marcados e, embaixo, kit completo por R$ 49,90 com caixinha balançando." },
 ];
 export interface ConfigOferta {
   modoCobranca: ModoCobranca;
@@ -41,12 +41,12 @@ export interface ConfigOferta {
   ofertas: { oferta1: boolean; oferta2: boolean; oferta3: boolean };
   janelaHoras: number;
   precoKit: number;
-  precoKitSegundaTela: number; // kit completo na terceira tela do modo 2: R$39,90
+  precoKitSegundaTela: number; // kit completo na terceira tela do modo 2: R$49,90
   precoSimulado: number;
   precoPsicotecnico: number;
   precoTeorico: number;
-  precoPreTeste: number; // adicional R$20,20, só com simulado/teórico
-  precoGrupoPreTeste: number; // complemento grupo+pré-teste (interno R$30,10 = grupo 9,90 + pré-teste 20,20; nunca exibido como preço único), NUNCA sozinho: só junto do simulador ou incluso no kit
+  precoPreTeste: number; // adicional R$24,90, só com simulado/teórico
+  precoGrupoPreTeste: number; // complemento grupo+pré-teste (interno R$37,80 = grupo 12,90 + pré-teste 24,90; nunca exibido como preço único), NUNCA sozinho: só junto do simulador ou incluso no kit
   precoAncora: number; // valor cheio exibido na caixinha
   adicionais: Record<"material" | "grupo", { ativo: boolean; preco: number | null }>;
   followupAtivo: boolean; // follow-up da oferta, desligado por padrão
@@ -77,7 +77,7 @@ export function normalizarJanelaFollowup(inicio: unknown, fim: unknown): { horaI
     : { horaInicio: Number(inicio), horaFim: Number(fim) };
 }
 
-const TXT = "Oi {nome}! Sua oferta do Kit CNH Fora da Caixinha por R$ 29,90 (tudo vitalício) acaba em {tempo}. Depois disso o simulado continua R$ 29,90, mas material, pré-teste e grupo são vendidos separados. Garante o seu: {link}";
+const TXT = "Oi {nome}! Sua oferta do Kit CNH Fora da Caixinha por R$ 37,00 (tudo vitalício) acaba em {tempo}. Depois disso o simulado continua R$ 37,00, mas material, pré-teste e grupo são vendidos separados. Garante o seu: {link}";
 export const FOLLOWUP_PADRAO: ConfigFollowup = {
   retroativoDias: 2, horaInicio: 8, horaFim: 20,
   marcos: [
@@ -91,10 +91,10 @@ export const FOLLOWUP_PADRAO: ConfigFollowup = {
 export const CONFIG_PADRAO: ConfigOferta = {
   modoCobranca: 1, ofertaExpira: false,
   ativa: true, ofertas: { oferta1: true, oferta2: true, oferta3: true },
-  followupAtivo: false, followup: FOLLOWUP_PADRAO, janelaHoras: 3, precoKit: 29.9, precoKitSegundaTela: 39.9, precoSimulado: 29.9, precoPsicotecnico: 29.9, precoTeorico: 29.9, precoPreTeste: 20.2, precoGrupoPreTeste: 30.1, precoAncora: 89.9,
+  followupAtivo: false, followup: FOLLOWUP_PADRAO, janelaHoras: 3, precoKit: 37, precoKitSegundaTela: 49.9, precoSimulado: 37, precoPsicotecnico: 37, precoTeorico: 37, precoPreTeste: 24.9, precoGrupoPreTeste: 37.8, precoAncora: 111.8,
   adicionais: {
-    material: { ativo: true, preco: 14.9 },
-    grupo: { ativo: true, preco: 9.9 },
+    material: { ativo: true, preco: 18.9 },
+    grupo: { ativo: true, preco: 12.9 },
   },
 };
 // Catálogo exibido no checkout (material NÃO inclui pré-teste).
@@ -120,7 +120,7 @@ export const CATALOGO: Record<ItemOferta, { nome: string; inclui: string[] }> = 
 };
 // Pílulas do que tem dentro do kit (pedido dela 2026-12-26):
 // item a item no cartão do kit, primeira tela e kit de
-// R$ 39,90 da terceira tela. Só o que o kit libera de verdade
+// R$ 49,90 da terceira tela. Só o que o kit libera de verdade
 // (ENTITLEMENTS.kit), sem item inventado.
 export const PILULAS_KIT = [
   "Simulado psicotécnico", "Simulado teórico", "Material de apoio",
@@ -129,19 +129,19 @@ export const PILULAS_KIT = [
 // Combos exibidos na inicial/checkout; kit = mais vantajoso (🚀).
 export function combosOferta(cfg: ConfigOferta) {
   // Comparação da segunda tela (2026-12-26) fechando em
-  // R$ 89,90: psicotécnico 29,90 + teórico 29,90 + grupo 9,90 +
-  // pré-teste 20,20 = 89,90 separado; kit 29,90; economia
-  // 60,00. O pré-teste absorveu os R$ 0,30 (19,90 -> 20,20)
+  // R$ 111,80: psicotécnico 37,00 + teórico 37,00 + grupo 12,90 +
+  // pré-teste 24,90 = 111,80 separado; kit 37,00; economia
+  // 74,80. Preços arredondados bonitos aprovados por ela.
   // para a conta bater sem número feio na tela.
   // Grupo/pré-teste/aulão individual são
   // complementos flagados junto do simulador, nunca avulsos.
   // Aulão individual ainda não tem valor no catálogo: pendente
   // de decisão dela, não entra no total nem no pedido.
-  const separado = Math.round((cfg.precoPsicotecnico + cfg.precoTeorico + cfg.precoPreTeste + (cfg.adicionais.grupo.preco ?? 9.9)) * 100) / 100;
+  const separado = Math.round((cfg.precoPsicotecnico + cfg.precoTeorico + cfg.precoPreTeste + (cfg.adicionais.grupo.preco ?? 12.9)) * 100) / 100;
   return [
     { item: "psicotecnico" as const, titulo: "Só Psicotécnico", preco: cfg.precoPsicotecnico, destaque: false, complemento: false },
     { item: "teorico" as const, titulo: "Só Teórico", preco: cfg.precoTeorico, destaque: false, complemento: false },
-    { item: "grupo-preteste" as const, titulo: "Grupo de apoio + Pré-teste", preco: Math.round((cfg.precoPreTeste + (cfg.adicionais.grupo.preco ?? 9.9)) * 100) / 100, destaque: false, complemento: true },
+    { item: "grupo-preteste" as const, titulo: "Grupo de apoio + Pré-teste", preco: Math.round((cfg.precoPreTeste + (cfg.adicionais.grupo.preco ?? 12.9)) * 100) / 100, destaque: false, complemento: true },
     { item: "kit" as const, titulo: "Kit Completo", preco: cfg.precoKit, destaque: true, complemento: false,
       economia: Math.max(0, Math.round((separado - cfg.precoKit) * 100) / 100), separado },
   ];
@@ -165,21 +165,33 @@ export function parseConfig(raw: unknown): ConfigOferta {
     // salva antiga só reaproveita liga/desliga e texto de cada marco.
     marcos: FOLLOWUP_PADRAO.marcos.map((m) => {
       const salvo = (f.marcos ?? []).find((x: any) => x.marco === m.marco) ?? {};
-      const texto = String(salvo.texto ?? m.texto).replaceAll("{horas}h", "{tempo}").replaceAll("{horas}", "{tempo}");
+      const texto = String(salvo.texto ?? m.texto).replaceAll("{horas}h", "{tempo}").replaceAll("{horas}", "{tempo}").replaceAll("R$ 212,90", "R$ 37,00");
       return { ...m, ativo: salvo.ativo ?? m.ativo, texto };
     }) };
-  // Combos: config antiga sem os preços volta ao padrão R$29,90.
-  if (!(c.precoKitSegundaTela > 0)) c.precoKitSegundaTela = 39.9;
-  if (!(c.precoPsicotecnico > 0)) c.precoPsicotecnico = 29.9;
-  if (!(c.precoTeorico > 0)) c.precoTeorico = 29.9;
-  if (!(c.precoPreTeste > 0)) c.precoPreTeste = 20.2;
-  if (!(c.precoGrupoPreTeste > 0)) c.precoGrupoPreTeste = 30.1;
+  // Combos: config antiga sem os preços volta ao padrão R$37,00.
+  if (!(c.precoKitSegundaTela > 0)) c.precoKitSegundaTela = 49.9;
+  if (!(c.precoPsicotecnico > 0)) c.precoPsicotecnico = 37;
+  if (!(c.precoTeorico > 0)) c.precoTeorico = 37;
+  if (!(c.precoPreTeste > 0)) c.precoPreTeste = 24.9;
+  if (!(c.precoGrupoPreTeste > 0)) c.precoGrupoPreTeste = 37.8;
   // Migração da conta antiga (2026-12-26): config salva com os
-  // valores que somavam 89,60 sobe para os que somam 89,90.
-  if (c.precoPreTeste === 19.9) c.precoPreTeste = 20.2;
-  if (c.precoGrupoPreTeste === 29.8) c.precoGrupoPreTeste = 30.1;
-  if (c.precoAncora === 89.6) c.precoAncora = 89.9;
-  if (!(c.adicionais.grupo.preco! > 0)) c.adicionais.grupo.preco = 9.9;
+  // valores que somavam 89,60 sobe para os que somam 111,80.
+  // Preço novo dela (2027-01-02): tudo subiu o mesmo percentual: 29,90 virou
+  // R$ 37,00. Config salva antiga sobe sozinha; separado
+  // 37+37+24,90+12,90 = 111,80 e kit da segunda tela 49,90
+  // (mesmo percentual em todos, arredondado bonito aprovado por ela).
+  if (c.precoKit === 29.9) c.precoKit = 37;
+  if (c.precoSimulado === 29.9) c.precoSimulado = 37;
+  if (c.precoPsicotecnico === 29.9) c.precoPsicotecnico = 37;
+  if (c.precoTeorico === 29.9) c.precoTeorico = 37;
+  if (c.precoKitSegundaTela === 39.9) c.precoKitSegundaTela = 49.9;
+  if (c.precoAncora === 89.9) c.precoAncora = 111.8;
+  if (c.precoPreTeste === 20.2 || c.precoPreTeste === 19.9) c.precoPreTeste = 24.9;
+  if (c.precoGrupoPreTeste === 30.1 || c.precoGrupoPreTeste === 29.8) c.precoGrupoPreTeste = 37.8;
+  if (c.precoAncora === 89.6) c.precoAncora = 111.8;
+  if (c.adicionais.material.preco === 14.9) c.adicionais.material.preco = 18.9;
+  if (c.adicionais.grupo.preco === 9.9) c.adicionais.grupo.preco = 12.9;
+  if (!(c.adicionais.grupo.preco! > 0)) c.adicionais.grupo.preco = 12.9;
   c.janelaHoras = 3; // janela fechada por ela em 2026-12-16 (era 24h)
   // Modo de cobrança: config antiga sem o campo cai no modo 1,
   // o principal que ela vai deixar ligado (2026-12-26).
@@ -203,7 +215,7 @@ export function dentroDaJanela(cadastroEm: string | Date, cfg: ConfigOferta, ago
 /** Sincroniza as chaves legadas ao modo escolhido, sem tocar
  *  em preços/follow-up. Carrinho (oferta3) segue desligado. */
 export function sincronizarModo(cfg: ConfigOferta): ConfigOferta {
-  return { ...cfg, ativa: true, janelaHoras: 3, precoKit: 29.9, precoKitSegundaTela: 39.9, ofertaExpira: cfg.modoCobranca === 2,
+  return { ...cfg, ativa: true, janelaHoras: 3, precoKit: 37, precoKitSegundaTela: 49.9, ofertaExpira: cfg.modoCobranca === 2,
     ofertas: { ...cfg.ofertas, oferta2: cfg.modoCobranca === 1, oferta3: false } };
 }
 export function aplicarModoCobranca(cfg: ConfigOferta, modo: ModoCobranca): ConfigOferta {
@@ -214,13 +226,13 @@ export function itensPermitidos(dentro: boolean, cfg: ConfigOferta): ItemOferta[
   // Modo 1: kit sempre dentro da janela renovada a cada entrada.
   // Modo 2: só Simulado Psicotécnico ou Simulado Teórico, com
   // grupo de estudo e material de apoio liberados no pagamento.
-  // Kit por R$ 29,90 é só o modo 1. No modo 2, o kit completo
-  // volta na terceira tela por R$ 39,90 (kit39), com caixinha
+  // Kit por R$ 37,00 é só o modo 1. No modo 2, o kit completo
+  // volta na terceira tela por R$ 49,90 (kit39), com caixinha
   // balançando e selo de desconto, sem falar que perdeu a oferta.
   // Modo 2 (expira): dentro das 3h, igual já é hoje, só o kit
-  // completo por R$ 29,90. Passou de 3h: individual por
-  // R$ 29,90 (psicotécnico ou teórico) com grupo/material
-  // liberados, ou o kit completo por R$ 39,90 (kit39) direto
+  // completo por R$ 37,00. Passou de 3h: individual por
+  // R$ 37,00 (psicotécnico ou teórico) com grupo/material
+  // liberados, ou o kit completo por R$ 49,90 (kit39) direto
   // embaixo, sem outra caixinha para clicar revelando.
   if (cfg.modoCobranca === 2)
     return dentro ? ["kit"] : ["psicotecnico", "teorico", "grupo", "material", "kit39"];
@@ -263,13 +275,13 @@ export function totalServidor(itens: ItemOferta[], cfg: ConfigOferta, dentro?: b
   // Psicotécnico ou do Simulado Teórico, na mesma tela do Pix.
   const modoIndividual = cfg.modoCobranca === 2;
   // Kit é pedido fechado: nunca junto de outro item. Kit de
-  // R$ 29,90 só no modo 1; kit de R$ 39,90 (kit39) só na
+  // R$ 37,00 só no modo 1; kit de R$ 49,90 (kit39) só na
   // terceira tela do modo 2, recusado fora dali. Modo 2 é um
   // simulado com os liberados, sem os dois juntos, ou o kit39.
   if ((unicos.has("kit") || unicos.has("kit39")) && unicos.size > 1) return null;
-  // Modo 2: kit R$ 29,90 só dentro das 3h; individual e kit39
+  // Modo 2: kit R$ 37,00 só dentro das 3h; individual e kit39
   // só depois que passou o prazo. Sem relógio informado, vale
-  // o comportamento antigo (individual, sem kit de R$ 29,90).
+  // o comportamento antigo (individual, sem kit de R$ 37,00).
   if (modoIndividual && dentro === true
       && [...unicos].some((i) => i !== "kit")) return null;
   if (modoIndividual && dentro !== true && (unicos.has("kit") || unicos.has("simulado")
@@ -287,9 +299,9 @@ export function totalServidor(itens: ItemOferta[], cfg: ConfigOferta, dentro?: b
   for (const i of new Set(itens)) { const p = precoServidor(i, cfg); if (p === null) return null; total += p; }
   return Math.round(total * 100) / 100;
 }
-// Comparação fechando em R$ 89,90: psicotécnico 29,90 +
-// teórico 29,90 + grupo 9,90 + pré-teste 20,20 = 89,90
-// separado; kit completo 29,90; economia 60,00. Aulão
+// Comparação fechando em R$ 111,80: psicotécnico 37,00 +
+// teórico 37,00 + grupo 12,90 + pré-teste 24,90 = 111,80
+// separado; kit completo 37,00; economia 74,80. Aulão
 // individual sem valor no catálogo: fora da conta até ela decidir.
 export function totalSeparado(cfg: ConfigOferta): number | null {
   // Comparação de valores (não é pedido): soma do catálogo mesmo
@@ -303,7 +315,7 @@ export function valoresItensKit(cfg: ConfigOferta) {
   return [
     { item: "psicotecnico" as const, titulo: "Psicotécnico", preco: cfg.precoPsicotecnico },
     { item: "teorico" as const, titulo: "Teórico + simulado", preco: cfg.precoTeorico },
-    { item: "grupo" as const, titulo: "Grupo de estudo (complemento do simulador)", preco: cfg.adicionais.grupo.preco ?? 9.9 },
+    { item: "grupo" as const, titulo: "Grupo de estudo (complemento do simulador)", preco: cfg.adicionais.grupo.preco ?? 12.9 },
     { item: "preteste" as const, titulo: "Pré-teste (complemento do simulador)", preco: cfg.precoPreTeste },
   ];
 }
@@ -330,7 +342,7 @@ export function temAcesso(entitlements: string[], recurso: string, legadoPago: b
 // ── Código da live ─────────────────────────────────────────────────
 // Ligar gera código NOVO aleatório (letras+números); desligar apaga
 // e invalida na hora, sem guardar histórico. Com código válido o
-// Kit volta a R$29,90 mesmo depois da janela de 3h.
+// Kit volta a R$37,00 mesmo depois da janela de 3h.
 export interface Cupom {
   codigo: string; tipo: "percentual" | "fixo"; valor: number;
   ativo: boolean; maxUsos: number | null; usos: number;
@@ -418,9 +430,9 @@ export function textoFollowup(nome: string, restamHoras: number, cfg: ConfigOfer
     .replaceAll("{link}", "https://nexia-drive-simulado.vercel.app");
 }
 
-// ── Valor temporário R$ 29,90 + relógio de 3h (2026-12-21) ──────
+// ── Valor temporário R$ 37,00 + relógio de 3h (2026-12-21) ──────
 // Botão no admin liga/desliga este modo. Ligado: Kit completo por
-// R$ 29,90 com o relógio de 3h contando do cadastro (sair não
+// R$ 37,00 com o relógio de 3h contando do cadastro (sair não
 // pausa, voltar não zera). Zerou e voltou: UMA caixinha de
 // presente recomeça 3h, registrada no servidor. A opção
 // carrinho que muda os valores (oferta 3)
@@ -430,7 +442,7 @@ export function textoFollowup(nome: string, restamHoras: number, cfg: ConfigOfer
 export function relogioReiniciaAoAceitar(cfg: ConfigOferta): boolean {
   return cfg.modoCobranca === 1;
 }
-/** O botão "Valor temporário R$ 29,90" está ligado? */
+/** O botão "Valor temporário R$ 37,00" está ligado? */
 export function valorTemporarioAtivo(cfg: ConfigOferta): boolean {
   return cfg.modoCobranca === 1;
 }
