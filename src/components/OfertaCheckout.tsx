@@ -124,7 +124,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
     ["👥", "Grupo & Suporte Individual", "Tire suas dúvidas e não estude sozinha!"],
     ["♾️", "Acesso Vitalício", "Pague uma única vez e use até passar."],
   ];
-  const separadoTotal = totalSeparado(cfg) ?? 111.8;
+  const separadoTotal = totalSeparado(cfg) ?? 113.6;
   // ── Modo 2 (2026-12-26), duas telas: 1) a pessoa marca se
   // quer simulado psicotécnico ou simulado teórico; 2) só
   // depois cai na tela de pagamento, com o simulado escolhido
@@ -133,9 +133,9 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
   // de estudo + material de apoio marcados, desmarcáveis,
   // total recalculando e botão gerar Pix na mesma tela.
   // Grupo/material não vendem sozinhos. SEM kit no modo 2
-  // (2026-12-26): kit completo por R$ 37,00 é só o modo 1;
+  // (2026-12-26): kit completo por R$ 37,90 é só o modo 1;
   // o modo 2 é justamente quando acabou essa primeira opção. ──
-  // Modo 2 dentro das 3h: igual já é hoje, kit R$ 37,00 com
+  // Modo 2 dentro das 3h: igual já é hoje, kit R$ 37,90 com
   // caixinha e relógio (painel abaixo). Passou de 3h: compra
   // individual, segunda tela só psicotécnico ou teórico.
   if (modo === 2 && !dentro) {
@@ -366,7 +366,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
         <p className="text-center text-xs text-white/70">Acesso imediato • Compra 100% segura • Satisfação garantida</p>
         {/* Separado em CINZA, só explicação (2026-12-26): sem botão
             chamando. A pessoa sabe que, se não conseguir o kit
-            agora, depois os R$ 37,00 dela ainda servem para uma
+            agora, depois os R$ 37,90 dela ainda servem para uma
             parte — e ela volta. */}
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center space-y-1 opacity-70">
           <p className="text-xs font-bold tracking-wide text-white/50">ENTENDA</p>

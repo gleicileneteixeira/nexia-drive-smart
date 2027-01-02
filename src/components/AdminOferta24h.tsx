@@ -1,6 +1,6 @@
 // Admin (super admin): toggle "Oferta 3h + Order Bump", preços,
 // código da live (ligar gera novo; desligar invalida sem histórico) e
-// follow-up da oferta. Desligado = venda simples atual (Kit R$37,00 tudo).
+// follow-up da oferta. Desligado = venda simples atual (Kit R$37,90 tudo).
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { CONFIG_PADRAO, parseConfig, gerarCodigoLive, aplicarModoCobranca, validarJanelaFollowup, validarDuracaoCodigoLive, expiracaoCodigoLive, codigoLiveExpirado, type ConfigOferta, type Cupom } from "@/lib/oferta-24h";
@@ -87,8 +87,8 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
             <b>{cfg.ofertaExpira ? "⏰ ATIVADO — vai para a segunda tela" : "🎁 DESATIVADO — só a primeira tela (principal, como está)"}</b>
             <span className="block text-sm opacity-80">
               {cfg.ofertaExpira
-                ? "Começa igual, kit completo por R$ 37,00 nas 3 horas. Venceu o prazo, vai para a segunda tela só psicotécnico ou teórico; depois, terceira com o escolhido, grupo e material liberados marcados e kit completo por R$ 49,90 direto embaixo."
-                : "Não vai para a segunda tela. Fica só na primeira: toda vez que a pessoa chegar ali, a caixa de surpresa estoura de novo, o relógio de 3 horas recomeça e o kit continua R$ 37,00."}
+                ? "Começa igual, kit completo por R$ 37,90 nas 3 horas. Venceu o prazo, vai para a segunda tela só psicotécnico ou teórico; depois, terceira com o escolhido, grupo e material liberados marcados e kit completo por R$ 49,90 direto embaixo."
+                : "Não vai para a segunda tela. Fica só na primeira: toda vez que a pessoa chegar ali, a caixa de surpresa estoura de novo, o relógio de 3 horas recomeça e o kit continua R$ 37,90."}
             </span>
           </span>
         </label>
@@ -138,7 +138,7 @@ export function AdminOferta24h({ isSuper }: { isSuper: boolean }) {
       </div>
       <div className="border-t pt-3 space-y-2">
         <p className="font-semibold text-sm">Código da live {cupom.ativo ? "🟢 ligado" : "🔴 desligado"}</p>
-        <p className="text-xs opacity-70">Ligar gera um código novo (letras e números) para ditar na live: com ele o Kit volta a R$ 37,00 mesmo depois das 3 horas. Desligar apaga e invalida na hora, sem guardar histórico.</p>
+        <p className="text-xs opacity-70">Ligar gera um código novo (letras e números) para ditar na live: com ele o Kit volta a R$ 37,90 mesmo depois das 3 horas. Desligar apaga e invalida na hora, sem guardar histórico.</p>
         {cupom.ativo && cupom.codigo && (
           <p className="text-center text-3xl font-black tracking-[0.3em] rounded-xl border-2 border-dashed py-3">{cupom.codigo}</p>
         )}

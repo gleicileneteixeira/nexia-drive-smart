@@ -3137,7 +3137,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   const [releaseDate, setReleaseDate] = useState<string>("");
   const [releaseLoading, setReleaseLoading] = useState(false);
   const [pixTarget, setPixTarget] = useState<ProfileRow | null>(null);
-  const [pixAmount, setPixAmount] = useState<string>("37.00");
+  const [pixAmount, setPixAmount] = useState<string>("37.90");
   const [pixPlan, setPixPlan] = useState<string>("6_months");
   const [pixDate, setPixDate] = useState<string>("");
   const [pixLoading, setPixLoading] = useState(false);
@@ -4101,7 +4101,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                     Registra a compra como concluída e libera o acesso.
                   </p>
                   <Button variant="outline" className="w-full" onClick={() => {
-                    setPixAmount("37.00");
+                    setPixAmount("37.90");
                     setPixPlan("6_months");
                     setPixDate(acessoTarget.expires_at ? new Date(acessoTarget.expires_at).toISOString().slice(0, 10) : "");
                     setPixTarget(acessoTarget);
@@ -4495,7 +4495,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                   inputMode="decimal"
                   value={pixAmount}
                   onChange={(e) => setPixAmount(e.target.value)}
-                  placeholder="37.00"
+                  placeholder="37.90"
                 />
               </div>
               <div>
@@ -4505,7 +4505,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                     <SelectValue placeholder="Plano" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="6_months">1 ano (R$ 37,00)</SelectItem>
+                    <SelectItem value="6_months">1 ano (R$ 37,90)</SelectItem>
                     <SelectItem value="1_month">1 mês legado (R$ 112,90)</SelectItem>
                   </SelectContent>
                 </Select>
