@@ -12,12 +12,12 @@ function json(data: unknown, status = 200) {
 }
 
 // Venda simples (oferta desligada): preço fixo NO SERVIDOR, igual ao Pix.
-const PLAN_PRICES: Record<string, number> = { "6_months": 29.9 };
+const PLAN_PRICES: Record<string, number> = { "6_months": 37.9 };
 
 // Cartão de crédito 1x (sem parcelar), no fluxo da oferta e na venda
 // simples. O total é SEMPRE calculado no servidor, pelo mesmo caminho
-// do Pix (calcularPedido: kit R$29,90 na janela/código da live; pedido
-// simulado R$29,90 + material R$14,90 + grupo R$9,90 conforme as
+// do Pix (calcularPedido: kit R$37,90 na janela/código da live; pedido
+// simulado R$37,90 + material R$18,90 + grupo R$12,90 conforme as
 // marcações). Qualquer "amount" vindo do navegador é ignorado —
 // ninguém cobra centavos e libera o acesso.
 // Número/CVV do cartão nunca chegam aqui: só o payment_token gerado
@@ -86,7 +86,7 @@ export const Route = createFileRoute("/api/cartao/create")({
             // Venda simples só quando ela é a oferta vigente, igual ao
             // /api/pix/create atual: com a oferta 3h/separada ligada,
             // planType solto NÃO pode furar a janela e liberar tudo
-            // por R$29,90 fora dela.
+            // por R$37,90 fora dela.
             const { lerOfertaServidor } = await import("@/lib/oferta-servidor.server");
             const { dentroDaJanela, itensPermitidos } = await import("@/lib/oferta-24h");
             const { cfg } = await lerOfertaServidor();

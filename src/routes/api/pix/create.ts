@@ -7,10 +7,10 @@ function isSupabaseConfigured(): boolean {
 }
 
 // Preço definido NO SERVIDOR, nunca pelo navegador: oferta única
-// R$ 29,90 vitalício. Qualquer "amount" vindo do cliente é ignorado,
+// R$ 37,90 vitalício. Qualquer "amount" vindo do cliente é ignorado,
 // para ninguém gerar cobrança de centavos e liberar o acesso.
 const PLAN_PRICES: Record<string, number> = {
-  "6_months": 29.9,
+  "6_months": 37.9,
 };
 
 export const Route = createFileRoute("/api/pix/create")({
@@ -62,7 +62,7 @@ export const Route = createFileRoute("/api/pix/create")({
               if (!(Array.isArray(itens) && itens.length)) {
                 // Venda simples só quando ela é a oferta vigente. Com a
                 // oferta 3h/separada ligada, planType solto NÃO pode
-                // furar a janela e liberar tudo por R$29,90 fora dela.
+                // furar a janela e liberar tudo por R$37,90 fora dela.
                 const { lerOfertaServidor } = await import("@/lib/oferta-servidor.server");
                 const { dentroDaJanela, itensPermitidos } = await import("@/lib/oferta-24h");
                 const { cfg } = await lerOfertaServidor();

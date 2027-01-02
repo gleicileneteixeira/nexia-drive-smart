@@ -185,7 +185,7 @@ function CheckoutPage() {
   const [discountTimeLeft, setDiscountTimeLeft] = useState(120 * 60);
   const [payMethod, setPayMethod] = useState<"pix" | "cartao">("pix");
   const [ofertaCfg, setOfertaCfg] = useState<ConfigOferta>(CONFIG_PADRAO);
-  // Valor temporário R$ 29,90: relógio de 3h que, depois de zerar,
+  // Valor temporário R$ 37,90: relógio de 3h que, depois de zerar,
   // conta de novo na próxima entrada (carrinho desligado).
   // Presente de segunda chance: início gravado NO SERVIDOR, uma
   // única vez por pessoa. Nada de relógio reiniciando no aparelho.
@@ -314,7 +314,7 @@ function CheckoutPage() {
     presentePedidoRef.current = true;
     if (ofertaCfg.modoCobranca === 2) {
       // Expira: igual já é hoje no começo — dentro das 3h a
-      // caixinha aparece e abre o kit por R$ 29,90. Passou o
+      // caixinha aparece e abre o kit por R$ 37,90. Passou o
       // prazo, sem caixinha nova: compra individual.
       if (dentroDaJanela(profile.created_at, ofertaCfg)) {
         presenteTimerRef.current = setTimeout(() => setPresenteDialog(true), TEMPO_CAIXINHA_MS);
@@ -674,7 +674,7 @@ function CheckoutPage() {
   // Só duas ofertas: modo 1 kit sempre; modo 2 compra individual
   // (escolhe psicotécnico/teórico e cai no pagamento com liberados).
   // Modo 2 dentro das 3h mostra o kit igual ao modo 1; passou
-  // o prazo, vira compra individual com kit de R$ 39,90 embaixo.
+  // o prazo, vira compra individual com kit de R$ 49,90 embaixo.
   const ofertaAtiva = !aguardandoAceite && (modo === 1 || (modo === 2 && dentroJanela));
   ofertaAtivaRef.current = ofertaAtiva;
   const modoIndividual = ofertaCfgCarregada && modo === 2 && !dentroJanela && !jaPagou && !paymentConfirmed;
@@ -857,7 +857,7 @@ function CheckoutPage() {
             </DialogTitle>
             <DialogDescription className="text-center text-white/70">
               {CARD_ENABLED && payMethod === "cartao"
-                ? `${fmtBRL(pedidoCartao?.totalExibido ?? 29.9)} em 1x no cartão de crédito. Dados criptografados pela Efí.`
+                ? `${fmtBRL(pedidoCartao?.totalExibido ?? 37.9)} em 1x no cartão de crédito. Dados criptografados pela Efí.`
                 : "Acesse o app do seu banco e escaneie o QR Code ou copie a chave abaixo."}
             </DialogDescription>
             {CARD_ENABLED && !paymentConfirmed && (
@@ -915,7 +915,7 @@ function CheckoutPage() {
               <Button onClick={handlePayCard} disabled={cardLoading} className="w-full">
                 {cardLoading
                   ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Processando...</>
-                  : `Pagar ${fmtBRL(pedidoCartao?.totalExibido ?? 29.9)} em 1x no cartão`}
+                  : `Pagar ${fmtBRL(pedidoCartao?.totalExibido ?? 37.9)} em 1x no cartão`}
               </Button>
               <p className="text-center text-[11px] text-white/60">
                 🔒 Seus dados do cartão são criptografados e protegidos. Ninguém aqui vê seu número. Pagamento único, sem parcelar.

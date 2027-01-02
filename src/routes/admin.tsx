@@ -1610,15 +1610,15 @@ function fimSorteioLabel(): string {
 
 // Boas-vindas de ganhador(a) de sorteio/live: prévia editável na
 // confirmação; só envia se ela marcar a aprovação do envio. Nada
-// dispara sozinho. Grupo do ganhador é R$ 14,90 (não confundir com
-// o adicional de R$ 9,90 da oferta normal).
+// dispara sozinho. Grupo do ganhador é R$ 18,90 (não confundir com
+// o adicional de R$ 12,90 da oferta normal).
 function mensagemSorteio(nome: string, motivo: string): string {
   const primeiro = nome.trim().split(/\s+/)[0] || "aluna";
   return (
     `Oi, ${primeiro}! 🎉 Parabéns! Você ganhou o *kit completo da CNH Fora da Caixinha* por 30 dias, até ${fimSorteioLabel()} (${motivo.toLowerCase()}).\n\n` +
     `✅ Seu acesso já está liberado: simulados e material/Feed. Aproveita ao máximo para estudar todos os dias!\n` +
     `Qualquer dúvida, a gente está à disposição aqui. 💖\n\n` +
-    `💬 O grupo de estudos não está incluso no prêmio. Se você quiser participar do grupo, que ajuda muito em todo o processo da primeira habilitação, o valor é *R$ 14,90* e pode fazer toda a diferença no seu estudo. Você quer que eu te mande o link para participar do grupo?\n\n` +
+    `💬 O grupo de estudos não está incluso no prêmio. Se você quiser participar do grupo, que ajuda muito em todo o processo da primeira habilitação, o valor é *R$ 18,90* e pode fazer toda a diferença no seu estudo. Você quer que eu te mande o link para participar do grupo?\n\n` +
     `É só entrar na plataforma com seu e-mail/CPF e sua senha. Boa sorte na prova! 🚗💨`
   );
 }
@@ -3137,7 +3137,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
   const [releaseDate, setReleaseDate] = useState<string>("");
   const [releaseLoading, setReleaseLoading] = useState(false);
   const [pixTarget, setPixTarget] = useState<ProfileRow | null>(null);
-  const [pixAmount, setPixAmount] = useState<string>("29.90");
+  const [pixAmount, setPixAmount] = useState<string>("37.90");
   const [pixPlan, setPixPlan] = useState<string>("6_months");
   const [pixDate, setPixDate] = useState<string>("");
   const [pixLoading, setPixLoading] = useState(false);
@@ -4101,7 +4101,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                     Registra a compra como concluída e libera o acesso.
                   </p>
                   <Button variant="outline" className="w-full" onClick={() => {
-                    setPixAmount("29.90");
+                    setPixAmount("37.90");
                     setPixPlan("6_months");
                     setPixDate(acessoTarget.expires_at ? new Date(acessoTarget.expires_at).toISOString().slice(0, 10) : "");
                     setPixTarget(acessoTarget);
@@ -4495,7 +4495,7 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                   inputMode="decimal"
                   value={pixAmount}
                   onChange={(e) => setPixAmount(e.target.value)}
-                  placeholder="29.90"
+                  placeholder="37.90"
                 />
               </div>
               <div>
@@ -4505,8 +4505,8 @@ export function UsersPanel({ initialPessoaFilter = "todos" }: { initialPessoaFil
                     <SelectValue placeholder="Plano" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="6_months">1 ano (R$ 29,90)</SelectItem>
-                    <SelectItem value="1_month">1 mês legado (R$ 19,90)</SelectItem>
+                    <SelectItem value="6_months">1 ano (R$ 37,90)</SelectItem>
+                    <SelectItem value="1_month">1 mês legado (R$ 112,90)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -73,7 +73,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
   // Modo 2, duas telas: primeiro a pessoa marca psicotécnico
   // ou teórico; só depois cai na tela de pagamento.
   const [simuladoSel, setSimuladoSel] = useState<"psicotecnico" | "teorico" | null>(null);
-  const [kit39Sel, setKit39Sel] = useState(false); // kit completo R$ 39,90 da terceira tela
+  const [kit39Sel, setKit39Sel] = useState(false); // kit completo R$ 49,90 da terceira tela
   const [cupom, setCupom] = useState("");
   const [cupomMsg, setCupomMsg] = useState("");
   const [kitLive, setKitLive] = useState(false); // código da live válido
@@ -113,7 +113,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
   }
 
   // ── Oferta 2: painel Kit igual ao print aprovado por ela ──
-  // (oferta exclusiva 3h, 66% desconto, aviso, grade, contador)
+  // (oferta exclusiva 3h, 67% desconto, aviso, grade, contador)
   const ITENS_KIT = [
     ["📋", "Simulado (+2.000 questões)", "As oficiais e mais cobradas no Detran, atualizadas."],
     ["🚫", "+50 Pegadinhas Reveladas", "Aprenda a não cair nas armadilhas da prova."],
@@ -124,7 +124,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
     ["👥", "Grupo & Suporte Individual", "Tire suas dúvidas e não estude sozinha!"],
     ["♾️", "Acesso Vitalício", "Pague uma única vez e use até passar."],
   ];
-  const separadoTotal = totalSeparado(cfg) ?? 89.9;
+  const separadoTotal = totalSeparado(cfg) ?? 113.6;
   // ── Modo 2 (2026-12-26), duas telas: 1) a pessoa marca se
   // quer simulado psicotécnico ou simulado teórico; 2) só
   // depois cai na tela de pagamento, com o simulado escolhido
@@ -133,9 +133,9 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
   // de estudo + material de apoio marcados, desmarcáveis,
   // total recalculando e botão gerar Pix na mesma tela.
   // Grupo/material não vendem sozinhos. SEM kit no modo 2
-  // (2026-12-26): kit completo por R$ 29,90 é só o modo 1;
+  // (2026-12-26): kit completo por R$ 37,90 é só o modo 1;
   // o modo 2 é justamente quando acabou essa primeira opção. ──
-  // Modo 2 dentro das 3h: igual já é hoje, kit R$ 29,90 com
+  // Modo 2 dentro das 3h: igual já é hoje, kit R$ 37,90 com
   // caixinha e relógio (painel abaixo). Passou de 3h: compra
   // individual, segunda tela só psicotécnico ou teórico.
   if (modo === 2 && !dentro) {
@@ -196,24 +196,24 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
             {grupoDisp && (
             <label className="flex items-center gap-2 text-sm cursor-pointer">
               <input type="checkbox" checked={grupo} onChange={(e) => setGrupo(e.target.checked)} className="w-5 h-5 accent-pink-600 shrink-0" />
-              <span className="flex-1 min-w-0 break-words">👥 Grupo de estudo</span><b className="whitespace-nowrap">+ {fmt(cfg.adicionais.grupo.preco ?? 9.9)}</b>
+              <span className="flex-1 min-w-0 break-words">👥 Grupo de estudo</span><b className="whitespace-nowrap">+ {fmt(cfg.adicionais.grupo.preco ?? 12.9)}</b>
             </label>)}
             {materialDisp && (
             <label className="flex items-center gap-2 text-sm cursor-pointer">
               <input type="checkbox" checked={material} onChange={(e) => setMaterial(e.target.checked)} className="w-5 h-5 accent-pink-600 shrink-0" />
-              <span className="flex-1 min-w-0 break-words">📚 Material de apoio</span><b className="whitespace-nowrap">+ {fmt(cfg.adicionais.material.preco ?? 14.9)}</b>
+              <span className="flex-1 min-w-0 break-words">📚 Material de apoio</span><b className="whitespace-nowrap">+ {fmt(cfg.adicionais.material.preco ?? 18.9)}</b>
             </label>)}
             <p className="text-xs text-white/70 text-center">Grupo de estudo e material de apoio não vendem sozinhos: só junto do simulado. Não quer algum? É só desmarcar.</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-black/30 p-3 text-sm space-y-1">
             <p className="flex justify-between gap-2"><span className="min-w-0 break-words">{tituloSel}</span><b className="whitespace-nowrap">{fmt(precoSel)}</b></p>
-            {grupoEfetivo && <p className="flex justify-between gap-2"><span className="min-w-0 break-words">👥 Grupo de estudo</span><b className="whitespace-nowrap">{fmt(cfg.adicionais.grupo.preco ?? 9.9)}</b></p>}
-            {materialEfetivo && <p className="flex justify-between gap-2"><span className="min-w-0 break-words">📚 Material de apoio</span><b className="whitespace-nowrap">{fmt(cfg.adicionais.material.preco ?? 14.9)}</b></p>}
+            {grupoEfetivo && <p className="flex justify-between gap-2"><span className="min-w-0 break-words">👥 Grupo de estudo</span><b className="whitespace-nowrap">{fmt(cfg.adicionais.grupo.preco ?? 12.9)}</b></p>}
+            {materialEfetivo && <p className="flex justify-between gap-2"><span className="min-w-0 break-words">📚 Material de apoio</span><b className="whitespace-nowrap">{fmt(cfg.adicionais.material.preco ?? 18.9)}</b></p>}
             <p className="flex flex-wrap justify-between gap-x-2 gap-y-1 border-t border-white/15 pt-2 text-xl font-black"><span>{kit39Sel ? "Kit completo — você vai pagar" : "Você vai pagar"}</span><span className="text-pink-500 whitespace-nowrap">{fmt(kit39Sel ? cfg.precoKitSegundaTela : totalSel)}</span></p>
           </div>
           {/* Gerar pagamento logo abaixo do valor (topo), grudado
               ao rolar: ninguém precisa descer até o fim da tela.
-              O kit de R$ 39,90 e os detalhes ficam abaixo. */}
+              O kit de R$ 49,90 e os detalhes ficam abaixo. */}
           <div className="sticky bottom-24 lg:bottom-4 z-20 space-y-2 rounded-3xl border border-pink-500/40 bg-[#17102e]/95 backdrop-blur p-2 shadow-[0_18px_40px_-16px_rgba(236,72,153,0.65)]">
             <Button disabled={loading} onClick={() => onPagar(kit39Sel ? ["kit39"] : itensSel, "", kit39Sel ? cfg.precoKitSegundaTela : totalSel, "pix")}
               className="w-full min-h-14 h-auto py-3 whitespace-normal leading-snug rounded-2xl font-extrabold text-base bg-pink-600 hover:bg-pink-500 text-white cursor-pointer shadow-[0_0_24px_rgba(236,72,153,0.55)]">
@@ -226,7 +226,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
               </Button>
             )}
           </div>
-          {/* Kit completo R$ 39,90 embaixo (HTML aprovado): caixinha
+          {/* Kit completo R$ 49,90 embaixo (HTML aprovado): caixinha
               pequenininha balançando na beirada, selo de desconto
               verdadeiro, sem falar que perdeu a oferta. Ou continua
               no simulado escolhido ou vai para o kit. */}
@@ -366,7 +366,7 @@ export function OfertaCheckout({ cfg, cadastroEm, loading, cardEnabled = false, 
         <p className="text-center text-xs text-white/70">Acesso imediato • Compra 100% segura • Satisfação garantida</p>
         {/* Separado em CINZA, só explicação (2026-12-26): sem botão
             chamando. A pessoa sabe que, se não conseguir o kit
-            agora, depois os R$ 29,90 dela ainda servem para uma
+            agora, depois os R$ 37,90 dela ainda servem para uma
             parte — e ela volta. */}
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center space-y-1 opacity-70">
           <p className="text-xs font-bold tracking-wide text-white/50">ENTENDA</p>
