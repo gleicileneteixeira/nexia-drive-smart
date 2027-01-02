@@ -1133,23 +1133,61 @@
       });
     }catch(e){}
   }
-  document.addEventListener('pointerdown',function(){window.__balaoSom=true;pop();},{passive:true,once:true});
-  var naTela=false;
+  document.addEventListener('pointerdown',function(){window.__balaoSom=true;if(paginaAtiva())pop();},{passive:true,once:true});
+  // balao-so-com-foco-2027-01-02: so sobe e so apita com a pagina
+  // visivel E a janela focada. Escondeu/desfocou: pausa na hora,
+  // tira o balaozinho e cancela os tempos. Voltou: espera nova de
+  // 3 a 6s, sem rajada de mensagens atrasadas.
+  var naTela=false, timers=[], atual=null, pendente=false;
+  function paginaAtiva(){
+    try{
+      var pai=window.parent;
+      return !document.hidden && !pai.document.hidden &&
+        (document.hasFocus() || pai.document.hasFocus());
+    }catch(e){ return !document.hidden && document.hasFocus(); }
+  }
+  function limparTimers(){ timers.forEach(clearTimeout); timers=[]; }
+  function depois(fn,ms){ timers.push(setTimeout(fn,ms)); }
+  function agendar(){
+    limparTimers();
+    if(!paginaAtiva()){ pendente=true; return; }
+    pendente=false;
+    depois(mostrar,sorteio(3000,6000));
+  }
+  function pausar(){
+    limparTimers(); pendente=true;
+    if(atual){ atual.remove(); atual=null; naTela=false; }
+    try{ if(window.__balaoCtx) window.__balaoCtx.suspend(); }catch(e){}
+  }
+  function sincronizar(){
+    if(paginaAtiva()){ if(pendente && !naTela) agendar(); }
+    else pausar();
+  }
+  document.addEventListener('visibilitychange',sincronizar);
+  window.addEventListener('blur',sincronizar);
+  window.addEventListener('focus',sincronizar);
+  try{
+    window.parent.document.addEventListener('visibilitychange',sincronizar);
+    window.parent.addEventListener('blur',sincronizar);
+    window.parent.addEventListener('focus',sincronizar);
+  }catch(e){}
   function mostrar(){
-    if(naTela) return; naTela=true;
+    if(naTela) return;
+    if(!paginaAtiva()){ pendente=true; return; }
+    naTela=true;
     var m=msgs[i%msgs.length];i++;
     var el=document.createElement('div');
     el.setAttribute('style','position:fixed;right:12px;bottom:168px;z-index:9999;max-width:min(52vw,196px);background:rgba(255,255,255,.97);border:2px solid #f9a8d4;border-radius:16px;padding:10px 12px;box-shadow:0 14px 30px rgba(34,18,46,.30);font-family:inherit;pointer-events:none;animation:balaoSaiWhatsapp .8s cubic-bezier(.22,.9,.28,1) both;transform-origin:bottom right;transition:opacity .5s ease');
     el.innerHTML='<b style="display:block;font-size:12px;color:#be185d"></b><div style="color:#f59e0b;font-size:11px;letter-spacing:1px">★★★★★</div><p style="margin:2px 0 0;font-size:12.5px;line-height:1.4;font-weight:600;color:#22122e"></p>';
     el.querySelector('b').textContent=m[0];
     el.querySelector('p').textContent=m[1];
-    document.body.appendChild(el);
-    if(window.__balaoSom) pop();
+    document.body.appendChild(el); atual=el;
+    if(window.__balaoSom && paginaAtiva()) pop();
     var duracao=sorteio(3000,4000);
-    setTimeout(function(){el.style.opacity='0';},duracao-500);
-    setTimeout(function(){el.remove();naTela=false;setTimeout(mostrar,sorteio(3000,6000));},duracao);
+    depois(function(){el.style.opacity='0';},duracao-500);
+    depois(function(){el.remove();atual=null;naTela=false;agendar();},duracao);
   }
-  setTimeout(mostrar,sorteio(3000,6000));
+  agendar();
 })();
 </script>
 
